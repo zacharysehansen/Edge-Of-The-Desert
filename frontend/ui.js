@@ -554,8 +554,8 @@ function updateAllOutputs() {
     }
 
     const stockEl = document.getElementById(`stock-${key}`);
-    if (stockEl && out.rawValue !== null) {
-      const stockText = formatStock(key, out.rawValue);
+    if (stockEl && out.stockValue != null) {
+      const stockText = formatStockValue(key, out.stockValue);
       stockEl.textContent = stockText ?? '—';
     }
 
@@ -627,22 +627,15 @@ function formatRaw(key, value) {
 }
 
 
-function formatStock(key, rawValue) {
+function formatStockValue(key, stockValue) {
   const stock = OUTPUT_STATS[key]?.stock;
   if (!stock) return null;
-  if (key === 'surface_water') {
-    const logBaseline = stock.stock_log_baseline ?? Math.log(stock.stock_reference);
-    const cfs = Math.exp(logBaseline + rawValue);
-    return `${Math.round(cfs).toLocaleString()} ${stock.stock_unit}`;
-  }
-  if (key === 'groundwater') {
-    const depth = stock.stock_reference + rawValue;
-    return `${depth.toFixed(1)} ${stock.stock_unit}`;
-  }
-  if (key === 'ndvi') return `${rawValue.toFixed(3)} ${stock.stock_unit}`;
-  if (key === 'wildfire') return `${rawValue.toFixed(3)} ${stock.stock_unit}`;
-  if (key === 'grace') return `${rawValue.toFixed(4)} ${stock.stock_unit}`;
-  if (key === 'wildlife') return `${rawValue.toFixed(3)} ${stock.stock_unit}`;
+  if (key === 'surface_water') return `${Math.round(stockValue).toLocaleString()} ${stock.stock_unit}`;
+  if (key === 'groundwater') return `${stockValue.toFixed(1)} ${stock.stock_unit}`;
+  if (key === 'ndvi') return `${stockValue.toFixed(3)} ${stock.stock_unit}`;
+  if (key === 'wildfire') return `${stockValue.toFixed(3)} ${stock.stock_unit}`;
+  if (key === 'grace') return `${stockValue.toFixed(4)} ${stock.stock_unit}`;
+  if (key === 'wildlife') return `${stockValue.toFixed(3)} ${stock.stock_unit}`;
   return null;
 }
 

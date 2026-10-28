@@ -4,12 +4,23 @@
 
 **Blocked by:** 06 — Engine skeleton
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Aquifer storage is a real state variable in acre-feet, with flows (pumping out, recharge in) and the measured damping rate
-- [ ] Mead pool storage is a state variable with DCP shortage tiers driving flow reductions
-- [ ] Paved acres, population, and irrigated acres are state variables with rates set by controls
-- [ ] The engine steps annually; Layer 1 evaluates each year's climate once, not iteratively
-- [ ] The aquifer stock respects the 1,000 ft statutory bound (Tucson AMA)
-- [ ] Each stock's restoring force uses the measured `reversion_per_month` values
-- [ ] A 100-year default scenario runs without divergence
+- [x] Aquifer storage is a real state variable in acre-feet, with flows (pumping out, recharge in) and the measured damping rate
+- [x] Mead pool storage is a state variable with DCP shortage tiers driving flow reductions
+- [x] Paved acres, population, and irrigated acres are state variables with rates set by controls
+- [x] The engine steps annually; Layer 1 evaluates each year's climate once, not iteratively
+- [x] The aquifer stock respects the 1,000 ft statutory bound (Tucson AMA)
+- [x] Each stock's restoring force uses the measured `reversion_per_month` values
+- [x] A 100-year default scenario runs without divergence
+
+**Implementation notes (2026-09-23):**
+- `engine/stock_flow.py`: `StockFlowEngine` class with annual stepping via `step()` and `simulate()`
+- `Stocks` dataclass tracks five slider-equivalent deltas + damped rate accumulations per model output
+- Structural forcing separated into rate levers (accumulated with annual damping `(1-λ)^12`) and level levers (recomputed each year from current stocks)
+- Population BAU from OEO medium series (`pima_population_oeo.csv`); zero growth beyond 2060
+- Aquifer bound enforced by clamping anomaly and adjusting rate accumulation
+- `python -m engine --stock-flow --tier local`: 6 scenarios × 100 years, all STABLE
+- Default scenario: GW barely moves (116.86 → 117.52 ft from BAU pop growth of +50K)
+- Extreme irrigation cut (-1%/yr for 100 yr): aquifer recovers dramatically, stays bounded
+- Extreme combined stress: all outputs remain within physical bounds

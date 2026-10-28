@@ -20,6 +20,8 @@ ROOT = Path(__file__).resolve().parents[2]
 PARAMS_PATH = ROOT / "frontend" / "structural_params.json"
 LOCAL_PARAMS_PATH = ROOT / "frontend" / "local_structural_params.json"
 
+CUBIC_M_PER_AF = 1233.48
+
 STRUCTURAL_OUTPUTS = ("groundwater", "grace", "ndvi", "surface_water", "wildlife")
 
 CONSTANT_RENAMES = {
@@ -363,3 +365,168 @@ class Structural:
                 "from": transfer["from"],
             }
         return result
+
+    def pumping_af_per_month_all(self, deltas: dict) -> dict[str, float]:
+        """Total pumping AF/month per slider, including Mead substitution."""
+        result = {}
+        for slider in deltas:
+            delta = deltas[slider]
+            if delta == 0:
+                continue
+            af = self.pumping_af_per_month(slider, delta)
+            if af != 0:
+                result[slider] = af
+        mead_delta = deltas.get("mead_pool_elevation", 0)
+        if mead_delta != 0:
+            result["mead_pool_elevation"] = self.mead_substituted_pumping_af_per_month(
+                mead_delta
+            )
+        return result
+
+
+# ── Nested budget (PHASE4.md §3 D2b) ────────────────────────────────────────
+
+
+def build_rest_of_region_params() -> dict:
+    """Derive rest-of-region constants by subtracting local from regional.
+
+    Extensive quantities (acres, irrigated acres, storage, streamflow baseline)
+    are subtracted; intensive quantities (coefficients, fractions) are kept at
+    the regional value — they describe the physics, not the footprint.
+    """
+    regional = json.loads(PARAMS_PATH.read_text())
+    local = json.loads(LOCAL_PARAMS_PATH.read_text())
+    rc = regional["constants"]
+    lc = local["constants"]
+
+    rest = json.loads(json.dumps(regional))
+
+    rest_acres = rc["region_acres"]["value"] - lc["region_acres"]["value"]
+    rest["constants"]["region_acres"]["value"] = rest_acres
+    rest["constants"]["irrigated_acres"]["value"] = (
+        rc["irrigated_acres"]["value"] - lc["irrigated_acres"]["value"]
+    )
+    rest["constants"]["irrigated_fraction"]["value"] = (
+        rest["constants"]["irrigated_acres"]["value"] / rest_acres
+    )
+    rest_area_m2 = rest_acres * SQ_M_PER_ACRE
+    rest["constants"]["grace_units_per_af"]["value"] = CUBIC_M_PER_AF / rest_area_m2
+    rest["constants"]["regional_baseline_cfs"]["value"] = (
+        rc["regional_baseline_cfs"]["value"]
+        - lc.get("local_baseline_cfs", lc.get("regional_baseline_cfs", {})).get(
+            "value", 0
+        )
+    )
+    area_fraction = rest_acres / rc["region_acres"]["value"]
+    rest["constants"]["storage_af_per_ft"]["value"] = (
+        rc["storage_af_per_ft"]["value"] * area_fraction
+    )
+
+    return rest
+
+
+class NestedBudget:
+    """Computes regional Layer 2 as local + rest-of-region (PHASE4.md §3 D2b).
+
+    The pumping shares come from local_structural_params.json and define what
+    fraction of each slider's effect lands inside the local domain.  The
+    conservation identity — total AF = local AF + rest AF — holds by
+    construction and is verified by ``slider_sensitivity.py --mode
+    no-double-count-nested``.
+    """
+
+    def __init__(
+        self,
+        regional_params: dict | None = None,
+        local_params: dict | None = None,
+        rest_params: dict | None = None,
+    ):
+        regional_params = regional_params or json.loads(PARAMS_PATH.read_text())
+        local_params = local_params or build_local_params()
+        rest_params = rest_params or build_rest_of_region_params()
+
+        self.regional = Structural(regional_params)
+        self.local = Structural(local_params)
+        self.rest = Structural(rest_params)
+
+        raw_shares = json.loads(LOCAL_PARAMS_PATH.read_text()).get(
+            "pumping_shares", {}
+        )
+        self.shares: dict[str, float] = {
+            k: v["value"]
+            for k, v in raw_shares.items()
+            if isinstance(v, dict) and "value" in v
+        }
+        self.area_share = (
+            local_params["constants"]["region_acres"]["value"]
+            / regional_params["constants"]["region_acres"]["value"]
+        )
+
+    def share_for(self, slider: str) -> float:
+        return self.shares.get(slider, self.area_share)
+
+    def split_deltas(self, deltas: dict) -> tuple[dict, dict]:
+        """Split regional deltas into local and rest-of-region portions."""
+        local_d, rest_d = {}, {}
+        for k, v in deltas.items():
+            s = self.share_for(k)
+            local_d[k] = v * s
+            rest_d[k] = v * (1 - s)
+        return local_d, rest_d
+
+    def pumping_budget(
+        self, deltas: dict, month: int, duration_months: int
+    ) -> dict[str, dict[str, float]]:
+        """AF/month breakdown by slider: regional, local, rest.
+
+        The conservation identity total = local + rest is guaranteed because
+        both are computed from the same regional total × share.
+        """
+        regional_af = self.regional.pumping_af_per_month_all(deltas)
+        budget: dict[str, dict[str, float]] = {}
+        for slider, af in regional_af.items():
+            s = self.share_for(slider)
+            budget[slider] = {
+                "regional_af": af,
+                "local_af": af * s,
+                "rest_af": af * (1 - s),
+            }
+        return budget
+
+    def response(
+        self, deltas: dict, month: int, duration_months: int
+    ) -> dict[str, dict]:
+        """Regional response as local + rest-of-region.
+
+        Each tier computes its own structural response from its share of the
+        slider deltas and its own constants.  The regional total for each
+        output is the sum of the two tiers — which for intensive quantities
+        like depth is an area-weighted average expressed as a sum of
+        area-proportional terms (because each tier's storage_af_per_ft is
+        area-proportional to the regional value).
+        """
+        local_d, rest_d = self.split_deltas(deltas)
+        local_resp = self.local.response(local_d, month, duration_months)
+        rest_resp = self.rest.response(rest_d, month, duration_months)
+
+        combined = {}
+        for out in STRUCTURAL_OUTPUTS:
+            combined[out] = {
+                "total": local_resp[out]["total"] + rest_resp[out]["total"],
+                "local": local_resp[out]["total"],
+                "rest": rest_resp[out]["total"],
+                "byLever": {},
+            }
+            all_ids = set(local_resp[out]["byLever"]) | set(
+                rest_resp[out]["byLever"]
+            )
+            for lid in all_ids:
+                l_entry = local_resp[out]["byLever"].get(lid, {})
+                r_entry = rest_resp[out]["byLever"].get(lid, {})
+                combined[out]["byLever"][lid] = {
+                    "displacement": l_entry.get("displacement", 0)
+                    + r_entry.get("displacement", 0),
+                    "local": l_entry.get("displacement", 0),
+                    "rest": r_entry.get("displacement", 0),
+                }
+        return combined

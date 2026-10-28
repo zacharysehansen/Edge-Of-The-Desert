@@ -127,6 +127,7 @@ def build() -> dict:
 
     acres = local_region_acres()
     local_area_m2 = acres["value"] * SQ_M_PER_ACRE
+    area_share = acres["value"] / regional_c["region_acres"]["value"]
 
     wells = local_well_stats()
     streamflow = local_streamflow_baseline()
@@ -211,18 +212,22 @@ def build() -> dict:
         ),
 
         "storage_af_per_ft": tag(
-            regional_c["storage_af_per_ft"]["value"],
-            band=regional_c["storage_af_per_ft"].get("band"),
+            round(regional_c["storage_af_per_ft"]["value"] * area_share, 2),
+            band=[
+                round(b * area_share, 2)
+                for b in regional_c["storage_af_per_ft"]["band"]
+            ] if regional_c["storage_af_per_ft"].get("band") else None,
             source=(
-                "Borrowed from regional calibration (Cochise index). PHASE4 §4.4a: "
-                "'The shipped 707,463 AF/ft was calibrated against the Cochise index "
-                "and does not transfer.' A Tucson-basin calibration against the 14 "
-                "Pima wells is needed."
+                f"Regional storage_af_per_ft ({regional_c['storage_af_per_ft']['value']:,.0f}) "
+                f"× area_share ({area_share:.5f}). The regional value is calibrated "
+                f"on Cochise; the local share assumes uniform specific yield across "
+                f"the region, which is the only assumption consistent with the "
+                f"nested budget's conservation gate (PHASE4.md §9 gate 2)."
             ),
             status="UNTESTED",
             note=(
-                "This is the single largest source of local-tier uncertainty. "
-                "Pool & Anderson SIR 2007-5275 may provide a Tucson-basin estimate."
+                "Proportional to the regional band × area_share. A Tucson-basin "
+                "calibration against the 14 Pima wells would replace this."
             ),
         ),
 
@@ -286,12 +291,92 @@ def build() -> dict:
         ),
     )
 
-    return constants, wells
+    shares = pumping_shares(acres["value"], regional)
+    return constants, wells, shares
+
+
+# ── Pumping shares (PHASE4.md §3 D2b — nested budget) ───────────────────────
+
+# Pima County 2025 population from OEO (PHASE4.md §4.6)
+PIMA_POPULATION_2025 = 1_093_761
+
+
+def pumping_shares(
+    local_acres: float,
+    regional: dict,
+) -> dict:
+    """Fraction of each slider's effect that lands inside the local domain."""
+    rc = regional["constants"]
+    regional_acres = rc["region_acres"]["value"]
+    regional_irrigated = rc["irrigated_acres"]["value"]
+    area_share = local_acres / regional_acres
+
+    # Regional population derived from gpcd and public-supply baseline
+    gpcd = rc["gpcd_groundwater"]["value"]
+    ps_baseline = regional["pumping_mgd_per_slider_unit"][
+        "public_supply_groundwater_mgd"
+    ]["value"] * 100  # 1% of baseline
+    regional_pop = ps_baseline * 1e6 / gpcd
+    pop_share = PIMA_POPULATION_2025 / regional_pop
+
+    return {
+        "_doc": (
+            "Fraction of each slider's regional effect that lands inside the "
+            "local domain. Used by the nested budget (PHASE4.md §3 D2b) to "
+            "split regional pumping into local + rest-of-region, so water is "
+            "conserved across tiers."
+        ),
+        "irrigation_total_withdrawal_mgd": tag(
+            round(PIMA_IRRIGATED_ACRES / regional_irrigated, 6),
+            source=(
+                f"local irrigated_acres / regional irrigated_acres = "
+                f"{PIMA_IRRIGATED_ACRES:,.0f} / {regional_irrigated:,.0f}"
+            ),
+            status="VERIFIED",
+        ),
+        "public_supply_groundwater_mgd": tag(
+            round(pop_share, 6),
+            source=(
+                f"Pima County population / regional population = "
+                f"{PIMA_POPULATION_2025:,.0f} / {regional_pop:,.0f} "
+                f"(OEO 2025 / gpcd-derived). Assumes per-capita supply is uniform."
+            ),
+            status="ESTIMATED",
+        ),
+        "population": tag(
+            round(pop_share, 6),
+            source=(
+                f"Pima County population / regional population = "
+                f"{PIMA_POPULATION_2025:,.0f} / {regional_pop:,.0f}"
+            ),
+            status="ESTIMATED",
+        ),
+        "mead_pool_elevation": tag(
+            round(pop_share, 6),
+            source=(
+                "Approximated as population share. The true share is Tucson "
+                "Water's CAP allocation as a fraction of regional CAP, which is "
+                "smaller (~10%), but CAP agricultural users in Pinal are cut "
+                "first under DCP priority, so the substituted pumping that "
+                "reaches Pima depends on the shortage tier. Population share is "
+                "the conservative (larger) estimate."
+            ),
+            status="ESTIMATED",
+        ),
+        "impervious_pct": tag(
+            round(area_share, 6),
+            source=(
+                f"local region_acres / regional region_acres = "
+                f"{local_acres:,.0f} / {regional_acres:,.0f}"
+            ),
+            status="MEASURED",
+        ),
+    }
 
 
 def main() -> int:
     regional = json.loads(REGIONAL_PARAMS_PATH.read_text())
-    constants, wells = build()
+    constants, wells, shares = build()
 
     result = {
         "meta": {
@@ -306,6 +391,7 @@ def main() -> int:
             ),
         },
         "constants": constants,
+        "pumping_shares": shares,
     }
 
     with OUTPUT_FILE.open("w") as f:

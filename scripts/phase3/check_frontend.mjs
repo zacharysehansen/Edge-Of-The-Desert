@@ -1,44 +1,14 @@
 // check_frontend.mjs — load the frontend the way a BROWSER does, and render it.
 //
-// This is the fifth Phase 3 gate, and for a long time it was the only one with no
-// command: a DOM shim that had to be rewritten from scratch every time. Committing it
-// mattered more than it looked, because the other four gates all run under Node and
-// Node is exactly where this class of defect hides.
-//
-// It caught a live one. frontend/structural.js and frontend/catalog.js both ended with
-//
-//     if (process?.argv?.includes('--dump')) { ... }
-//
-// Optional chaining short-circuits a property whose value is null or undefined. It does
-// NOT protect an identifier that was never declared, and in a browser `process` is
-// undeclared, so that line threw ReferenceError at module load. structural.js died,
-// and models.js and ui.js died importing it: the page drew its controls and then never
-// loaded a single model. Every other gate passed throughout, on a frontend that could
-// not start in the only environment it ships to.
-//
-// So this check does three things the others cannot:
-//   1. deletes the Node-only globals, which reproduces the browser exactly — verified:
-//      after `delete globalThis.process`, a bare `process` throws ReferenceError while
-//      `typeof process` stays safe, which is the difference that matters;
-//   2. stubs the DOM, so ui.js can build its panels and be read back;
-//   3. stubs onnxruntime-web, which the browser supplies via index.html's importmap.
-//
-// It does not replace opening the page. It replaces *not* opening the page.
+// Phase 4 rewrote models.js to fetch from the engine API instead of running
+// ONNX in-browser, and retired catalog.js and structural.js. This check still
+// verifies that the frontend modules load without Node-only globals and that
+// ui.init() renders text nodes.
 //
 // Run:  node scripts/phase3/check_frontend.mjs
 
-import { register } from 'node:module';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-
-const here = path.dirname(fileURLToPath(import.meta.url));
-const stub = pathToFileURL(path.join(here, '_ort_stub.mjs')).href;
-
-register(`data:text/javascript,
-export async function resolve(spec, ctx, next) {
-    if (spec.startsWith('onnxruntime-web')) return { url: ${JSON.stringify(stub)}, shortCircuit: true };
-    return next(spec, ctx);
-}`);
 
 // ── the DOM, in about twenty lines ───────────────────────────────────────────
 const make = (tag) => {
@@ -74,10 +44,10 @@ globalThis.document = {
 globalThis.window = {
     addEventListener() {},
     matchMedia: () => ({ matches: false, addEventListener() {} }),
+    location: { protocol: 'http:', host: 'localhost:8765' },
 };
-// Models are fetched over HTTP from /model/ in the browser. Refusing here keeps the
-// check about module loading and rendering; inference itself is covered headlessly by
-// slider_sensitivity.py against the real ONNX files.
+// API calls will fail in this headless environment — that's expected.
+// The check is about module loading and rendering, not API connectivity.
 globalThis.fetch = async () => { throw new Error('fetch is stubbed in check_frontend'); };
 
 // ── make Node look like a browser ────────────────────────────────────────────
@@ -104,7 +74,7 @@ const fail = (msg, err) => {
 console.log('=== frontend, loaded as a browser sees it ===\n');
 
 // Imported one at a time so a failure names the module that actually broke.
-for (const mod of ['state.js', 'structural.js', 'catalog.js', 'models.js']) {
+for (const mod of ['state.js', 'models.js']) {
     try {
         await import(`../../frontend/${mod}`);
         console.log(`  ok    ${mod}`);

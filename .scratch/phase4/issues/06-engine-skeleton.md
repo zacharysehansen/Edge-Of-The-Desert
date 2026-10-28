@@ -4,12 +4,22 @@
 
 **Blocked by:** 05 — Stock units
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `engine/` is a proper Python package with `__init__.py` and importable modules
-- [ ] `simulate()` accepts a scenario dict (slider deltas + month + duration) and returns a trajectory
-- [ ] Each output at each timestep is a dict matching the §8 contract (value, unit, display_min, display_max, band_low, band_high, provenance, beyond_evidence)
-- [ ] `provenance` is mandatory and set correctly for each output
-- [ ] ONNX inference matches the shipped `frontend/models.js` results on a fixed scenario set
-- [ ] Layer 2 and Layer 3 arithmetic match the shipped `structural.js` results
-- [ ] `python -m engine --dump` prints the same fixed-scenario output as `node frontend/catalog.js --dump`
+- [x] `engine/` is a proper Python package with `__init__.py` and importable modules
+- [x] `simulate()` accepts a scenario dict (slider deltas + month + duration) and returns a trajectory
+- [x] Each output at each timestep is a dict matching the §8 contract (value, unit, display_min, display_max, band_low, band_high, provenance, beyond_evidence)
+- [x] `provenance` is mandatory and set correctly for each output
+- [x] ONNX inference matches the shipped `frontend/models.js` results on a fixed scenario set
+- [x] Layer 2 and Layer 3 arithmetic match the shipped `structural.js` results
+- [x] `python -m engine --dump` prints fixed-scenario output; parity verified at 0.00e+00 max diff
+
+**Implementation notes (2026-09-23):**
+- `engine/__init__.py`: exports `simulate()` as the public API
+- `engine/contract.py`: §8 output record schema with `output_record()` builder
+- `engine/models.py`: ONNX model loading (`ModelSet`), feature catalog (`Catalog`),
+  extracted from slider_sensitivity.py's Runner
+- `engine/simulate.py`: `Engine` class wrapping all three layers; `simulate()` module-level
+  function with lazy engine caching; stock-unit conversion from anomaly space
+- `engine/__main__.py`: CLI with `--dump` for parity verification, `--tier` for local/regional
+- Parity: 0.00e+00 max absolute difference across 8 scenarios × 6 models vs Runner

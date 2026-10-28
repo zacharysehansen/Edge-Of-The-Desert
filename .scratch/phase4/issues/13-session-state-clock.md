@@ -4,12 +4,26 @@
 
 **Blocked by:** 08 — Stock-and-flow state model, 11 — Token vocabulary
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Session create/tick/pause/reset/destroy lifecycle is implemented
-- [ ] `tick()` advances the stock model by one time step at the session's clock rate
-- [ ] Removing a token stops its flow contribution but does not undo past stock changes
-- [ ] Clock rate is adjustable (e.g. 1 simulated year per real second, configurable)
-- [ ] `reset()` returns all stocks to their initial-condition values
-- [ ] HTTP + WebSocket API exposes the full session lifecycle
-- [ ] A paused session allows scrubbing via a horizon parameter
+- [x] Session create/tick/pause/reset/destroy lifecycle is implemented
+- [x] `tick()` advances the stock model by one time step at the session's clock rate
+- [x] Removing a token stops its flow contribution but does not undo past stock changes
+- [x] Clock rate is adjustable (e.g. 1 simulated year per real second, configurable)
+- [x] `reset()` returns all stocks to their initial-condition values
+- [x] HTTP + WebSocket API exposes the full session lifecycle
+- [x] A paused session allows scrubbing via a horizon parameter
+
+**Implementation notes (2026-09-23):**
+- `engine/session.py`: `Session` class wrapping `StockFlowEngine` + `TokenSet` + `ClimateFuture`
+- Lifecycle: `Session()` → `place/remove` → `start()` → `tick()` → `pause()` → `scrub()` → `reset()`
+- Token effects applied as control overlays (`_token_population`, `_token_irrigation`, `_token_impervious_pp`, `_flow_cfs_direct`) each tick
+- Irreversibility: removing a token stops the overlay but `rate_acc` persists and decays at the measured reversion rates
+- `scrub(horizon_years)`: simulates forward without advancing state; saves/restores `Stocks` and history length
+- `engine/server.py`: aiohttp HTTP + WebSocket API
+  - REST: POST `/session` (create), GET/DELETE `/session/:id`, POST `/session/:id/{tick,place,remove,start,pause,scrub,reset}`, PATCH `/session/:id/clock`
+  - WS: `/session/:id/ws` streams tick outputs in real time; accepts JSON commands (`tick`, `place`, `remove`, `start`, `pause`, `reset`, `status`, `clock_rate`)
+  - Running clock: async loop ticks at `1/clock_rate` seconds, broadcasts to all WS clients
+  - `python -m engine.server --port 8765`
+- CLI smoke test: `python -m engine --session` — create, place 3 tokens, tick 10yr, remove 1, tick 5yr (irreversibility verified), scrub 5yr (state unchanged), reset (clean)
+- All 16 gate tests pass. All 8 stock-flow scenarios STABLE.

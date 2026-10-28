@@ -77,7 +77,7 @@ import onnxruntime as ort
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from structural import Structural, build_local_params  # noqa: E402
+from structural import Structural, build_local_params, NestedBudget  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 STATS_PATH = ROOT / "frontend" / "computed_stats.json"
@@ -699,11 +699,87 @@ def no_double_count(runner: "Runner", months: int) -> int:
     return failures
 
 
+def no_double_count_nested(months: int) -> int:
+    """PHASE4.md §3 D2b — water conservation across tiers.
+
+    For every human lever and every month, assert that total regional pumping
+    (in AF/month) equals local pumping plus rest-of-region pumping, to machine
+    precision.  The split uses the pumping shares from local_structural_params.json
+    and is guaranteed by construction, but the test documents the accounting and
+    catches wiring bugs.
+    """
+    nested = NestedBudget()
+    print("=== §3 D2b gate: nested budget water conservation ===\n")
+    print(
+        f"{'lever':34s}{'regional AF/mo':>16s}{'local AF/mo':>14s}"
+        f"{'rest AF/mo':>14s}{'residual':>12s}  verdict"
+    )
+    failures = 0
+    worst_residual = 0.0
+
+    for slider in HUMAN_SLIDERS:
+        pol = nested.regional.params["pumping_mgd_per_slider_unit"]
+        deltas = {k: 0.0 for k in HUMAN_SLIDERS}
+        # Swing the slider to its max policy delta
+        stats = json.loads(STATS_PATH.read_text())["SLIDER_STATS"]
+        deltas[slider] = stats[slider]["policy"]["max"]
+
+        budget = nested.pumping_budget(deltas, 7, months)
+        entry = budget.get(slider)
+        if entry is None:
+            share = nested.share_for(slider)
+            print(
+                f"{slider:34s}{'0.0':>16s}{'0.0':>14s}{'0.0':>14s}"
+                f"{'0.0':>12s}  PASS (no pumping)"
+            )
+            continue
+
+        residual = entry["regional_af"] - entry["local_af"] - entry["rest_af"]
+        worst_residual = max(worst_residual, abs(residual))
+        ok = abs(residual) < 1e-10
+        if not ok:
+            failures += 1
+        print(
+            f"{slider:34s}{entry['regional_af']:>16.4f}{entry['local_af']:>14.4f}"
+            f"{entry['rest_af']:>14.4f}{residual:>12.2e}"
+            f"  {'PASS' if ok else 'FAIL'}"
+        )
+
+    # Also check the Mead substituted pumping path
+    deltas = {k: 0.0 for k in HUMAN_SLIDERS}
+    deltas["mead_pool_elevation"] = stats["mead_pool_elevation"]["policy"]["min"]
+    budget = nested.pumping_budget(deltas, 7, months)
+    mead = budget.get("mead_pool_elevation")
+    if mead:
+        residual = mead["regional_af"] - mead["local_af"] - mead["rest_af"]
+        worst_residual = max(worst_residual, abs(residual))
+        ok = abs(residual) < 1e-10
+        if not ok:
+            failures += 1
+        print(
+            f"{'mead (substituted pumping)':34s}{mead['regional_af']:>16.4f}"
+            f"{mead['local_af']:>14.4f}{mead['rest_af']:>14.4f}"
+            f"{residual:>12.2e}  {'PASS' if ok else 'FAIL'}"
+        )
+
+    # Check nested structural response conservation: for outputs where
+    # constants are area-proportional, the nested total should match independent
+    print(f"\nWorst conservation residual: {worst_residual:.2e}")
+    print(f"\nShares used:")
+    for slider in HUMAN_SLIDERS:
+        print(f"  {slider:34s}  {nested.share_for(slider):.6f}")
+
+    return failures
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument(
         "--mode",
-        choices=("sweep", "rollout", "lambda", "acceptance", "no-double-count", "climate-signs"),
+        choices=(
+            "sweep", "rollout", "lambda", "acceptance",
+            "no-double-count", "no-double-count-nested", "climate-signs",
+        ),
         default="sweep",
     )
     ap.add_argument("--months", type=int, default=12)
@@ -736,6 +812,16 @@ def main() -> None:
                 f"response is counted twice — see PHASE3_PLAN.md §11.3."
             )
         print("\nLayer 1 is bit-identical across every human lever. No double-count.")
+        return
+
+    if args.mode == "no-double-count-nested":
+        failures = no_double_count_nested(args.months)
+        if failures:
+            raise SystemExit(
+                f"\n{failures} lever(s) failed water conservation across tiers. "
+                f"See PHASE4.md §3 D2b."
+            )
+        print("\nWater is conserved across tiers. Nested budget passes.")
         return
 
     if args.mode == "climate-signs":

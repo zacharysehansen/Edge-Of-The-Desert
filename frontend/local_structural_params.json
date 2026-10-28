@@ -64,14 +64,14 @@
       "status": "ESTIMATED"
     },
     "storage_af_per_ft": {
-      "value": 707462.8828830041,
-      "source": "Borrowed from regional calibration (Cochise index). PHASE4 \u00a74.4a: 'The shipped 707,463 AF/ft was calibrated against the Cochise index and does not transfer.' A Tucson-basin calibration against the 14 Pima wells is needed.",
+      "value": 57417.59,
+      "source": "Regional storage_af_per_ft (707,463) \u00d7 area_share (0.08116). The regional value is calibrated on Cochise; the local share assumes uniform specific yield across the region, which is the only assumption consistent with the nested budget's conservation gate (PHASE4.md \u00a79 gate 2).",
       "status": "UNTESTED",
       "band": [
-        466032.4584786653,
-        707462.8828830041
+        37823.95,
+        57417.59
       ],
-      "note": "This is the single largest source of local-tier uncertainty. Pool & Anderson SIR 2007-5275 may provide a Tucson-basin estimate."
+      "note": "Proportional to the regional band [466,032, 707,463] \u00d7 area_share. A Tucson-basin calibration against the 14 Pima wells would replace this."
     },
     "well_depth_stats": {
       "value": {
@@ -198,6 +198,34 @@
       "source": "Local tier uses Pima County wells directly. The Cochise scaling factor (cochise_municipal_to_irrigation_share = 0.191) does not apply \u2014 municipal pumping in Pima acts on the Pima aquifer.",
       "status": "MEASURED",
       "note": "When the local storage_af_per_ft is calibrated against Pima wells, the calibration will already embed the local pumping share."
+    }
+  },
+  "pumping_shares": {
+    "_doc": "Fraction of each slider's regional effect that lands inside the local domain. Used by the nested budget (PHASE4.md §3 D2b) to split regional pumping into local + rest-of-region, so water is conserved across tiers.",
+    "irrigation_total_withdrawal_mgd": {
+      "value": 0.041745,
+      "source": "local irrigated_acres / regional irrigated_acres = 30,008 / 718,832",
+      "status": "VERIFIED"
+    },
+    "public_supply_groundwater_mgd": {
+      "value": 0.171588,
+      "source": "Pima County population / regional population = 1,093,761 / 6,374,361 (OEO 2025 / gpcd-derived). Assumes per-capita supply is uniform.",
+      "status": "ESTIMATED"
+    },
+    "population": {
+      "value": 0.171588,
+      "source": "Pima County population / regional population = 1,093,761 / 6,374,361",
+      "status": "ESTIMATED"
+    },
+    "mead_pool_elevation": {
+      "value": 0.171588,
+      "source": "Approximated as population share. The true share is Tucson Water's CAP allocation as a fraction of regional CAP, which is smaller (~10%), but CAP agricultural users in Pinal are cut first under DCP priority, so the substituted pumping that reaches Pima depends on the shortage tier. Population share is the conservative (larger) estimate.",
+      "status": "ESTIMATED"
+    },
+    "impervious_pct": {
+      "value": 0.081160,
+      "source": "local region_acres / regional region_acres = 2,254,643 / 27,780,270",
+      "status": "MEASURED"
     }
   }
 }

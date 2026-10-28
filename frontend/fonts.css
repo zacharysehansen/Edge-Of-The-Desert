@@ -1,0 +1,42 @@
+/*
+ * Font declarations for offline operation.
+ *
+ * IBM Plex font files can be vendored into frontend/fonts/ from:
+ *   https://github.com/IBM/plex/releases
+ *
+ * Until then, the fallback stack uses comparable system fonts.
+ * Uncomment the @font-face blocks below after placing the .woff2 files.
+ */
+
+/*
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-weight: 400;
+  font-style: normal;
+  src: url('fonts/IBMPlexMono-Regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-weight: 400;
+  font-style: normal;
+  src: url('fonts/IBMPlexSans-Regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-weight: 500;
+  font-style: normal;
+  src: url('fonts/IBMPlexSans-Medium.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Serif';
+  font-weight: 400;
+  font-style: normal;
+  src: url('fonts/IBMPlexSerif-Regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Serif';
+  font-weight: 600;
+  font-style: normal;
+  src: url('fonts/IBMPlexSerif-SemiBold.woff2') format('woff2');
+}
+*/

@@ -1427,6 +1427,17 @@ under both readings of the county list.
 listed beside it, positionally, and raises if not — verified to fire by putting "Graham" back. The
 case for the guard is the same as for every guard in P7: this defect produced no failing test.
 
+## Phase 4 retirements
+
+**`frontend/catalog.js` and the in-browser inference pipeline (Phase 4, ticket 07).**
+Phase 3 duplicated the feature reconstruction and structural arithmetic in JavaScript so the
+frontend could run ONNX models in-browser without a server.  `check_catalog_parity.py` existed
+solely to guard that duplication.  Phase 4 replaces the browser pipeline with a single API call
+to the Python engine (`POST /api/simulate`), which owns all three layers.  `catalog.js` is
+deleted, `structural.js` is reduced to a metadata re-export, and `check_catalog_parity.py` is
+deleted — the parity check guards a duplication that no longer exists.  `check_frontend.mjs`
+still verifies that the frontend loads and renders without Node-only globals.
+
 ## The three rules worth keeping
 
 **Judge every model against both baselines.** R² > 0 (beats a flat line) *and* skill > 0 (beats
