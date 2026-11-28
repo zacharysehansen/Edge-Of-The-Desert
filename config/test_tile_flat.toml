@@ -1,0 +1,33 @@
+# Flat test tile: open desert bajada between Sahuarita and Corona de Tucson, south of the
+# Santa Rita Experimental Range road. Same size as the Sabino tile (0.064 x 0.054 deg,
+# about 6 x 6 km, about 200 mm square at 1:30,000), for testing how near-flat ground prints.
+#
+# Ground: braided washes on creosote flats, no roads or buildings except a few rural lots in
+# the far south-west corner. Elevation 865-951 m: a 65 m rise to the east and 18 m to the
+# south, with only about 10 m of relief left once that tilt is removed. At 2.5x that is about
+# 7 mm of tilt and under 1 mm of real texture; the washes are a layer or two deep.
+
+[patch]
+name = "open_desert_flat"
+west = -110.858
+east = -110.794
+south = 31.979
+north = 32.033
+
+[print]
+scale = 30000                # 1:30,000
+vertical_exaggeration = 2.5
+base_thickness_mm = 5.0
+mesh_resolution_mm = 0.5     # spacing of the height samples on the printed model
+bed_mm = 220.0
+
+[source]
+# The patch straddles 32 N, the line between the n33w111 and n32w111 3DEP tiles, and
+# `fetch` reads only one tile. So the DEM below was cut from the merged sources DEM
+# (data/processed/terrain/dem_utm12n.tif, which covers both). Do NOT run `fetch` on this
+# config: it would replace that file with the half-patch from the URL below.
+dem_url = "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n32w111/USGS_13_n32w111.tif"
+dem_path = "data/raw/dem/open_desert_flat.tif"
+
+[output]
+dir = "outputs/terrain"
