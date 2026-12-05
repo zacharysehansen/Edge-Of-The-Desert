@@ -2,7 +2,7 @@
 # Screen values are placeholders for a generic 55" display until the team names a model.
 
 [print]
-vertical_exaggeration = 2.5
+vertical_exaggeration = 1.5
 base_thickness_mm = 5.0      # terrain's lowest point sits this far above the plywood
 mesh_resolution_mm = 0.5
 bed_mm = 220.0

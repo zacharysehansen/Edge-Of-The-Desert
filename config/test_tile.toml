@@ -10,7 +10,7 @@ north = 32.344
 
 [print]
 scale = 30000                # 1:30,000
-vertical_exaggeration = 2.5
+vertical_exaggeration = 1.5
 base_thickness_mm = 5.0
 mesh_resolution_mm = 0.5     # spacing of the height samples on the printed model
 bed_mm = 220.0
