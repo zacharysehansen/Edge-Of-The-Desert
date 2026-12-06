@@ -1,29 +1,21 @@
-pandas
-numpy
-matplotlib
-seaborn
-scikit-learn
-scipy
-xgboost
-onnx
-onnxruntime
-onnxmltools
-skl2onnx
-jupyter
-jupyterlab
-h5py
-plotly
-statsmodels
-openpyxl
-xlrd
-gdal
-rasterio
-geopandas
-shapely
-requests
-xarray
-netCDF4
-earthaccess
-pytest
-python-osc
-aiohttp
+# Exact versions (README, "Reproducibility"): a held-out test only means something
+# if it reruns to the same answer. Tested on Python 3.14.8.
+# Add a package here, pinned, in the same commit as the code that first needs it.
+
+# Engine and scenarios page
+aiohttp==3.14.3
+python-osc==1.10.2
+
+# Data and models
+numpy==2.4.6
+pandas==2.3.3
+scipy==1.16.3
+scikit-learn==1.8.0
+openpyxl==3.1.5
+requests==2.33.1
+
+# Figures for the publication
+matplotlib==3.10.8
+
+# Tests
+pytest==9.0.2

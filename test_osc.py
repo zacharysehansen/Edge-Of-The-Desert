@@ -1,4 +1,4 @@
-"""OSC output test — PHASE4.md ticket 20.
+"""OSC output tests.
 
 Verifies that the OSC emitter sends correctly structured messages
 for every output at each tick.
@@ -15,10 +15,8 @@ import time
 import pytest
 from pythonosc import dispatcher, osc_server
 
-from engine.models import MODEL_IDS
+from engine.contract import OUTPUT_IDS, output_record
 from engine.osc import OscEmitter
-from engine.session import Session
-from engine.tokens import TokenGeometry
 
 
 class OscCapture:
@@ -62,99 +60,53 @@ def osc_capture():
     cap.stop()
 
 
+def _outputs(beyond: bool = False) -> dict:
+    """One year of records for every output, as the budget engine will emit them."""
+    return {
+        key: {**output_record(key, 1.0, display_min=0.0, display_max=2.0,
+                              beyond_evidence=beyond), "year": 2030}
+        for key in OUTPUT_IDS
+    }
+
+
 class TestOscEmitter:
 
     def test_send_tick_emits_all_outputs(self, osc_capture):
         cap, port = osc_capture
         cap.clear()
-
-        emitter = OscEmitter(host="127.0.0.1", port=port, prefix="/eotd")
-
-        from engine.stock_flow import StockFlowEngine
-        eng = StockFlowEngine(tier="local")
-        state = eng.initial_stocks()
-        _, outputs = eng.step(state, {})
-
-        sent = emitter.send_tick(outputs)
+        sent = OscEmitter(host="127.0.0.1", port=port, prefix="/eotd").send_tick(_outputs())
         time.sleep(0.1)
-
-        assert sent == len(MODEL_IDS)
+        assert sent == len(OUTPUT_IDS)
         addresses = {addr for addr, _ in cap.messages}
-        for key in MODEL_IDS:
+        for key in OUTPUT_IDS:
             assert f"/eotd/{key}" in addresses, f"Missing OSC message for {key}"
 
     def test_message_schema(self, osc_capture):
         """Each message carries 7 floats: value, display_min/max, band_low/high, beyond_evidence, year."""
         cap, port = osc_capture
         cap.clear()
-
-        emitter = OscEmitter(host="127.0.0.1", port=port, prefix="/test")
-
-        from engine.stock_flow import StockFlowEngine
-        eng = StockFlowEngine(tier="local")
-        state = eng.initial_stocks()
-        _, outputs = eng.step(state, {})
-        emitter.send_tick(outputs)
+        OscEmitter(host="127.0.0.1", port=port, prefix="/test").send_tick(_outputs())
         time.sleep(0.1)
-
-        for addr, args in cap.messages:
-            if not addr.startswith("/test/"):
-                continue
+        msgs = [(a, args) for a, args in cap.messages if a.startswith("/test/")]
+        assert msgs
+        for addr, args in msgs:
             assert len(args) == 7, f"{addr}: expected 7 args, got {len(args)}"
-            for i, a in enumerate(args):
-                assert isinstance(a, float), f"{addr} arg[{i}] is {type(a)}, expected float"
+            assert all(isinstance(a, float) for a in args), addr
 
     def test_beyond_evidence_flag(self, osc_capture):
         """beyond_evidence=True sends 1.0, False sends 0.0."""
         cap, port = osc_capture
         cap.clear()
-
         emitter = OscEmitter(host="127.0.0.1", port=port, prefix="/ev")
-
-        from engine.stock_flow import StockFlowEngine
-        eng = StockFlowEngine(tier="local")
-        # Run 200 years to get past NDVI's 24yr × 3 = 72yr threshold
-        traj = eng.simulate(controls={}, horizon_years=200)
-        emitter.send_tick(traj[-1])
+        emitter.send_tick(_outputs(beyond=True))
+        emitter.send_tick(_outputs(beyond=False))
         time.sleep(0.1)
-
-        ndvi_msgs = [(a, args) for a, args in cap.messages if a == "/ev/ndvi"]
-        assert ndvi_msgs, "No NDVI message received"
-        beyond_flag = ndvi_msgs[0][1][5]
-        assert beyond_flag == 1.0, f"NDVI at year 225 should be beyond_evidence (got {beyond_flag})"
+        flags = [args[5] for a, args in cap.messages if a == "/ev/river"]
+        assert flags == [1.0, 0.0]
 
     def test_configurable_prefix(self, osc_capture):
         cap, port = osc_capture
         cap.clear()
-
-        emitter = OscEmitter(host="127.0.0.1", port=port, prefix="/custom/prefix")
-
-        from engine.stock_flow import StockFlowEngine
-        eng = StockFlowEngine(tier="local")
-        state = eng.initial_stocks()
-        _, outputs = eng.step(state, {})
-        emitter.send_tick(outputs)
+        OscEmitter(host="127.0.0.1", port=port, prefix="/custom/prefix").send_tick(_outputs())
         time.sleep(0.1)
-
-        addresses = {addr for addr, _ in cap.messages}
-        assert any(a.startswith("/custom/prefix/") for a in addresses)
-
-
-class TestSessionOsc:
-
-    def test_session_emits_osc_on_tick(self, osc_capture):
-        cap, port = osc_capture
-        cap.clear()
-
-        geo = TokenGeometry(domain_acres=2_254_643, irrigation_baseline_mgd=2744.47)
-        session = Session(
-            osc_host="127.0.0.1", osc_port=port, osc_prefix="/session",
-            geometry=geo,
-        )
-        session.tick()
-        time.sleep(0.1)
-
-        addresses = {addr for addr, _ in cap.messages}
-        for key in MODEL_IDS:
-            assert f"/session/{key}" in addresses
-        assert "/session/wui" in addresses
+        assert any(a.startswith("/custom/prefix/") for a, _ in cap.messages)

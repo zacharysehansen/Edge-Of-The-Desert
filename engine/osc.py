@@ -1,4 +1,4 @@
-"""OSC output for sonification — PHASE4.md ticket 20.
+"""OSC output for sonification.
 
 Emits every engine output over Open Sound Control at each tick.
 The sonification team (TouchDesigner, Max/MSP) maps values to sound
@@ -10,7 +10,7 @@ using the declared display range as the full-swing reference.
     osc.send_tick(outputs)  # sends one message per output
 
 OSC address pattern: ``{prefix}/{output_name}``
-  e.g. ``/eotd/groundwater``, ``/eotd/grace``
+  e.g. ``/eotd/urban_groundwater``, ``/eotd/river``
 
 Each message carries floats in order:
   value, display_min, display_max, band_low, band_high,
@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from pythonosc import udp_client
 
-from engine.models import MODEL_IDS
+from engine.contract import OUTPUT_IDS
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 9000
@@ -45,7 +45,7 @@ class OscEmitter:
     def send_tick(self, outputs: dict) -> int:
         """Send one OSC message per output.  Returns the number of messages sent."""
         sent = 0
-        for key in MODEL_IDS:
+        for key in OUTPUT_IDS:
             rec = outputs.get(key)
             if rec is None:
                 continue
@@ -61,11 +61,3 @@ class OscEmitter:
             ])
             sent += 1
         return sent
-
-    def send_wui(self, wui: dict) -> None:
-        """Send WUI exposure as a single OSC message."""
-        self._client.send_message(f"{self.prefix}/wui", [
-            float(wui.get("wui_acres", 0)),
-            float(wui.get("structures_exposed", 0)),
-            float(wui.get("total_developed_acres", 0)),
-        ])

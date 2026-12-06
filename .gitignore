@@ -54,3 +54,19 @@ data/processed/*
 !README.md
 !data/Final/*.md
 .scratch/
+
+# Publication (LaTeX): track the sources, not the build
+publication/**/*.aux
+publication/**/*.bbl
+publication/**/*.blg
+publication/**/*.log
+publication/**/*.out
+publication/**/*.toc
+publication/**/*.fdb_latexmk
+publication/**/*.fls
+publication/**/*.synctex.gz
+publication/**/*.pdf
+
+# Research notes and generated reports stay local
+research_notes/
+reports/

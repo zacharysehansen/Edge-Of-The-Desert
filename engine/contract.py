@@ -1,6 +1,9 @@
-"""The §8 output contract (PHASE4.md).
+"""The output record every output carries at every year, and the v5 output list.
 
-Every output at every timestep carries this shape.  ``provenance`` is mandatory.
+``provenance`` is mandatory. ``evidence_horizon_years`` is how many years of
+record the output was fitted or checked on; past it the display band widens.
+It is None until that output's data pull and validation are done, and an
+output with no horizon gets no widening.
 """
 
 from __future__ import annotations
@@ -9,38 +12,52 @@ from typing import Literal
 
 Provenance = Literal["measured", "modelled", "declared", "extrapolated"]
 
+# The six v5 outputs (README, "Outputs"). Order is the display order.
 OUTPUT_META: dict[str, dict] = {
-    "groundwater": {
+    "urban_groundwater": {
+        "label": "Water table under the city",
         "unit": "ft below land surface",
+        "better": "lower",
         "provenance": "modelled",
-        "evidence_horizon_years": 200,
+        "evidence_horizon_years": None,
     },
-    "grace": {
-        "unit": "anomaly (cm-eq water thickness)",
+    "recharge_groundwater": {
+        "label": "Water table in the recharge zone",
+        "unit": "ft below land surface",
+        "better": "lower",
         "provenance": "modelled",
-        "evidence_horizon_years": 131,
+        "evidence_horizon_years": None,
     },
-    "ndvi": {
-        "unit": "NDVI index",
+    "river": {
+        "label": "Flowing river",
+        "unit": "miles",
+        "better": "higher",
         "provenance": "modelled",
-        "evidence_horizon_years": 24,
+        "evidence_horizon_years": None,
     },
-    "surface_water": {
-        "unit": "cfs",
+    "greenness": {
+        "label": "Urban greenness",
+        "unit": "summer NDVI",
+        "better": "higher",
         "provenance": "modelled",
-        "evidence_horizon_years": 46,
+        "evidence_horizon_years": None,
     },
     "wildfire": {
-        "unit": "risk index",
+        "label": "Wildfire risk",
+        "unit": "class (1 low, 2 medium, 3 high)",
+        "better": "lower",
         "provenance": "modelled",
-        "evidence_horizon_years": 40,
+        "evidence_horizon_years": None,
     },
-    "wildlife": {
-        "unit": "abundance anomaly (per-route)",
+    "birds": {
+        "label": "Riverside birds",
+        "unit": "index (today = 100)",
+        "better": "higher",
         "provenance": "modelled",
-        "evidence_horizon_years": 46,
+        "evidence_horizon_years": None,
     },
 }
+OUTPUT_IDS = tuple(OUTPUT_META)
 
 BEYOND_EVIDENCE_MULTIPLIER = 3.0
 BAND_WIDENING_RATE = 0.02
@@ -64,6 +81,8 @@ def _evidence_widening(
     """
     meta = OUTPUT_META[name]
     horizon = meta["evidence_horizon_years"]
+    if horizon is None:
+        return (value, value, False)
     overshoot = max(0, years_elapsed - horizon)
     span = abs(display_max - display_min) or 1.0
     w = BAND_WIDENING_RATE * span * overshoot
