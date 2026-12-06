@@ -11,7 +11,7 @@ from terrain.layout import Layout
 from terrain.ring import BuildConfig, Ring
 
 LAYOUT = Layout("t", "Test", (-111.18, 32.08, -110.50, 32.45), (-111.06, 32.15, -110.72, 32.33),
-                55, (16, 9), "ew")
+                75, (16, 9), "ew")
 BUILD = BuildConfig(
     vertical_exaggeration=2.5, base_thickness_mm=5.0, mesh_resolution_mm=2.0, bed_mm=220.0,
     bezel_mm=15.0, bezel_raise_mm=0.0, glass_above_plywood_mm=0.0,

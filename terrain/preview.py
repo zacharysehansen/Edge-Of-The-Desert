@@ -24,8 +24,12 @@ DESERT = LinearSegmentedColormap.from_list(
 
 RANGES = [  # label positions (lon, lat), placed on each range's valley-facing side
     ("Santa Catalina Mts", -110.80, 32.40),
+    ("Mt Lemmon", -110.79, 32.44),
+    ("Pusch Ridge", -110.92, 32.37),
+    ("Sabino Canyon", -110.81, 32.335),
     ("Rincon Mts", -110.60, 32.17),
-    ("Santa Rita Mts", -110.85, 31.74),
+    ("Santa Rita Mts", -110.85, 31.76),
+    ("Madera Canyon", -110.88, 31.72),
     ("Tucson Mts", -111.10, 32.27),
     ("Tucson", -110.97, 32.22),
 ]
@@ -96,7 +100,8 @@ def render_preview(layout: Layout, dem_path: Path, imagery_path: Path | None, ou
     ax.set_ylim(bottom, top)
     ax.set_xlabel("km")
     ax.legend(loc="lower right", framealpha=0.8)
-    ax.set_title(layout.title + "\n" + " · ".join(layout.summary()), fontsize=10)
+    summary = layout.summary()
+    ax.set_title("\n".join([layout.title, " · ".join(summary[:2]), " · ".join(summary[2:])]), fontsize=10)
     out_png.parent.mkdir(parents=True, exist_ok=True)
     fig.tight_layout()
     fig.savefig(out_png, dpi=110)

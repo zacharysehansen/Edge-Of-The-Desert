@@ -1,5 +1,5 @@
-# Ticket 04: print settings and screen hardware shared by every layout.
-# Screen values are placeholders for a generic 55" display until the team names a model.
+# Ticket 04: print settings and 75" screen hardware.
+# The screen's size and coordinates are in the layout config; these are its physical properties.
 
 [print]
 vertical_exaggeration = 1.5

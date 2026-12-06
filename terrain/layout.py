@@ -1,5 +1,5 @@
-"""Ticket 03: table layout. The screen shows a chosen patch of valley floor; the scale
-follows from fitting that patch to the screen, and the table's footprint from the scale."""
+"""Ticket 03: table layout. The screen is fixed; the scale follows from fitting
+the valley onto it, and the table extends as far as the surrounding terrain."""
 
 import math
 import tomllib
@@ -13,6 +13,7 @@ from terrain.dem import UTM_12N, utm_crop_box
 Box = tuple[float, float, float, float]  # (xmin, ymin, xmax, ymax), UTM metres
 SIDES = ("north", "east", "south", "west")
 SIDE_RULES = ("crest", "strip", "full", "none")
+SCALE_STEP = 500  # the scale is rounded up to a multiple of this, so the valley fills the screen
 
 
 @dataclass(frozen=True)
@@ -37,55 +38,58 @@ class Trim:
 class Layout:
     name: str
     title: str
-    extent: Box  # lon/lat (west, south, east, north): everything the table covers
-    valley: Box  # lon/lat: the valley floor the screen must show in full
-    screen_diagonal_in: float
+    extent: Box  # lon/lat (west, south, east, north): full area including mountains beyond the screen
+    valley: Box  # lon/lat: what the screen shows; scale derives from fitting this onto the screen
+    screen_diagonal_in: float  # the physical screen's diagonal in inches
     screen_aspect: tuple[int, int]
-    orientation: str  # "ew": long side runs east-west; "ns": long side runs north-south
+    orientation: str  # "ew": the screen's long side runs east-west; "ns": north-south
     trim: Trim = field(default_factory=Trim)
-
-    @property
-    def screen_mm(self) -> tuple[float, float]:
-        """Display area as (east-west, north-south) millimetres on the table."""
-        a, b = self.screen_aspect
-        diag_mm = self.screen_diagonal_in * 25.4
-        long_mm, short_mm = diag_mm * a / math.hypot(a, b), diag_mm * b / math.hypot(a, b)
-        return (long_mm, short_mm) if self.orientation == "ew" else (short_mm, long_mm)
 
     @property
     def valley_utm(self) -> Box:
         return utm_crop_box(*self.valley)
 
     @property
-    def table_utm(self) -> Box:
-        return utm_crop_box(*self.extent)
+    def screen_mm(self) -> tuple[float, float]:
+        """Display area as (east-west, north-south) millimetres."""
+        a, b = self.screen_aspect
+        diag_mm = self.screen_diagonal_in * 25.4
+        long_mm, short_mm = diag_mm * a / math.hypot(a, b), diag_mm * b / math.hypot(a, b)
+        return (long_mm, short_mm) if self.orientation == "ew" else (short_mm, long_mm)
 
     @property
     def scale(self) -> float:
-        """Scale denominator at which the whole valley patch just fits on the screen."""
+        """Scale denominator at which the valley just fits on the screen, rounded up."""
         xmin, ymin, xmax, ymax = self.valley_utm
-        sx, sy = self.screen_mm
-        return max((xmax - xmin) * 1000 / sx, (ymax - ymin) * 1000 / sy)
+        sw, sh = self.screen_mm
+        fit = max((xmax - xmin) * 1000 / sw, (ymax - ymin) * 1000 / sh)
+        return math.ceil(fit / SCALE_STEP) * SCALE_STEP
+
+    @property
+    def table_utm(self) -> Box:
+        """Ground the table covers: the extent's UTM bounding box."""
+        return utm_crop_box(*self.extent)
+
+    @property
+    def table_mm(self) -> tuple[float, float]:
+        """Table size in millimetres, derived from the extent at the screen's scale."""
+        xmin, ymin, xmax, ymax = self.table_utm
+        return ((xmax - xmin) * 1000 / self.scale, (ymax - ymin) * 1000 / self.scale)
 
     @property
     def screen_utm(self) -> Box:
-        """Ground shown on the screen: the screen's size at scale, centred on the valley patch."""
+        """Ground shown on the screen: the screen's size at scale, centred on the valley."""
         xmin, ymin, xmax, ymax = self.valley_utm
         cx, cy = (xmin + xmax) / 2, (ymin + ymax) / 2
         half_w, half_h = (d * self.scale / 1000 / 2 for d in self.screen_mm)
         return cx - half_w, cy - half_h, cx + half_w, cy + half_h
-
-    @property
-    def table_mm(self) -> tuple[float, float]:
-        xmin, ymin, xmax, ymax = self.table_utm
-        return (xmax - xmin) * 1000 / self.scale, (ymax - ymin) * 1000 / self.scale
 
     def problems(self) -> list[str]:
         """Layout errors that make the design impossible, not just ugly."""
         sx0, sy0, sx1, sy1 = self.screen_utm
         tx0, ty0, tx1, ty1 = self.table_utm
         if sx0 < tx0 or sy0 < ty0 or sx1 > tx1 or sy1 > ty1:
-            return ["the screen runs past the table's extent; widen the extent or shrink the valley patch"]
+            return ["the screen runs past the table's edge; widen the extent or shrink the valley"]
         return []
 
     def summary(self) -> list[str]:
@@ -123,7 +127,7 @@ def load_layout(path: str | Path) -> Layout:
         title=raw["title"],
         extent=(ext["west"], ext["south"], ext["east"], ext["north"]),
         valley=(val["west"], val["south"], val["east"], val["north"]),
-        screen_diagonal_in=scr["diagonal_in"],
+        screen_diagonal_in=float(scr["diagonal_in"]),
         screen_aspect=(max(a, b), min(a, b)),
         orientation=orientation,
         trim=trim,

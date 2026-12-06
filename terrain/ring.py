@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 from scipy.ndimage import gaussian_filter
 
-from terrain.dem import load_heightfield
+from terrain.dem import load_heightfield_utm
 from terrain.layout import Layout
 from terrain.mesh import Mesh, solid_from_fields
 from terrain.trim import Outline
@@ -101,8 +101,7 @@ class Ring:
         if self._elevation is None:
             lay = self.layout
             spacing_m = self.build.mesh_resolution_mm * lay.scale / 1000
-            w, s, e, n = lay.extent
-            self._elevation = load_heightfield(self.dem_path, w, s, e, n, spacing_m)
+            self._elevation = load_heightfield_utm(self.dem_path, lay.table_utm, spacing_m)
         return self._elevation
 
     def _smoothed_grid(self) -> np.ndarray:

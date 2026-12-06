@@ -67,7 +67,12 @@ def utm_crop_box(west: float, south: float, east: float, north: float) -> tuple[
 def load_heightfield(dem_path: Path, west: float, south: float, east: float, north: float,
                      spacing_m: float) -> Heightfield:
     """Resample the DEM onto a north-up UTM grid of point samples `spacing_m` apart."""
-    xmin, ymin, xmax, ymax = utm_crop_box(west, south, east, north)
+    return load_heightfield_utm(dem_path, utm_crop_box(west, south, east, north), spacing_m)
+
+
+def load_heightfield_utm(dem_path: Path, box: tuple[float, float, float, float], spacing_m: float) -> Heightfield:
+    """As load_heightfield, over a UTM 12N box (xmin, ymin, xmax, ymax); the first sample sits on its corner."""
+    xmin, ymin, xmax, ymax = box
     ncols = int((xmax - xmin) // spacing_m) + 1
     nrows = int((ymax - ymin) // spacing_m) + 1
     # Samples sit on pixel centres, so the grid's outer edge is half a spacing beyond them.

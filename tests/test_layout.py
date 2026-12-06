@@ -6,45 +6,49 @@ import numpy as np
 import pytest
 from osgeo import gdal, osr
 
-from terrain.layout import Layout, load_layout
+from terrain.dem import utm_crop_box
+from terrain.layout import SCALE_STEP, Layout, load_layout
 from terrain.preview import render_preview
 
 REPO = Path(__file__).resolve().parent.parent
 
 
 def layout(orientation="ew", valley=(-111.06, 32.15, -110.72, 32.33),
-           extent=(-111.18, 32.08, -110.50, 32.45)) -> Layout:
-    return Layout("t", "Test", extent, valley, 55, (16, 9), orientation)
+           extent=(-111.18, 32.08, -110.50, 32.45), diagonal=75) -> Layout:
+    return Layout("t", "Test", extent, valley, diagonal, (16, 9), orientation)
 
 
 def test_screen_size_follows_diagonal_and_orientation():
-    w, h = layout("ew").screen_mm
-    assert np.hypot(w, h) == pytest.approx(55 * 25.4)
+    w, h = layout("ew", diagonal=40).screen_mm
+    assert np.hypot(w, h) == pytest.approx(40 * 25.4)
     assert w / h == pytest.approx(16 / 9)
-    assert layout("ns").screen_mm == pytest.approx((h, w))
+    assert layout("ns", diagonal=40).screen_mm == pytest.approx((h, w))
 
 
-def test_valley_fits_the_screen_and_fills_one_side():
+def test_scale_fits_valley_on_screen():
     lay = layout()
+    assert lay.scale % SCALE_STEP == 0
     vx0, vy0, vx1, vy1 = lay.valley_utm
     sx0, sy0, sx1, sy1 = lay.screen_utm
-    assert sx0 <= vx0 + 1e-6 and sy0 <= vy0 + 1e-6 and sx1 >= vx1 - 1e-6 and sy1 >= vy1 - 1e-6
-    # The limiting side is filled exactly.
-    assert min(abs((sx1 - sx0) - (vx1 - vx0)), abs((sy1 - sy0) - (vy1 - vy0))) < 1e-6
-    # Screen ground size / physical size = scale.
+    # Valley fits within the screen
+    assert sx0 <= vx0 and sy0 <= vy0 and sx1 >= vx1 and sy1 >= vy1
+    # Screen ground size / screen physical size = scale
     assert (sx1 - sx0) * 1000 / lay.screen_mm[0] == pytest.approx(lay.scale)
 
 
-def test_table_footprint_at_scale():
+def test_table_covers_extent():
     lay = layout()
+    ex0, ey0, ex1, ey1 = utm_crop_box(*lay.extent)
     tx0, ty0, tx1, ty1 = lay.table_utm
-    assert lay.table_mm[0] == pytest.approx((tx1 - tx0) * 1000 / lay.scale)
+    assert tx0 <= ex0 + 1e-6 and ty0 <= ey0 + 1e-6
+    assert tx1 >= ex1 - 1e-6 and ty1 >= ey1 - 1e-6
     assert lay.problems() == []
 
 
 def test_screen_past_the_table_is_a_problem():
-    lay = layout(extent=(-111.0, 32.2, -110.8, 32.3))
-    assert lay.problems()
+    # Valley wider than the extent puts the screen past the table's edge
+    assert layout(valley=(-111.20, 32.05, -110.40, 32.50),
+                  extent=(-111.10, 32.10, -110.60, 32.40)).problems()
 
 
 @pytest.mark.parametrize("path", sorted((REPO / "config" / "layouts").glob("*.toml")))
