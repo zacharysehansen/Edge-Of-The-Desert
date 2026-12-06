@@ -1,431 +1,83 @@
-# Edge of the Desert
+# Edge of the Desert (v5)
 
-A planning-stage environmental model for an eight-county central and southern Arizona
-region: the three counties the Central Arizona Project serves (Maricopa, Pinal, Pima) plus
-Santa Cruz, Cochise, Greenlee, Yuma and Gila. Until 2026-09-12 every document here named
-Graham and La Paz in place of Maricopa and Gila; the code never did, and the region was kept
-deliberately — see [PROBLEMS.md P8](PROBLEMS.md). It takes human
-and climate pressures as inputs — population, irrigation, public-supply withdrawal,
-urbanization, reservoir operations, temperature, precipitation, drought — and predicts
-six environmental responses: vegetation health (NDVI), groundwater storage anomaly
-(GRACE), groundwater well depth, surface-water discharge, wildfire risk, and wildlife
-abundance.
+Edge of the Desert is an interactive museum table about water in a southwestern desert town. A 3D printed terrain model of the Tucson Basin and its mountain ranges surrounds a 75 inch screen. Visitors choose policy scenarios and a climate future, and a model projects what happens to groundwater, the river, greenness, wildfire risk and riverside birds from 2026 to 2100. The model also sends its outputs over Open Sound Control (OSC), a network protocol for music software, so a sound team can turn them into audio.
 
-Each response gets its own independent regression model trained on the same shared
-input set. A browser frontend loads the exported models and lets a user move the input
-sliders and watch the predicted responses update live.
+Branch v5 rebuilds the model from the ground up. Versions 1 to 4 used monthly machine learning models trained on regional data from about 2000 to 2020. The monthly step limited the work to the few wells with daily records, which turned out to be shallow wells along the San Pedro River, and reviewers pointed out that these wells say little about a city. Version 4 also showed that policy inputs such as population and paving barely change from month to month, so the monthly models learned climate and not policy. v5 uses an annual water budget instead, in which pumping and recharge drive groundwater directly. The design below was agreed on December 6, 2026 after a review of other water models, planning tools and museum exhibits. The write up of methods and results lives in `publication/`.
 
-The project is organized into three phases:
+## Design
 
-| Phase | What it does | Code | Produces |
-|-------|--------------|------|----------|
-| **Phase 1** | Pull/clean raw sources into clean monthly & annual CSVs | `scripts/phase1/` | `data/Final/*.csv` |
-| **Phase 2** | Merge, engineer features, train & export models | `scripts/phase2/` | `model/*.onnx` + JSON sidecars |
-| **Phase 3** | Compute slider/output ranges + serve the frontend | `scripts/phase3/`, `frontend/` | `frontend/computed_stats.json` + web app |
+### The town and the time frame
 
-See [PHASE1_SETUP.md](PHASE1_SETUP.md) for the dataset inventory and
-[PHASE2_REPORT.md](PHASE2_REPORT.md) for full model-training results.
+The town is an archetype, a typical southwestern desert town and not a portrait of Tucson. Its aquifer and water supply are calibrated on the Tucson Active Management Area (AMA), the groundwater district the Arizona Department of Water Resources (ADWR) manages around Tucson, because an aquifer needs a real basin to be tested against. Relationships that describe people and landscapes, such as how much water a household uses or how green a neighborhood stays, are fitted on data pooled from six desert cities (Tucson, Phoenix, Las Vegas, Albuquerque, El Paso and Las Cruces), which gives far more data than one city can. The model steps one year at a time, with a fixed split between winter and summer inside each year for recharge and outdoor water use. Runs go from 2026 to 2100.
 
-**[DISCUSSION.md](DISCUSSION.md) is the place to start if you have the app open and are asking
-why a slider did what it did** — it walks through every input-to-output path, what is measured
-versus assumed, and the three results that look wrong at first and are not.
+### The model
 
----
+The core is an annual water budget. Each year the change in stored groundwater equals recharge and imported water minus pumping and outflow, and a storage coefficient converts that change into feet of water level. The aquifer is split into three zones joined by fixed underground flows. The recharge zone is Avra Valley, where the Central Arizona Project (CAP), the canal that brings Colorado River water to Phoenix and Tucson, stores water underground. The urban zone is the central Tucson Basin, where most city wells pump. The river zone is the corridor of the Santa Cruz River and Rillito, where the river and the aquifer exchange water. Keeping these zones apart matters because, in the gravity surveys of the United States Geological Survey (USGS) from 2003 to 2016, storage under Avra Valley rose while storage under the central basin rose and fell with pumping and wet or dry years.
 
-## Repository layout
+Supply follows one rule in every run. CAP water is used first, reclaimed water second, and groundwater fills whatever demand is left. CAP deliveries are cut by shortage tiers tied to the chosen climate future. Recharge credits, the paper accounts that let a utility pump later for water stored earlier, are tracked apart from physical recharge, and only physical recharge changes water levels. Demand per person is an indoor floor plus outdoor use. Outdoor use depends on lot size through three density classes (core, suburb and exurb), rises about 1.4 percent per degree Fahrenheit of warming and falls with price at an elasticity of about 0.4. These values come from published studies and are refitted on utility data from the six cities where that data is good enough.
+
+Machine learning is used only where data is plentiful and no physical law gives the answer. Urban greenness is a gradient boosted model of average summer NDVI, the Normalized Difference Vegetation Index measured by the Landsat satellites, fitted across the six cities with constraints that keep each input pushing in its physical direction (more irrigation never lowers greenness). Wildfire risk is a model of the yearly chance of a fire where homes meet wildland, trained on the Fire Program Analysis Fire Occurrence Database (FPA FOD, 1992 to 2024) for the six cities, with the previous winter's rain, how dry the air is in fire season, a slowly growing buffelgrass fuel term and the amount of housing next to wildland as inputs. Each machine learning piece must beat a naive baseline on cities it was not trained on and pass the same direction checks. The river and the birds use lookup tables from studies of the San Pedro River (Leenhouts and others, Brand and others), which classify riverside vegetation by depth to groundwater, how often the river flows and how much the water table swings, and then map those classes to changes in bird groups. These tables are labeled as transferred from the San Pedro and are checked against the annual Living River reports on the Santa Cruz River.
+
+### Outputs
+
+The model reports six outputs. These are the water table under the city together with the number and share of wells at risk, the water table in the recharge zone, miles of flowing river with a riverside condition class, urban greenness, a wildfire risk class (low, medium or high) and an index of riverside birds. A well is at risk when the ADWR well registry lists it as shallower than the projected water level in its zone, which follows how ADWR measured wells going dry in its Phoenix model. GRACE, the satellite measure of water mass that v4 used, is dropped because it averages over areas hundreds of kilometers wide.
+
+### Scenarios and climate
+
+A scenario is data in `engine/scenarios.json`, with each lever written in physical units (people, acres, million gallons a day) and a written basis for every number. Levers ramp in over 25 years and then hold. There are three families. P scenarios change population growth, E scenarios change economic growth and W scenarios set water policy. The W family is planned as five scenarios, more CAP recharge in Avra Valley (`W-1`), more treated wastewater released to the Santa Cruz (`W-2`), urban pumping capped at safe yield (`W-3`), conservation pricing (`W-4`) and rainwater harvesting with green stormwater infrastructure at scale (`W-5`). A visitor may combine at most one scenario per family. The climate dial offers three futures at the 10th, 50th and 90th percentiles of the LOCA2 downscaled climate projections, and a separate switch inserts a replayed dry decade like the 1950s drought. That gives 216 policy combinations and 6 climate settings, 1,296 runs in all, and every one is computed and checked before the exhibit uses it. Before any model run, the team writes the direction it expects each output to move for each scenario in its expectation sheet, so that sheet stays independent of the model.
+
+One choice from v4 is still open. v4 compared each scenario against business as usual under a steady climate, so that a hotter future shows up in the difference. The headline "helps in N of M futures" needs the scenario and business as usual under the same climate, so that only the policy differs. v5 will likely need both, and the scenarios page must say which one a number is.
+
+### Validation
+
+The budget must pass a test that was fixed before any data was pulled. It is calibrated on 1985 to 2010, uses 1940 to 1984 only to set starting storage, and is tested on 2011 to 2024, which it never sees during calibration. It passes only if all four of these hold on the test years. It beats the forecast "same as last year" on yearly water level change in both the urban and the recharge zone. It reproduces opposite directions in the two zones, with the recharge zone rising and the urban zone falling or flat. Its storage change falls inside the uncertainty of the USGS gravity surveys where they overlap. Every lever moves the outputs in the physically correct direction. Fit statistics such as the Nash and Sutcliffe efficiency are also reported so the model can be compared with published annual budgets, but they do not decide the test. The result is reported in the publication whether the model passes or fails.
+
+### What visitors see
+
+Each output is drawn as a line for the middle future with a band for the spread of the ensemble. Headlines say how many futures a policy helps in and how many years pass before a threshold is crossed, such as the year the share of wells at risk first passes 10 percent. There is no single overall score, because the table is meant to show tradeoffs.
+
+### Build order
+
+The work goes in this order. First the old pipeline is removed (done in commit e8de4f3). Then the groundwater data and the pumping and recharge records for the three zones are pulled, the three zone budget is built and the validation test is run. If the test fails, the design is reconsidered before anything is built on top of it. If it passes, demand comes next, then greenness and wildfire, then the river and bird lookups, then the scenario runs. The terrain work on branch `Display-Design` is merged into v5 after the test passes.
+
+### Reproducibility
+
+`requirements.txt` pins exact versions, and every package is added pinned in the same commit as the code that first needs it. Every number and figure in the publication's results is written by a script into `publication/generated/`, so rerunning the pipeline updates the paper.
+
+## Repository
 
 ```
-config/            phase1.example.json — study-area bbox, counties, date range
-data/
-  raw/             source files (HDF/nc4/CSV/TIF) — inputs to Phase 1
-  processed/       intermediate panels written by Phase 2 (monthly_panel, annual_panel)
-  Final/           clean per-variable CSVs written by Phase 1 — inputs to Phase 2
-scripts/
-  phase1/          one script per source variable + run_phase1.py orchestrator
-                   (incl. cap_deliveries.py, gldas.py, humidity.py — token-fetched)
-  phase2/          merge, features, baselines, model_*, export, run_phase2.py,
-                   experiment_*.py (human_block, grace_nested, grace_cap, grace_gldas,
-                   grace_linear, groundwater_linear, monotone, feature_blocks)
-  phase3/          generate_stats.py, top_inputs.py, slider_sensitivity.py,
-                   check_catalog_parity.py, check_frontend.mjs, structural_params.py,
-                   structural.py, and the calibrations: aquifer_, ndvi_endpoints,
-                   streamflow_, transfer_, cap_, cochise_share, groundwater_diagnosis,
-                   region_variants, experiment_integrate_learned
-model/             exported ONNX models + feature/CV JSON sidecars (Phase 2 output)
-frontend/          static web app (index.html, ui.js, models.js, catalog.js,
-                   state.js, style.css)
-requirements.txt   Python dependencies
+engine/
+  scenarios.json   scenarios as data (P and E families; W to come)
+  scenarios.py     combination rules and lever ramps
+  contract.py      the six outputs and the record each one carries
+  osc.py           OSC output for the sound team
+  server.py        API behind the scenarios page
+frontend/          the scenarios page (scenarios.html, .css, .js)
+config/            test tile settings for the printed terrain
+scripts/phase4/    parsers for official population projections and
+                   Colorado River depletion schedules
+publication/       LaTeX write up: methodology, results, references
+EoD_Scenarios.xlsx the team's scenario table
 ```
 
----
-
-## Prerequisites
+Run the tests and the server with
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+python -m pytest
+python -m engine.server   # http://localhost:8765/frontend/scenarios.html
 ```
 
-All commands below are run **from the repository root**. The geospatial Phase 1
-scripts need GDAL/rasterio system libraries; on most systems the pip wheels suffice,
-otherwise install GDAL via your package manager or conda
-(`conda install -c conda-forge gdal rasterio`).
+Until the budget engine exists, the run endpoint answers 501 and the scenarios page cannot run a scenario. `scripts/scenario_vibe_check.py`, which compares model directions with the expectation sheet, also waits on the engine.
 
-The study area, bounding box, and date range are defined once in
-[scripts/phase1/region.py](scripts/phase1/region.py) and mirrored in
-[config/phase1.example.json](config/phase1.example.json). Every Phase 1 script imports
-from `region.py`, so there is a single source of truth for the boundary.
-
----
-
-## Phase 1 — Data processing (`scripts/phase1/`)
-
-Each script reads raw source data from `data/raw/<source>/`, clips it to the
-eight-county region, aggregates to a consistent grain (monthly or annual), and writes
-one clean CSV to `data/Final/`. Every script exposes a `main()` and can be run on its
-own as a module, or all of them can be run together.
-
-### Run everything
+Build the publication with
 
 ```bash
-python scripts/phase1/run_phase1.py
+cd publication
+pdflatex main && bibtex main && pdflatex main && pdflatex main
 ```
 
-This imports and runs `main()` for every script in `scripts/phase1/` (skipping
-`region.py` and `run_phase1.py`) and prints a completion line per file.
+## Earlier versions
 
-### Run one variable at a time
-
-```bash
-python -m scripts.phase1.ndvi
-python -m scripts.phase1.precipitation
-python -m scripts.phase1.wildfire_monthly
-# ...etc
-```
-
-### Scripts and their outputs
-
-| Script | Raw input (under `data/raw/`) | Output in `data/Final/` |
-|--------|-------------------------------|-------------------------|
-| `population.py` | Census PEP API / CSVs | `azpop_monthly.csv` |
-| `irrigation.py` | HUC12 withdrawal CSV | `irrigation_monthly.csv` |
-| `public_supply.py` | NWAA HUC12 CSV | `public_supply_monthly.csv` |
-| `lake_mead.py` | Reclamation HydroData CSVs | `lake_mead_monthly.csv` |
-| `cap_deliveries.py` | CAP delivery-report PDFs (`cap/`, fetched if absent) | `cap_deliveries_monthly.csv` |
-| `gldas.py` | GLDAS-2.1 Noah monthly subsets (`gldas/`, fetched via Earthdata token) | `gldas_monthly.csv` |
-| `humidity.py` | MERRA-2 M2TMNXSLV subsets (`merra_humidity/`, fetched via Earthdata token) | `humidity_monthly.csv` (VPD) |
-| `urbanization.py` | NLCD impervious TIFs (`NLCD/`) | `urbanization_monthly.csv` |
-| `water_stress.py` | USDM DSCI API | `water_stress_monthly.csv` |
-| `temperature.py` | MERRA-2 `.nc4` (`merra_temperature_2m/`) | `temperature_monthly.csv` |
-| `precipitation.py` | MERRA-2 `.nc4` (`merra_precipitation/`) | `precipitation_monthly.csv` |
-| `grace_groundwater.py` | GRACE `.nc4` (`grace_groundwater_anomaly/`) | `grace_monthly.csv` |
-| `ndvi.py` | MODIS MOD13A3 `.hdf` (`modis_ndvi/`) | `ndvi_monthly.csv` |
-| `groundwater_levels.py` | Well depth records | `groundwater_levels_monthly.csv` |
-| `water_surface.py` | Stream discharge records | `water_surface_monthly.csv` |
-| `wildfire_monthly.py` | InterAgency fire perimeter CSV (`wildfire/`) | `wildfire_monthly.csv` |
-| `wildfire.py` | Same source, annual grain | `wildfire_annual.csv` |
-| `wildlife.py` | BBS routes + counts (`bbs/`) | `wildlife_annual.csv` |
-| `region.py` | — (shared boundary helpers, not runnable) | — |
-
-> The scripts assume the raw files already exist in `data/raw/`. Several sources
-> require network access or credentials (NASA Earthdata via `earthaccess` for
-> MODIS/MERRA-2/GRACE; the Census and USDM APIs; ScienceBase for BBS). See
-> [PHASE1_SETUP.md](PHASE1_SETUP.md) and [data/Final/DATA.md](data/Final/DATA.md)
-> for endpoints and re-pull instructions.
-
----
-
-## Phase 2 — Modeling (`scripts/phase2/`)
-
-Phase 2 merges the `data/Final/` CSVs into panels, engineers lag/rolling/anomaly/
-seasonal features, computes persistence baselines, trains one model per response, and
-exports each to ONNX with JSON sidecars. The full pipeline runs in a few minutes. Four models
-are gradient-boosted or in-fold-selected ensembles; **GRACE and groundwater are ridge regressions
-on four climate inputs** led by GLDAS land-surface storage change
-([PHASE3_PLAN.md §26–§27, §29](PHASE3_PLAN.md)), which is what gave each of them skill. The
-groundwater target is the **Cochise County** well index, not the eight-county blend (§28–§29).
-
-### Run the full pipeline
-
-```bash
-python -m scripts.phase2.run_phase2
-```
-
-Stages, in order:
-
-1. **merge.py** — builds `data/processed/monthly_panel.csv` (288×) and
-   `data/processed/annual_panel.csv` from `data/Final/`.
-2. **features.py** — engineers per-model feature matrices.
-3. **baselines.py** — computes lag-1 persistence baselines for comparison →
-   `model/baselines.json`.
-4. **model_*.py** — trains, evaluates (TimeSeriesSplit / LOO), and exports each model.
-5. **export.py** — writes the side-by-side `model/model_comparison.json` and prints
-   the leaderboard.
-
-### Useful flags
-
-```bash
-# Train only specific models
-python -m scripts.phase2.run_phase2 --models ndvi grace
-
-# Run merge/features/baselines/export but skip model training
-python -m scripts.phase2.run_phase2 --skip-models
-```
-
-Valid `--models` values: `ndvi`, `grace`, `groundwater`, `surface_water`,
-`wildfire_monthly`, `wildlife`.
-
-### Experiments (not part of the pipeline)
-
-```bash
-python -m scripts.phase2.experiment_human_block
-```
-
-Measures whether the panel can identify a human-lever effect at all: forces the human
-feature block into every monthly model, deseasonalizes it, constrains the signs to what
-water balance requires, and scores every variant on identical test rows. Exports nothing
-and changes no shipped artifact — it writes `model/experiment_human_block.json` and a
-report. The result and what follows from it are in [PHASE3_PLAN.md](PHASE3_PLAN.md) §10.
-
-```bash
-python -m scripts.phase2.experiment_grace_nested
-```
-
-Follows that one up for the single model where it mattered. The experiment above uses one
-fixed XGBoost config for every variant, so its "shipped" column is not the shipped model's
-real score — and GRACE was the one model the human block appeared to *improve*. This re-runs
-both arms under `model_grace.py`'s own nested tuner on identical rows, against a decision
-rule fixed in the docstring before the run. Verdict: **null** — the gain is +0.0566 target R²
-at t = +1.21, and 83% of it comes from a single 28-training-row fold. Writes
-`model/experiment_grace_nested.json`, exports nothing, retrains nothing.
-[PHASE3_PLAN.md](PHASE3_PLAN.md) §11.5.
-
-```bash
-python -m scripts.phase2.experiment_grace_cap
-```
-
-The last monthly pumping proxy: CAP deliveries (`data/Final/cap_deliveries_monthly.csv`) as a
-deseasonalized feature block for GRACE, same nested design and the same pre-declared rule.
-Verdict: **null** — +0.0665 target R², 5 of 5 folds, t = +1.52, 72% of the gain in the 28-row
-first fold. Writes `model/experiment_grace_cap.json`. [PHASE3_PLAN.md](PHASE3_PLAN.md) §23.
-`--window full` re-runs it on GRACE's own 2002–2023 window (204 rows) as the declared last CAP
-run: the gain shrinks to +0.0151, t = +1.27, **null**; writes `model/experiment_grace_cap_full.json`.
-§24. CAP is closed for GRACE.
-
-```bash
-python -m scripts.phase2.experiment_grace_gldas
-```
-
-GLDAS land-surface state (`data/Final/gldas_monthly.csv`, needs an Earthdata token in
-`~/.config/earthdata/token`) as an 8-column block for GRACE, same design and rule. Verdict:
-**null** as a feature block (+0.0682, 5 of 5 folds, t = +1.34) — but the physics check in the
-same run shows a one-coefficient linear model on GLDAS storage change scoring +0.244 out of fold
-against the shipped +0.021. Writes `model/experiment_grace_gldas.json`. §25.
-
-```bash
-python -m scripts.phase2.experiment_grace_linear
-```
-
-Step 2b: the model class, not a feature. A ridge residual model on four physical inputs (GLDAS
-storage change, rain, last month's rain, temperature anomaly) against the shipped XGBoost, same
-folds, same rule. Verdict: **REAL** — +0.2845 target R² and skill +0.2015 against +0.0210 and
-−0.0277, 4 of 5 folds, t = +2.52. GRACE's first positive result. Not deployed: that is an
-architecture change, listed in §26. Writes `model/experiment_grace_linear.json`.
-
-```bash
-python scripts/phase3/groundwater_diagnosis.py
-python -m scripts.phase2.experiment_groundwater_linear
-```
-
-The same two steps for groundwater (§28). The linear model is **null** (t = 0.83): the estimator
-is not that model's floor. The diagnosis is: the index averages 44 Cochise wells with 14 Pima
-wells that are uncorrelated with them, and the Cochise half alone forecasts at +0.35 target R²
-where the blend forecasts at +0.01. Writes `model/groundwater_diagnosis.json` and
-`model/experiment_groundwater_linear.json`. Re-run on the Cochise target (§29) it writes
-`model/experiment_groundwater_linear_cochise.json`; the output became the Cochise index and ships
-as a four-input ridge (skill +0.23). `scripts/phase3/cochise_share.py` measures Cochise's share of
-regional pumping for the Layer 2 municipal levers. `scripts/phase3/groundwater_basins.py` puts the
-wells on a map (§36): the Cochise index wells are all on the San Pedro River, not in the Willcox or
-Douglas basins, and it writes `model/groundwater_basins.json`. `scripts/figures/groundwater_wells.py`
-draws the well map and the depth time series into `outputs/figures/`.
-
-```bash
-python -m scripts.phase2.experiment_feature_blocks
-```
-
-VPD, GLDAS runoff and root-zone soil moisture offered to wildfire, NDVI and streamflow under the
-same rule, with the shipped arm keeping its full history (§33). **Six nulls**; NDVI with soil
-moisture is the near miss (+0.060, 4 of 5, t = 1.83). Writes `model/experiment_feature_blocks.json`.
-
-### Exported artifacts (per model, written to `model/`)
-
-- `{id}.onnx` — deployable model
-- `{id}_feature_names.json` — ordered feature list (maps to ONNX input positions)
-- `{id}_feature_stats.json` — per-feature mean/std for normalization
-- `{id}_feature_importance.json` — importance / coefficients
-- `{id}_cv_results.json` — CV scores, best params, fold details
-- `historical_{id}.csv` — actual vs. predicted over the training window
-
-Plus `model/model_comparison.json` and `model/baselines.json` summaries. The model IDs
-and their results are documented in [PHASE2_REPORT.md](PHASE2_REPORT.md).
-
----
-
-## Phase 3 — Stats + Frontend
-
-### Step 1: Generate slider/output ranges
-
-Regenerate these whenever the `data/Final/` CSVs or the `model/` exports change:
-
-```bash
-python scripts/phase3/generate_stats.py     # -> frontend/computed_stats.json
-python scripts/phase3/top_inputs.py         # -> frontend/top_inputs.json
-python scripts/phase3/structural_params.py  # -> frontend/structural_params.json
-```
-
-`generate_stats.py` reads `data/Final/` and writes `SLIDER_STATS` / `OUTPUT_STATS`. Each
-slider gets both the raw 5th/50th/95th percentiles **and** a `policy` block: a
-deseasonalized baseline, a 12-month seasonal shape, and a delta range in policy units
-(people added, % of annual withdrawal, points of impervious cover, feet of elevation).
-The frontend drives the models from the policy delta, because a raw percentile range is
-not a policy axis — irrigation's raw maximum only ever meant "June". See
-[PHASE3_PLAN.md](PHASE3_PLAN.md) D5. It also writes a `DERIVED` block: the OLS that turns the
-rain and temperature sliders into the GLDAS storage change the GRACE model takes as input
-(R² 0.61, stated in the JSON), the way the drought index is derived from PDSI.
-
-`top_inputs.py` reads the `model/*_feature_importance.json` sidecars and writes the
-"responds mainly to" line for each output card, plus how many of that model's inputs are
-human levers at all. It is generated rather than hand-written so it cannot drift away
-from the deployed models.
-
-`structural_params.py` writes the **Layer 2** coefficients — the human-lever response the
-learned models cannot carry, because four of the six contain no human feature at all.
-Signs and magnitudes come from water balance, land-cover arithmetic and the published
-Colorado River shortage tiers, not from fitting; each carries a `value`, `band`, `source`
-and status tag. It reads `model/aquifer_calibration.json`, `model/transfer_calibration.json`,
-`model/ndvi_endpoints.json` and `model/cap_calibration.json`, so run those calibrations first if
-the panel has changed.
-
-### Step 2: Serve the frontend
-
-The frontend is a static, dependency-free web app. It loads the ONNX models in the
-browser via `onnxruntime-web` (from a CDN, declared in the importmap in
-[frontend/index.html](frontend/index.html)) and runs inference client-side — no backend.
-
-It fetches models from the absolute path `/model/<id>.onnx`, so the server root must be
-the **repository root** (not the `frontend/` directory):
-
-```bash
-# from the repo root
-python -m http.server 8000
-```
-
-Then open <http://localhost:8000/frontend/index.html>.
-
-### How it fits together
-
-- `index.html` builds three panels (human inputs, climate inputs, model outputs) and
-  boots `ui.js`.
-- `state.js` defines the sliders/outputs and loads ranges from `computed_stats.json`.
-- The app is three layers (see [PHASE3_PLAN.md](PHASE3_PLAN.md)):
-  `output = ML_climate(climate, season, lag1) + Σ β·(lever − baseline)`, with the second
-  term integrated over the scenario duration against an empirical mean-reversion rate.
-  The learned models see **climate only**; the human sliders are answered entirely by the
-  structural layer.
-- `catalog.js` turns a scenario (policy deltas + month + scenario duration) into the raw
-  model inputs, reconstructing each one as `delta + that month's climatology` and
-  building the lag/rolling/anomaly families the same way `scripts/phase2/features.py`
-  did at training time. It runs under plain Node (`node frontend/catalog.js --dump`) so
-  it can be checked against the Python mirror.
-- `models.js` loads the six ONNX models from `/model/` along with their
-  `_feature_names`/`_feature_stats` sidecars, then runs inference whenever a slider
-  moves. Residual models (NDVI, GRACE, groundwater, surface water) predict the change
-  from the previous month and reconstruct the level.
-- `structural.js` is Layer 2 and Layer 3: it converts each human slider's policy delta
-  into a physical response (pumping → storage balance → well depth; Lake Mead elevation →
-  DCP shortage tier → substituted pumping; impervious cover → land-cover NDVI) and
-  integrates the rate levers in closed form. It reads every number from
-  `structural_params.json` and runs under Node (`node frontend/structural.js --dump`).
-- `ui.js` renders the controls and updates the output cards. Each lever row carries its
-  **range over the declared parameter bands** alongside the point estimate, and its tooltip
-  names the constants that drive that width — thirteen of Layer 2's constants ship with a
-  band — eleven of which still feed a lever path, five of those still `UNTESTED`
-  ([PHASE3_PLAN.md](PHASE3_PLAN.md) §15a). The range is Layer 2 parameter uncertainty only;
-  the learned climate term on the same card carries its own error, which is not in it.
-
-Because the models are loaded straight from the Phase 2 `model/` directory, re-running
-Phase 2 and refreshing the browser is all that's needed to deploy updated models. Re-run
-`top_inputs.py` too, so the output cards describe the models that are actually deployed.
-
-### Step 3: Checks
-
-```bash
-# Do the sliders move the outputs, and in which direction?
-python scripts/phase3/slider_sensitivity.py --mode sweep
-
-# frontend/catalog.js and the Python mirror must agree feature-for-feature
-python scripts/phase3/check_catalog_parity.py
-
-# Layer 2: estimate the coefficients the structural levers run on
-python scripts/phase3/aquifer_calibration.py    # aquifer storage + the spreading-cone horizon sweep
-python scripts/phase3/ndvi_endpoints.py         # both NDVI endpoints, from MOD13A3 + NLCD + HUC12
-python scripts/phase3/streamflow_calibration.py # the four streamflow constants — returns nulls
-python scripts/phase3/cap_calibration.py        # lost CAP delivery per declared shortage cut
-python scripts/phase3/transfer_calibration.py   # output-to-output transfer edges
-
-# every human lever must hold its declared sign in all 12 months
-python scripts/phase3/slider_sensitivity.py --mode acceptance
-
-# Layer 1 must stay climate-only: no human lever may move the learned output
-python scripts/phase3/slider_sensitivity.py --mode no-double-count
-
-# (§32: the §13 switch that would integrate the learned residual over the scenario was
-# re-tested under declared criteria by scripts/phase3/experiment_integrate_learned.py and
-# stays OFF — a positive multiplier cannot fix a sign, and it sends slow outputs off the scale.)
-# the learned CLIMATE responses must carry their physical sign in every month
-# (rain raises storage, greenness and flow and lowers depth and fire; heat the reverse).
-# Added 2026-09-12 after §27 and §29 found four wrong-signed responses by hand. It exits
-# nonzero on the app's default 12-month scenario, and prints the same table as a one-month
-# pulse beside it. It currently FAILS 5 of 18 sustained pairs and 5 of 18 pulse pairs — see
-# PHASE3_PLAN.md §30–§31 before treating that as a regression: rain → streamflow fails
-# sustained and passes the pulse, which is a display limit of the residual architecture.
-python scripts/phase3/slider_sensitivity.py --mode climate-signs
-
-# the frontend must load and render as a BROWSER sees it, not as Node sees it
-node scripts/phase3/check_frontend.mjs
-```
-
-The last two exit nonzero on failure, so they work as build gates. `--mode
-no-double-count` asserts that swinging any human lever leaves all six learned outputs
-**bit-identical** — if one moves, its response is being counted twice, once by the fitted
-coefficient and once by the structural β
-([PHASE3_PLAN.md §11.3](PHASE3_PLAN.md)).
-
-`slider_sensitivity.py` runs the exported ONNX files headlessly and reports how far each
-slider moves each output across its full policy range. It is the only check in the repo
-that scores the question the interface asks — *move a lever, does the output respond?* —
-rather than forecast accuracy. What it currently measures, and why, is
-[PHASE3_PLAN.md](PHASE3_PLAN.md).
-
----
-
-## End-to-end, from scratch
-
-```bash
-# 0. setup
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-
-# 1. build clean CSVs from raw sources (requires data/raw/ to be populated)
-python scripts/phase1/run_phase1.py
-
-# 2. train and export all models
-python -m scripts.phase2.run_phase2
-
-# 3. compute frontend ranges + output-card provenance, then serve
-python scripts/phase3/generate_stats.py
-python scripts/phase3/top_inputs.py
-python scripts/phase3/structural_params.py
-python -m http.server 8000
-#    → open http://localhost:8000/frontend/index.html
-```
+Versions 1 to 4 live on branches v2, v3 and v4, with the portfolio version on main. Their data pipeline, models and the reasoning behind them are in git history. Large local data under `data/raw` is not tracked and is kept until the v5 data pull shows what is still needed.
