@@ -258,7 +258,7 @@ This document catalogs all data inputs for the Southern Arizona Water and Land S
 
 | Field | Detail |
 |-------|--------|
-| **Description** | Per-well depth-to-water anomaly index over the **Cochise County** USGS monitoring wells (Willcox and Douglas basins) — in-situ complement to GRACE. **Changed 2026-09-12 (PHASE3_PLAN.md §28–§29):** the previous index blended 44 Cochise wells with 14 Tucson-AMA wells that were uncorrelated with them and carried 81 % of the variance; the blend is kept as a second column |
+| **Description** | Per-well depth-to-water anomaly index over the **Cochise County** USGS monitoring wells, which are all shallow riparian wells on the **San Pedro River** (Upper San Pedro 36, Lower San Pedro 6; none in the Willcox or Douglas basins, as this entry said until PHASE3_PLAN.md §36) — in-situ complement to GRACE. **Changed 2026-09-12 (PHASE3_PLAN.md §28–§29):** the previous index blended 44 Cochise wells with 14 Tucson-AMA wells that were uncorrelated with them and carried 81 % of the variance; the blend is kept as a second column |
 | **Source** | USGS National Water Information System (NWIS) Daily Values Service [2] |
 | **Specific Endpoint** | `https://waterservices.usgs.gov/nwis/dv/` with `siteType=GW` |
 | **Parameters** | 72019 (depth to water level, ft below land surface), 72008 (depth to water in well, periodic), 62610 (GW level above NGVD 1929, ft), 62611 (GW level above NAVD 1988, ft) |

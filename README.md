@@ -244,7 +244,10 @@ where the blend forecasts at +0.01. Writes `model/groundwater_diagnosis.json` an
 `model/experiment_groundwater_linear.json`. Re-run on the Cochise target (§29) it writes
 `model/experiment_groundwater_linear_cochise.json`; the output became the Cochise index and ships
 as a four-input ridge (skill +0.23). `scripts/phase3/cochise_share.py` measures Cochise's share of
-regional pumping for the Layer 2 municipal levers.
+regional pumping for the Layer 2 municipal levers. `scripts/phase3/groundwater_basins.py` puts the
+wells on a map (§36): the Cochise index wells are all on the San Pedro River, not in the Willcox or
+Douglas basins, and it writes `model/groundwater_basins.json`. `scripts/figures/groundwater_wells.py`
+draws the well map and the depth time series into `outputs/figures/`.
 
 ```bash
 python -m scripts.phase2.experiment_feature_blocks

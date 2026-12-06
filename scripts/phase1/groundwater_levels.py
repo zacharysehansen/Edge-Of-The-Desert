@@ -29,8 +29,9 @@ Sign convention follows the raw measurement: this is *depth to water*, so **posi
 means deeper than that well's normal, i.e. less groundwater**.
 
 **The index is over the COCHISE COUNTY wells (2026-09-12, PHASE3_PLAN.md §28-§29).**
-The daily pull holds 66 wells: 44 in Cochise County (the Willcox and Douglas basins,
-agricultural pumping, no CAP water), 14 in Pima (the Tucson AMA, under managed
+The daily pull holds 66 wells: 44 in Cochise County (all on the San Pedro River --
+shallow riparian wells, no CAP water; NOT the Willcox or Douglas basins, see
+PHASE3_PLAN.md §36), 14 in Pima (the Tucson AMA, under managed
 recharge), and 8 elsewhere. The two big groups are uncorrelated (level r = -0.13,
 month-to-month r = +0.07), and the ten Pima wells, six times as volatile, supplied
 81% of the blended index's monthly variance while responding to nothing in the
@@ -38,8 +39,9 @@ panel. The Cochise sub-index responds to storage change, rain and pumping with t
 physical signs and forecasts (skill +0.23); the blend forecast nothing for five
 re-runs. So `depth_to_water_anomaly_ft` is now the Cochise index, and the old blend is
 kept beside it as `depth_to_water_anomaly_ft_allwells` for the record. The output is
-therefore "well depth vs normal, Willcox-Douglas basins", and PHASE3_PLAN.md §29
-removes the Lake Mead lever from it: no CAP water reaches those basins.
+therefore "well depth vs normal, San Pedro riparian corridor" (§36 -- §28-§29 called
+it Willcox-Douglas, which was never checked and is wrong), and PHASE3_PLAN.md §29
+removes the Lake Mead lever from it: no CAP water reaches the San Pedro.
 
 Note the centering constant is a full-record mean, so it is not available in real time.
 That is standard for a station anomaly index, and it is a per-well *constant* -- it

@@ -6,7 +6,8 @@ for the groundwater model.)
 
 The target is a mean of per-well anomalies over whichever USGS daily-value wells
 report each month — 10 to 42 of 66. By county the roster is 44 Cochise, 14 Pima,
-5 Yuma, 2 Maricopa, 1 Pinal: two thirds Willcox/Douglas-basin agriculture, three
+5 Yuma, 2 Maricopa, 1 Pinal: two thirds San Pedro riparian wells (described here
+until §36 as Willcox/Douglas-basin agriculture, which they are not), three
 wells in the Phoenix and Pinal AMAs where the region's pumping and all of its CAP
 water are. This script measures what that composition does to the series:
 
