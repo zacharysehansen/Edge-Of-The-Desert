@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Edge of the Desert</title>
+  <link rel="stylesheet" href="scenarios.css">
+</head>
+<body>
+  <main>
+    <header class="top">
+      <h1>The Edge of the Desert</h1>
+      <p class="legend" id="legend" hidden>
+        <span class="key key-better"></span>Better
+        <span class="key key-worse"></span>Worse
+        <span class="key key-same"></span>No change
+        <span class="key key-bau"></span>Business as usual
+      </p>
+      <label class="climate">Climate
+        <select id="climate">
+          <option value="hold">Steady</option>
+          <option value="observed_trend">Current trend</option>
+          <option value="hot_dry">Hotter and drier</option>
+        </select>
+      </label>
+    </header>
+
+    <div id="scenario-buttons"></div>
+
+    <p id="status" class="status" hidden></p>
+    <div id="readouts" class="readouts"></div>
+  </main>
+
+  <script type="module" src="scenarios.js"></script>
+</body>
+</html>

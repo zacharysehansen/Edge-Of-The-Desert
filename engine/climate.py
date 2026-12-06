@@ -30,6 +30,8 @@ TEMP_TREND_C_PER_YEAR = 0.0137
 TEMP_INTERCEPT_C = -8.15
 
 BLOCK_SIZE = 10
+# Precipitation cannot fall below zero: -100 % of normal.
+NO_RAIN_PCT = -100.0
 START_YEAR = 2025
 
 
@@ -58,10 +60,17 @@ def _load_annual_residuals() -> dict[str, np.ndarray]:
     years_arr = np.array(years)
     temp_trend = TEMP_TREND_C_PER_YEAR * years_arr + TEMP_INTERCEPT_C
 
+    # Precipitation leaves here as percent of normal, the unit the precipitation
+    # slider and the equilibrium emulator use ("scale" mode, % of normal).  It
+    # used to leave in mm/day and was read as percent, which made every year's
+    # rain anomaly about 100x too small (fixed 2026-11-24).
+    precips_arr = np.array(precips)
+    normal = float(np.mean(precips_arr))
     return {
         "temp": np.array(temps) - temp_trend,
-        "precip": np.array(precips) - np.mean(precips),
+        "precip": (precips_arr - normal) / normal * 100.0,
         "pdsi": np.array(pdsis) - np.mean(pdsis),
+        "precip_normal_mm_day": normal,
     }
 
 
@@ -125,7 +134,10 @@ class ClimateFuture:
     MODES = ("hold", "observed_trend", "hot_dry")
 
     HOT_DRY_TEMP_RATE = 0.027
-    HOT_DRY_PRECIP_RATE = -0.003
+    # -0.003 mm/day per year, expressed as percent of normal per year (the
+    # precipitation unit the emulator reads); about -0.36 %/yr against the
+    # nClimDiv normal of 0.844 mm/day, so -18 % by 2075.
+    HOT_DRY_PRECIP_RATE_MM_DAY = -0.003
     HOT_DRY_PDSI_RATE = -0.020
 
     VARIANCE_GROWTH_OBSERVED = 0.3
@@ -172,16 +184,19 @@ class ClimateFuture:
         t_noise, p_noise, d_noise = self._noise_at(dt)
 
         if self.mode == "hold":
-            return (t_noise, p_noise, d_noise)
+            return (t_noise, max(p_noise, NO_RAIN_PCT), d_noise)
 
         if self.mode == "observed_trend":
             temp = TEMP_TREND_C_PER_YEAR * dt + t_noise
             vf = 1.0 + self.VARIANCE_GROWTH_OBSERVED * dt / 100
-            return (temp, p_noise * vf, d_noise * vf)
+            return (temp, max(p_noise * vf, NO_RAIN_PCT), d_noise * vf)
 
         # hot_dry
         temp = self.HOT_DRY_TEMP_RATE * dt + t_noise
         vf = 1.0 + self.VARIANCE_GROWTH_HOT_DRY * dt / 100
-        precip = self.HOT_DRY_PRECIP_RATE * dt + p_noise * vf
+        precip_rate = (
+            self.HOT_DRY_PRECIP_RATE_MM_DAY / residuals()["precip_normal_mm_day"] * 100.0
+        )
+        precip = precip_rate * dt + p_noise * vf
         pdsi = self.HOT_DRY_PDSI_RATE * dt + d_noise * vf
-        return (temp, precip, pdsi)
+        return (temp, max(precip, NO_RAIN_PCT), pdsi)

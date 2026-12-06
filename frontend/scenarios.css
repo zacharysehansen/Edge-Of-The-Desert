@@ -1,0 +1,151 @@
+/* Design language from "The Edge of the Desert" deck: black ground, warm
+   cream type, bold uppercase Poppins headings, Lato body, gold signature
+   accent, and the system diagram's colour code: human inputs orange, climate
+   inputs blue, water outputs green, the model gold.
+
+   Fonts are local (the installation runs offline, Phase 4 ticket 19). Drop
+   Poppins-Bold.woff2, Poppins-SemiBold.woff2, Lato-Regular.woff2 and
+   Lato-Bold.woff2 into frontend/fonts/; until then the fallbacks apply. */
+@font-face { font-family: "Poppins"; font-weight: 700; src: local("Poppins Bold"), url("fonts/Poppins-Bold.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-weight: 600; src: local("Poppins SemiBold"), url("fonts/Poppins-SemiBold.woff2") format("woff2"); }
+@font-face { font-family: "Lato"; font-weight: 400; src: local("Lato Regular"), url("fonts/Lato-Regular.woff2") format("woff2"); }
+@font-face { font-family: "Lato"; font-weight: 700; src: local("Lato Bold"), url("fonts/Lato-Bold.woff2") format("woff2"); }
+
+:root {
+  --bg: #000000;
+  --panel: #0b0b0c;
+  --text: #fbf9f1;
+  --muted: #a39e94;
+  --gold: #ffde59;
+  --human: #f0883e;
+  --climate: #5aa6e2;
+  --water: #5fbf7a;
+  --better: #5fd38a;
+  --worse: #f0624d;
+  --heading: "Poppins", "Montserrat", "Segoe UI", system-ui, sans-serif;
+  --body: "Lato", "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.4 var(--body);
+}
+
+/* Everything fits one window: the page is a column exactly the window's
+   height, and the cards take whatever height is left. */
+main {
+  height: 100vh;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.top { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+h1 {
+  margin: 0 auto 0 0;
+  font: 700 1.7rem/1 var(--heading);
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+.status { color: var(--muted); margin: 0; }
+
+/* Eyebrow labels: small, uppercase, letter-spaced, in the section's colour. */
+.group h2, .climate, .readout h3 {
+  font: 600 0.74rem/1.2 var(--heading);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+/* Scenario buttons are the human-factor inputs: orange. */
+#scenario-buttons { display: flex; flex-direction: column; gap: 8px; }
+.group { display: grid; grid-template-columns: 108px 1fr; align-items: center; gap: 10px; }
+.group h2 { margin: 0; color: var(--human); }
+.buttons { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.scenario {
+  text-align: left;
+  padding: 7px 12px;
+  border: 1px solid rgba(240, 136, 62, 0.45);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  font: 0.85rem/1.25 var(--body);
+  cursor: pointer;
+  transition: border-color 120ms, background 120ms;
+}
+.scenario:hover { border-color: var(--human); }
+.scenario:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.scenario .code { font: 700 0.85rem var(--heading); color: var(--human); }
+.scenario[aria-pressed="true"] { background: var(--human); border-color: var(--human); color: #120800; }
+.scenario[aria-pressed="true"] .code { color: #120800; }
+
+/* The climate menu is the climate-factor input: blue. */
+.climate { display: inline-flex; gap: 10px; align-items: center; color: var(--climate); }
+.climate select {
+  font: 0.9rem var(--body);
+  padding: 5px 12px;
+  border: 1px solid var(--climate);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* The cards are the water-factor outputs: green-edged dark panels. */
+.readouts {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  gap: 12px;
+}
+.readout {
+  min-height: 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(95, 191, 122, 0.4);
+  border-radius: 12px;
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+}
+.readout h3 { margin: 0; color: var(--water); }
+.readout .line { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; }
+.readout .value { font: 700 1.6rem/1.1 var(--heading); }
+.readout .unit { color: var(--muted); font-size: 0.8rem; }
+.readout .diff { font: 600 0.95rem var(--heading); color: var(--muted); margin-left: auto; }
+.readout .diff.better { color: var(--better); }
+.readout .diff.worse { color: var(--worse); }
+.readout .note { margin: 3px 0 0; font-size: 0.78rem; color: var(--muted); font-style: italic; }
+
+.spark { display: block; width: 100%; flex: 1; min-height: 40px; margin-top: 8px; }
+.spark .band { fill: var(--text); opacity: 0.1; }
+.spark .scen { fill: none; stroke: var(--text); stroke-width: 2; }
+.spark .scen.better { stroke: var(--better); }
+.spark .scen.worse { stroke: var(--worse); }
+/* Business as usual is the model's reference run: gold. */
+.spark .bau { fill: none; stroke: var(--gold); stroke-width: 1.5; stroke-dasharray: 4 3; opacity: 0.8; }
+
+.legend { font-size: 0.8rem; color: var(--muted); margin: 0; }
+.key { display: inline-block; width: 16px; height: 0; vertical-align: middle; margin: 0 5px 0 14px; }
+.key:first-child { margin-left: 0; }
+.key-better { border-top: 2px solid var(--better); }
+.key-worse { border-top: 2px solid var(--worse); }
+.key-same { border-top: 2px solid var(--text); }
+.key-bau { border-top: 2px dashed var(--gold); }
+
+/* Phones and narrow windows: fall back to a scrolling page. */
+@media (max-width: 760px) {
+  main { height: auto; }
+  .group { grid-template-columns: 1fr; }
+  .buttons { grid-template-columns: repeat(2, 1fr); }
+  .readouts { grid-template-columns: 1fr; grid-template-rows: none; }
+  .spark { flex: none; height: 64px; }
+}

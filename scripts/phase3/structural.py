@@ -45,6 +45,14 @@ def build_local_params() -> dict:
         if target_key in merged["constants"]:
             merged["constants"][target_key] = entry
 
+    share = local["pumping_shares"]["irrigation_total_withdrawal_mgd"]
+    merged["constants"]["irrigation_withdrawal_share"] = {
+        "value": share["value"],
+        "status": share["status"],
+        "source": "local_structural_params.json pumping_shares: the local domain's share "
+                  "of regional irrigation withdrawal. Rescales the irrigated-greenness lever "
+                  "to the local withdrawal.",
+    }
     return merged
 
 # Below this, two evaluations of the same formula differ only by floating-point
@@ -163,8 +171,13 @@ class Structural:
         if path == "landcover_impervious":
             return (delta / 100.0) * (self.c["ndvi_impervious"] - self.c["ndvi_natural"])
         if path == "landcover_irrigated":
+            # The slider is a share of the REGIONAL withdrawal; the irrigated
+            # fraction belongs to the tier's own area.  On the local tier the
+            # change is rescaled to a share of the local withdrawal (fixed
+            # 2026-11-24: it read 4.2% of its true size).  1.0 regionally.
+            share = self.c.get("irrigation_withdrawal_share", 1.0)
             return (
-                (delta / 100.0)
+                (delta / 100.0 / share)
                 * self.c["irrigated_fraction"]
                 * (self.c["ndvi_irrigated_crop"] - self.c["ndvi_natural"])
             )

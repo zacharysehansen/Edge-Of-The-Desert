@@ -14,7 +14,7 @@ import copy
 import csv
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import numpy as np
 
@@ -341,8 +341,15 @@ class StockFlowEngine:
         climate_future: ClimateFuture,
         mead_bau_traj: dict[int, float],
         token_deltas: dict[str, float] | None = None,
+        schedule: Callable[[int], dict[str, float]] | None = None,
     ) -> list[dict[str, Any]]:
-        """Run a single trajectory with year-dependent climate and BAU Mead."""
+        """Run a single trajectory with year-dependent climate and BAU Mead.
+
+        *schedule*, if given, is called with the 1-based year index and returns
+        that year's control overlays (``_token_population``,
+        ``_token_impervious_pp``, ``_token_irrigation``,
+        ``public_supply_groundwater_mgd``).  An empty overlay changes nothing.
+        """
         state = self.initial_stocks()
 
         if token_deltas:
@@ -365,6 +372,9 @@ class StockFlowEngine:
                 flow_cfs = token_deltas.get("_flow_cfs", 0.0)
                 if flow_cfs:
                     year_controls["_flow_cfs_direct"] = flow_cfs
+
+            if schedule is not None:
+                year_controls.update(schedule(year - START_YEAR))
 
             # Year-dependent climate forcing from the climate future
             t, p, d = climate_future.forcing(year)
@@ -413,6 +423,7 @@ class StockFlowEngine:
         n: int,
         mead_bau_traj: dict[int, float],
         token_deltas: dict[str, float] | None = None,
+        schedule: Callable[[int], dict[str, float]] | None = None,
     ) -> list[dict[str, dict[str, float]]]:
         """Run *n* climate seeds; return per-year 10th/90th percentile."""
         model_list = list(MODEL_IDS)
@@ -424,7 +435,7 @@ class StockFlowEngine:
             cf = ClimateFuture(mode=mode, seed=base_seed + i + 1)
             traj = self._run_trajectory(
                 controls, horizon_years, month, cf, mead_bau_traj,
-                token_deltas,
+                token_deltas, schedule,
             )
             for yr_idx, outputs in enumerate(traj):
                 for key in model_list:
@@ -451,6 +462,7 @@ class StockFlowEngine:
         seed: int = 42,
         ensemble_n: int = 0,
         token_set: Any | None = None,
+        schedule: Callable[[int], dict[str, float]] | None = None,
     ) -> list[dict[str, Any]]:
         """Run a full trajectory.  Returns one output dict per year.
 
@@ -469,6 +481,9 @@ class StockFlowEngine:
             additional seeds and populate ``band_low`` / ``band_high``.
         token_set : TokenSet, optional
             Placed tokens; converts to slider deltas via :meth:`to_slider_deltas`.
+        schedule : callable, optional
+            Year-by-year control overlays (see :meth:`_run_trajectory`); applied
+            to the scenario and ensemble runs, never to the BAU reference.
         """
         controls = dict(controls or {})
         mead_traj = mead_bau()
@@ -486,7 +501,7 @@ class StockFlowEngine:
         scenario_traj = self._run_trajectory(
             controls=controls, horizon_years=horizon_years,
             month=month, climate_future=cf, mead_bau_traj=mead_traj,
-            token_deltas=tok,
+            token_deltas=tok, schedule=schedule,
         )
 
         # Merge bau_value into scenario outputs
@@ -499,7 +514,7 @@ class StockFlowEngine:
         if ensemble_n > 0:
             bands = self._compute_ensemble(
                 controls, horizon_years, month,
-                climate_future, seed, ensemble_n, mead_traj, tok,
+                climate_future, seed, ensemble_n, mead_traj, tok, schedule,
             )
             for i, outputs in enumerate(scenario_traj):
                 for key in MODEL_IDS:

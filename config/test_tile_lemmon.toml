@@ -1,0 +1,32 @@
+# Tallest-tile test: the Mount Lemmon summit (2,793 m, 32.442 N, 110.789 W). One full table tile:
+# 5.775 x 5.775 km of ground, 210 mm square at the table's 1:27,500 and 1.5x vertical exaggeration
+# (TERRAIN_DESIGN_DOCUMENT.md). Centred east-west on the summit, with its north edge on the table's
+# north edge (32.455 N), so it covers ground the table will actually print.
+#
+# Height: on the table, heights are measured from the table's lowest point, not the tile's. The
+# lowest ground on the printed table (the design doc's extent minus the screen) is 599 m. The
+# `tile` command measures from the tile's own lowest point, so base_thickness_mm below is the
+# 5 mm table base plus the tile's lowest point above 599 m: 5 + (TILE_MIN - 599) x 1.5 / 27.5.
+# That stands the summit at its real height above the plywood.
+
+[patch]
+name = "mount_lemmon_summit_1.5x"
+west = -110.81978
+east = -110.75822
+south = 32.40284
+north = 32.45505
+
+[print]
+scale = 27500                # 1:27,500, the table scale
+vertical_exaggeration = 1.5
+base_thickness_mm = 67.3     # 5 + (1742 - 599) x 1.5 / 27.5: the tile's lowest ground is 1,742 m
+mesh_resolution_mm = 0.5     # spacing of the height samples on the printed model
+bed_mm = 220.0
+
+[source]
+# The merged 3DEP DEM for the whole table area (UTM 12N), built by `python -m terrain sources`.
+dem_url = "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n33w111/USGS_13_n33w111.tif"
+dem_path = "data/processed/terrain/dem_utm12n.tif"
+
+[output]
+dir = "outputs/terrain"

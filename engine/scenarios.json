@@ -1,0 +1,173 @@
+{
+  "_doc": "Scenario tokens from EoD_Scenarios.xlsx, translated into the stock-and-flow engine's levers. Values are at full strength; the engine ramps them in linearly over ramp_years, then holds. Every value is measured against business-as-usual. Levers: population (people), impervious_acres (acres of new paved land), irrigation_mgd (farm/turf withdrawal change), municipal_mgd (municipal groundwater pumping change), hold_population (1 = cancel business-as-usual growth each year), recharge_mgd (water put back underground; entered as negative municipal pumping so it does not touch the irrigated-greenness lever).",
+  "ramp_years": 25,
+  "horizon_years": 50,
+  "scenarios": [
+    {
+      "code": "P-1",
+      "type": "Population growth",
+      "vibe": "Very Bad",
+      "title": "500K people, sprawl",
+      "description": "500,000 more people in low-density single-family homes, with no green stormwater infrastructure.",
+      "levers": {
+        "population": 500000,
+        "impervious_acres": 23333
+      },
+      "basis": {
+        "population": "Row: add 500K people.",
+        "impervious_acres": "500,000 / 7.5 people per developed acre x 0.35 paved (engine subdivision token; NLCD low intensity, 20-49% impervious)."
+      }
+    },
+    {
+      "code": "P-2",
+      "type": "Population growth",
+      "vibe": "Medium Bad",
+      "title": "500K people, compact",
+      "description": "500,000 more people housed compactly. Apartments and townhomes use about 45% less water per home than single-family houses.",
+      "levers": {
+        "population": 500000,
+        "impervious_acres": 9333,
+        "municipal_mgd": -29.065
+      },
+      "basis": {
+        "population": "Row: add 500K people.",
+        "impervious_acres": "500,000 / 37.5 people per developed acre x 0.70 paved (engine dense-infill token; NLCD medium intensity, 50-79% impervious).",
+        "municipal_mgd": "Compact homes use 45% less water per home than single-family (331 vs 182 gal/day, Arizona comparison via Pew/Planetizen 2023; Phoenix 2024: 289 vs 162). Sprawl stays at the engine's 129.1 gal/person/day; compact = 71.0. Entered as reduced municipal pumping (decision L1, 2026-11-24)."
+      }
+    },
+    {
+      "code": "P-3",
+      "type": "Population growth",
+      "vibe": "Not too bad",
+      "title": "500K people, compact with GSI",
+      "description": "500,000 more people housed compactly, with green stormwater infrastructure. Harvested rain waters half of the landscaping, and storm runoff soaks into the ground.",
+      "levers": {
+        "population": 500000,
+        "impervious_acres": 5600,
+        "recharge_mgd": 2.635,
+        "municipal_mgd": -40.425
+      },
+      "basis": {
+        "impervious_acres": "P-2's paved land less the 40% that GSI disconnects (design choice, approved 2026-11-24).",
+        "recharge_mgd": "Disconnected acres x 0.85 runoff coefficient x 0.7765 mm/day rain (engine constants) = 0.790 AF per acre per year, recharged.",
+        "municipal_mgd": "Compact homes use 45% less water per home than single-family (331 vs 182 gal/day, Arizona comparison via Pew/Planetizen 2023; Phoenix 2024: 289 vs 162). Sprawl stays at the engine's 129.1 gal/person/day; compact = 71.0. Entered as reduced municipal pumping (decision L1, 2026-11-24). GSI harvested rain replaces 50% of outdoor potable water (Tucson's commercial rainwater-harvesting target), on a 64% outdoor share of household use (Arizona smart-meter study): 22.7 gal/person/day less. Applied to homes as an assumption, not a measured result (decision L2)."
+      }
+    },
+    {
+      "code": "P-4",
+      "type": "Population growth",
+      "vibe": "Pretty good",
+      "title": "250K people, compact with GSI",
+      "description": "250,000 more people housed compactly, with green stormwater infrastructure. Harvested rain waters half of the landscaping, and storm runoff soaks into the ground.",
+      "levers": {
+        "population": 250000,
+        "impervious_acres": 2800,
+        "recharge_mgd": 1.317,
+        "municipal_mgd": -20.213
+      },
+      "basis": {
+        "population": "Row: add 250K people.",
+        "impervious_acres": "As P-3 at half the people.",
+        "recharge_mgd": "As P-3 at half the people.",
+        "municipal_mgd": "Compact homes use 45% less water per home than single-family (331 vs 182 gal/day, Arizona comparison via Pew/Planetizen 2023; Phoenix 2024: 289 vs 162). Sprawl stays at the engine's 129.1 gal/person/day; compact = 71.0. Entered as reduced municipal pumping (decision L1, 2026-11-24). GSI harvested rain replaces 50% of outdoor potable water (Tucson's commercial rainwater-harvesting target), on a 64% outdoor share of household use (Arizona smart-meter study): 22.7 gal/person/day less. Applied to homes as an assumption, not a measured result (decision L2)."
+      }
+    },
+    {
+      "code": "P-5",
+      "type": "Population growth",
+      "vibe": "Very good",
+      "title": "No growth, more green space",
+      "description": "Population holds at today's level, and 2,000 acres of pavement become rain-fed green space.",
+      "levers": {
+        "hold_population": 1,
+        "impervious_acres": -2000
+      },
+      "basis": {
+        "hold_population": "Cancels the business-as-usual growth (OEO medium series) year by year; not ramped.",
+        "impervious_acres": "2,000 acres depaved to rain-fed green space (design choice, approved 2026-11-24). No recharge is added."
+      }
+    },
+    {
+      "code": "E-1",
+      "type": "Economic growth",
+      "vibe": "Very Bad",
+      "title": "Hyperscale data center build-out",
+      "description": "Seven evaporatively cooled hyperscale campuses, each the size of Tucson's Project Blue (about 290 acres, 286-350 MW), built over 25 years. Industrial water comes out of the municipal groundwater supply in this model.",
+      "levers": {
+        "municipal_mgd": 11.938,
+        "impervious_acres": 1624
+      },
+      "basis": {
+        "municipal_mgd": "7 campuses x 1,910 AF/yr (Project Blue build-out demand in the rejected city plan). 7 = TEP's stated 'one or two high-load data center projects' per five years, held for 25 years (midpoint 1.4 per 5 years). Sized 2026-11-24 for a noticeable proof of concept.",
+        "impervious_acres": "7 x 290 acres x 0.80 paved."
+      }
+    },
+    {
+      "code": "E-2",
+      "type": "Economic growth",
+      "vibe": "Medium Bad",
+      "title": "Many small data centers",
+      "description": "Forty 5 MW evaporatively cooled data centers on 20 acres each, built over 25 years. Industrial water comes out of the municipal groundwater supply in this model.",
+      "levers": {
+        "municipal_mgd": 7.0,
+        "impervious_acres": 640
+      },
+      "basis": {
+        "municipal_mgd": "40 sites x 5 MW x 35,000 gal/day per MW (middle of published 20,000-50,000 for evaporative cooling). The site count is a design choice, sized 2026-11-24 for a noticeable proof of concept.",
+        "impervious_acres": "40 x 20 acres x 0.80 paved."
+      }
+    },
+    {
+      "code": "E-3",
+      "type": "Economic growth",
+      "vibe": "Not too bad",
+      "title": "Water-efficient commercial growth",
+      "description": "Efficient offices and shops for 25 years of job growth (about 49,000 jobs), and the roughly 136,000 people who move in to fill them.",
+      "levers": {
+        "municipal_mgd": 0.245,
+        "impervious_acres": 6937,
+        "population": 135800.0
+      },
+      "basis": {
+        "municipal_mgd": "49,000 jobs = Pima County's projected 0.5 %/yr job growth (AZ OEO 2024-26: +3,946 jobs/2 yr) held 25 years; x 200 sq ft per job (state office space standards 150-220); x 25 gal per 1,000 sq ft per day (efficient end of the published office range).",
+        "impervious_acres": "9.8 million sq ft at 0.3 floor-area ratio = 750 acres x 0.80 paved. Plus housing for the residents at single-family density (7.5 people and 0.35 paved per developed acre, as P-1): 6,337 acres.",
+        "population": "49,000 jobs x 2.77 residents per job (Pima County 2025 population 1,093,761 / about 394,600 jobs implied by OEO's +3,946 jobs at 0.5 %/yr). Decision 2026-11-24: E-3 brings its workers."
+      }
+    },
+    {
+      "code": "E-4",
+      "type": "Economic growth",
+      "vibe": "Neutral",
+      "title": "Golf and farms to low-water industry",
+      "description": "The Tucson area's 22 groundwater-irrigated golf courses and a third of the basin's farmland (10,000 acres) stop irrigating over 25 years and become low-water industry. Many Tucson golf courses already use reclaimed water; this retires only the 22 groundwater-irrigated ones.",
+      "levers": {
+        "irrigation_mgd": -41.177,
+        "municipal_mgd": 3.914,
+        "impervious_acres": 9584
+      },
+      "basis": {
+        "irrigation_mgd": "22 groundwater-irrigated courses (of 38 in the Tucson AMA, Tucson Weekly) x 90 turf acres x 4.1 AF/acre (ADWR / UA WRRC) + 10,000 farm acres (one third of the basin's 30,008 irrigated acres) x 3.8 AF/acre (ADWR) = 46,118 AF/yr retired.",
+        "municipal_mgd": "11,980 acres at E-3's efficient commercial rate.",
+        "impervious_acres": "11,980 acres x 0.80 paved."
+      }
+    },
+    {
+      "code": "E-5",
+      "type": "Economic growth",
+      "vibe": "Somewhat good",
+      "title": "Golf and farms to open space",
+      "description": "The same 22 groundwater-irrigated golf courses and 10,000 farm acres stop irrigating over 25 years and return to open desert. Many Tucson golf courses already use reclaimed water; this retires only the 22 groundwater-irrigated ones.",
+      "levers": {
+        "irrigation_mgd": -41.177
+      },
+      "basis": {
+        "irrigation_mgd": "Same retirement as E-4, with nothing built."
+      }
+    }
+  ],
+  "leaves_out": [
+    "Who supplies new homes' water: every new resident draws groundwater at the same regional mix, though Tucson Water's supply is mostly Colorado River water.",
+    "Water used by power plants for data centers, which are mostly outside the basin.",
+    "Residents brought by data centers' jobs, which are a few hundred people."
+  ]
+}

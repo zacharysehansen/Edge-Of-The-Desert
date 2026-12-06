@@ -30,10 +30,16 @@ from engine.models import (
 ROOT = Path(__file__).resolve().parents[1]
 CACHE_PATH = ROOT / "model" / "equilibrium_surfaces.json"
 
-# Grid resolution per climate dimension
-TEMP_GRID = np.linspace(-0.71, 0.79, 9)
-PRECIP_GRID = np.linspace(-32.11, 44.57, 9)
-PDSI_GRID = np.linspace(-1.96, 2.42, 7)
+# Grid per climate dimension, in slider units (deg C offset, % of normal
+# precipitation, PDSI offset).  Rebuilt 2026-11-24 to span what the climate
+# futures actually generate over 100 years (engine/climate.py, 200 seeds,
+# every mode: temperature -1.3..+4.0, precipitation -100..+130 %, PDSI
+# -7.5..+8.2).  The old grid stopped at the sliders' historical p5/p95, so
+# most simulated years were extrapolated by a fitted polynomial.  Outside
+# this grid the emulator clamps to the nearest edge; it never extrapolates.
+TEMP_GRID = np.arange(-1.5, 4.51, 0.5)
+PRECIP_GRID = np.arange(-100.0, 140.1, 10.0)
+PDSI_GRID = np.arange(-8.0, 8.51, 0.5)
 
 
 def _sweep_grid(
@@ -118,11 +124,38 @@ def _poly_features(X: np.ndarray, degree: int) -> np.ndarray:
     return np.column_stack(terms)
 
 
+def build_table(month: int = 7) -> dict:
+    """Sweep the six ONNX models over the grid and keep every answer.
+
+    The emulator interpolates this table linearly (and clamps at its edges),
+    so at every grid point it returns exactly what the trained models said.
+    """
+    slider_stats, _ = load_stats()
+    model_set = ModelSet()
+    catalog = Catalog(slider_stats)
+    _, predictions = _sweep_grid(model_set, catalog, month)
+    shape = (len(TEMP_GRID), len(PRECIP_GRID), len(PDSI_GRID))
+    return {
+        "method": "grid",
+        "month": month,
+        "grid": {
+            "temperature_2m_c": TEMP_GRID.tolist(),
+            "precipitation_mm_day": PRECIP_GRID.tolist(),
+            "nclimdiv_pdsi": PDSI_GRID.tolist(),
+        },
+        "table": {
+            key: np.round(predictions[key].reshape(shape), 7).tolist()
+            for key in MODEL_IDS
+        },
+    }
+
+
 def build_surfaces(
     month: int = 7,
     degree: int = 2,
 ) -> dict:
-    """Sweep the ONNX grid and fit polynomial surfaces.
+    """Sweep the ONNX grid and fit polynomial surfaces (the pre-2026-11-24
+    method, kept for comparison; the engine now uses :func:`build_table`).
 
     Returns a dict with per-model coefficients and R² values.
     """
@@ -163,6 +196,23 @@ class EquilibriumEmulator:
     def __init__(self, surfaces: dict | None = None):
         if surfaces is None:
             surfaces = self._load_or_build()
+        self.method = surfaces.get("method", "polynomial")
+        if self.method == "grid":
+            from scipy.interpolate import RegularGridInterpolator
+
+            g = surfaces["grid"]
+            self._axes = [
+                np.array(g["temperature_2m_c"]),
+                np.array(g["precipitation_mm_day"]),
+                np.array(g["nclimdiv_pdsi"]),
+            ]
+            self._interp = {
+                key: RegularGridInterpolator(self._axes, np.array(values))
+                for key, values in surfaces["table"].items()
+            }
+            # Exact at every grid point by construction.
+            self.r_squared = {key: 1.0 for key in self._interp}
+            return
         self.degree = surfaces["degree"]
         self.coefficients: dict[str, np.ndarray] = {
             k: np.array(v["coefficients"])
@@ -176,8 +226,8 @@ class EquilibriumEmulator:
     def _load_or_build() -> dict:
         if CACHE_PATH.exists():
             return json.loads(CACHE_PATH.read_text())
-        surfaces = build_surfaces()
-        CACHE_PATH.write_text(json.dumps(surfaces, indent=2))
+        surfaces = build_table()
+        CACHE_PATH.write_text(json.dumps(surfaces))
         return surfaces
 
     def predict(
@@ -190,6 +240,14 @@ class EquilibriumEmulator:
 
         Parameters are slider deltas (same units as the user interface).
         """
+        if self.method == "grid":
+            point = [
+                float(np.clip(v, axis[0], axis[-1]))
+                for v, axis in zip(
+                    (temperature_delta, precipitation_delta, pdsi_delta), self._axes
+                )
+            ]
+            return {key: float(f([point])[0]) for key, f in self._interp.items()}
         x = np.array([[temperature_delta, precipitation_delta, pdsi_delta]])
         design = _poly_features(x, self.degree)
         return {
@@ -206,9 +264,9 @@ class EquilibriumEmulator:
 
 
 if __name__ == "__main__":
-    print("Building equilibrium surfaces (degree 3)...")
-    surfaces = build_surfaces(degree=3)
-    CACHE_PATH.write_text(json.dumps(surfaces, indent=2))
+    print("Sweeping the six models over the climate grid...")
+    surfaces = build_table()
+    CACHE_PATH.write_text(json.dumps(surfaces))
     print(f"Saved to {CACHE_PATH}")
 
     emulator = EquilibriumEmulator(surfaces)

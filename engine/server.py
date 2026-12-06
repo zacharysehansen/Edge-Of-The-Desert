@@ -288,6 +288,31 @@ async def api_simulate(request: web.Request) -> web.Response:
     return _json(result)
 
 
+async def api_scenarios(request: web.Request) -> web.Response:
+    """GET /api/scenarios — the scenario tokens the scenarios page offers."""
+    from engine import scenarios
+    return _json({"scenarios": scenarios.scenario_list(),
+                  "climate_futures": list(scenarios.CLIMATE_FUTURES)})
+
+
+async def api_scenarios_run(request: web.Request) -> web.Response:
+    """POST /api/scenarios/run — run scenario tokens against business-as-usual.
+
+    Body: { codes: ["P-1"], climate_future: "hold", ensemble_n: 0 }
+    """
+    from engine import scenarios
+    body = await request.json() if request.content_length else {}
+    try:
+        result = scenarios.run(
+            list(body.get("codes", [])),
+            climate_future=body.get("climate_future", "hold"),
+            ensemble_n=int(body.get("ensemble_n", 0)),
+        )
+    except ValueError as exc:
+        return _json({"error": str(exc)}, status=400)
+    return _json(result)
+
+
 async def api_baseline(request: web.Request) -> web.Response:
     """POST /api/baseline — default-scenario output for calibrating the UI baseline."""
     body = await request.json() if request.content_length else {}
@@ -322,6 +347,10 @@ def create_app() -> web.Application:
     # Stateless simulate API (Phase 3 frontend)
     app.router.add_post("/api/simulate", api_simulate)
     app.router.add_post("/api/baseline", api_baseline)
+
+    # Scenario tokens (scenarios page)
+    app.router.add_get("/api/scenarios", api_scenarios)
+    app.router.add_post("/api/scenarios/run", api_scenarios_run)
 
     # Session API (Phase 4 installation)
     app.router.add_post("/session", create_session)
