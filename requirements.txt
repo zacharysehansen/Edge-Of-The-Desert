@@ -18,6 +18,11 @@ flopy==3.12.0
 pyproj==3.8.0
 earthengine-api==1.7.55
 
+# Printed terrain (terrain/, merged from Display-Design). GDAL's Python bindings
+# must match the system GDAL library (gdal-config --version).
+rasterio==1.5.2
+GDAL==3.12.4
+
 # Figures for the publication
 matplotlib==3.10.8
 

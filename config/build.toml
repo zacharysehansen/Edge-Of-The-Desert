@@ -1,0 +1,49 @@
+# Ticket 04: print settings and 75" screen hardware.
+# The screen's size and coordinates are in the layout config; these are its physical properties.
+
+[print]
+vertical_exaggeration = 1.5
+base_thickness_mm = 5.0      # terrain's lowest point sits this far above the plywood
+mesh_resolution_mm = 0.5
+bed_mm = 220.0
+
+[screen]
+bezel_mm = 15.0              # width of the black border around the display area
+bezel_raise_mm = 0.0         # how far the bezel stands above the glass (IR touch frames can be 5-10 mm)
+glass_above_plywood_mm = 0.0 # the frame should set the plywood level with the glass
+resolution_px = [3840, 2160] # panel's native pixels (placeholder: a 4K panel)
+
+[lip]
+overhang_mm = 3.0            # how far the lip reaches past the bezel onto the display area
+edge_thickness_mm = 1.2      # thickness of the lip's tip resting on the glass
+blend_mm = 15.0              # distance over which the lip thickens to the full base and local relief fades in
+datum_blend_mm = 200.0       # distance over which heights change from "level with the glass at the seam" to "above the table's lowest point"
+
+[test_piece]
+corner = "sw"                # which corner of the opening the lip fit-test piece comes from
+arm_mm = 150.0               # length of each arm of the L-shaped piece
+depth_mm = 50.0              # how far the piece reaches out from the opening
+
+[tiles]
+clearance_mm = 10.0          # tiles are bed_mm minus this on a side
+max_height_mm = 250.0        # printer's build height
+min_tile_share = 0.10        # tiles smaller than this share of a full tile get merged if they can
+
+[sections]
+count = 4                    # transport sections; each gets its own plywood board
+door_mm = 800.0              # every section's narrow side must pass through a door this wide
+max_length_mm = 1600.0       # and its long side must not exceed this
+
+[print_time]                 # rough estimate only; the slicer gives the real number
+wall_mm = 1.2
+infill = 0.15
+flow_mm3_per_s = 8.0
+
+[seam_colors]                # ticket 07: the painters' colour sheet
+spacing_mm = 100.0           # samples at most this far apart along the seam
+window_mm = 4.0              # each colour is the imagery averaged over a square this wide on the table
+lower_slope_mm = 100.0       # a second row of samples this far out from the seam; 0 for none
+
+[display_software]           # ticket 07: requirements handed to the display software
+fixed_band_mm = 25.0         # band along the screen's edge that always shows the base imagery
+feather_mm = 20.0            # inside the band, the interactive map fades in over this distance
