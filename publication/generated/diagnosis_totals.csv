@@ -1,0 +1,7 @@
+zone,median_all_wells,median_in_grid,mean_in_grid,declustered_in_grid,period
+recharge,9.99,16.68,33.70,34.83,2011 to 2024
+urban,17.50,18.86,19.98,8.72,2011 to 2024
+river,16.26,15.82,25.07,20.26,2011 to 2024
+recharge,18.72,22.64,30.27,30.10,1985 to 2010
+urban,-30.15,-31.62,-34.37,-32.90,1985 to 2010
+river,-46.20,-46.33,-35.31,-22.05,1985 to 2010

@@ -90,3 +90,13 @@ def test_lever_scaling_only_touches_test_years():
     b = V.net_matrix(inputs, years, {("urban", "pumping"): 1.1})
     diff = (b - a)[:, B.ZONES.index("urban")]
     assert np.allclose(diff[years < 2011], 0) and np.all(diff[years >= 2011] < 0)
+
+
+def test_declustered_total_counts_each_block_once():
+    from pipeline import diagnosis_report as D
+    rows = [{"zone": "recharge", "year": 2011, "rise_ft": 10.0, "in_grid": True, "block": 1}] * 9
+    rows += [{"zone": "recharge", "year": 2011, "rise_ft": 0.0, "in_grid": True, "block": b} for b in (2, 3)]
+    rows += [{"zone": z, "year": 2011, "rise_ft": 1.0, "in_grid": True, "block": 1} for z in ("urban", "river")]
+    t = D.totals(pd.DataFrame(rows), 2011, 2011).set_index("zone")
+    assert t.loc["recharge", "median_all_wells"] == 10.0
+    assert np.isclose(t.loc["recharge", "declustered_in_grid"], 10 / 3)
