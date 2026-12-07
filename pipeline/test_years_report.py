@@ -33,7 +33,9 @@ def build():
     fz = r.facility_zones(fetch.recharge_facilities())
     deliv = r.cap_facility_deliveries(fetch.cap_monthly_reports())
     cap_sh, eff_sh = r.cap_zone_shares(deliv, fz), r.effluent_constructed_shares(fz)
-    phys = r.extend(r.physical_storage(dash), ama.municipal_recovery)
+    cap_deliv = pd.concat([r.cap_facility_deliveries(fetch.cap_monthly_reports()),
+                           r.cap_facility_reports(fetch.cap_facility_reports(), range(2019, 2025))])
+    phys = r.extend(r.physical_storage(dash), cap_deliv.groupby("year").af.sum())
     usf = r.zone_recharge(phys.loc[2011:2024], cap_sh, eff_sh)
     inc = r.zone_incidental(r.incidental(sd), shares)
     st03 = pd.concat([pump, usf, inc], ignore_index=True)
@@ -66,7 +68,9 @@ def numbers_tex(st02, st03, cap_sh, eff_sh, phys, pump_spl, rech_spl, side) -> s
         out += macro(f"RechargeSplice{tag}", f"{rs.loc[z, 'ratio']:.2f}")
     out += macro("CapShareRechargeZone", f"{100 * cap_sh.get('recharge', 0):.0f}")
     out += macro("CapShareRiverZone", f"{100 * cap_sh.get('river', 0):.0f}")
-    out += macro("CapStorageToRecovery", f"{phys.attrs['cap_storage_to_recovery']:.2f}")
+    out += macro("CapStorageToDelivered", f"{phys.attrs['cap_storage_to_delivered']:.2f}")
+    for y, tag in ((2021, "TwentyTwentyOne"), (2023, "TwentyTwentyThree")):
+        out += macro(f"CapStorage{tag}", f"{phys.loc[y, 'cap_constructed']:,.0f}")
     out += macro("EffluentShareRiverZone", f"{100 * eff_sh.get('river', 0):.0f}")
     t = st03[st03.year.between(2011, 2024)]
     p = t[t.term.str.startswith("pumping_")].groupby("zone").af.sum() / 14

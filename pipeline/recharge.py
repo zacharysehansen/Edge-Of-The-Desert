@@ -9,8 +9,10 @@ Sources
 - CAP monthly delivery reports 2015 to 2018 (fetch.cap_monthly_reports): CAP
   water delivered to each named facility, used for the zone shares of CAP
   storage.
-- ADWR AMA supply and demand table: recovered CAP for extending CAP storage
-  past 2019, and incidental recharge by sector.
+- CAP deliveries by recharge facility 2019 to 2024 (fetch.cap_facility_reports):
+  CAP water delivered to each named facility, used to extend CAP storage past
+  2019 and for the yearly zone shares.
+- ADWR AMA supply and demand table: incidental recharge by sector.
 
 Rules
 - Physical recharge at USFs = water delivered minus evaporation and other
@@ -27,9 +29,11 @@ Rules
   channel) is all river zone. Constructed effluent recharge is split by the
   permitted volume of active constructed effluent facilities. Surface water
   storage (Marana High Plains) is river zone.
-- 2020 to 2024, past the dashboard: CAP storage is recovered CAP times its
-  2011 to 2019 ratio of storage to recovery. Effluent storage is held at its
-  2017 to 2019 mean.
+- 2020 to 2024, past the dashboard: CAP storage is CAP's deliveries to the
+  five named facilities times the 2015 to 2019 ratio of ADWR's physical CAP
+  storage to those deliveries (about 0.98). Until 2026-12-06 it was recovered
+  CAP times a storage to recovery ratio, which missed the shortage cuts from
+  2022. Effluent storage is held at its 2017 to 2019 mean.
 - Incidental recharge by sector (farm and turf return flow) is AMA wide in the
   supply and demand table, and is split by the same sector's pumping zone
   shares (ama_supply.zone_shares), since return flow happens where the water
@@ -213,18 +217,23 @@ def effluent_constructed_shares(fz: pd.DataFrame) -> pd.Series:
     return t / t.sum()
 
 
-def extend(phys: pd.DataFrame, recovered_cap: pd.Series, last=2024) -> pd.DataFrame:
-    """Carry physical storage past the dashboard's last year (rules in module doc)."""
-    base = phys.loc[2011:DASHBOARD_LAST_YEAR]
-    ratio = base["cap_constructed"].sum() / recovered_cap.loc[2011:DASHBOARD_LAST_YEAR].sum()
+def extend(phys: pd.DataFrame, cap_delivered: pd.Series, last=2024) -> pd.DataFrame:
+    """Carry physical storage past the dashboard's last year (rules in module doc).
+
+    cap_delivered: CAP's deliveries to the five named Tucson AMA facilities by
+    year. CAP storage after the dashboard is those deliveries times the
+    dashboard's ratio of physical CAP storage to them in the years both exist.
+    """
+    both = phys.index.intersection(cap_delivered.index)
+    ratio = phys.loc[both, "cap_constructed"].sum() / cap_delivered.loc[both].sum()
     hold = phys.loc[2017:DASHBOARD_LAST_YEAR].mean()
     years = range(DASHBOARD_LAST_YEAR + 1, last + 1)
     ext = pd.DataFrame({c: [hold[c]] * len(years) for c in phys.columns}, index=years)
-    ext["cap_constructed"] = recovered_cap.reindex(years).values * ratio
+    ext["cap_constructed"] = cap_delivered.reindex(years).values * ratio
     out = pd.concat([phys, ext])
-    out.attrs["cap_storage_to_recovery"] = ratio
+    out.attrs["cap_storage_to_delivered"] = ratio
+    out.attrs["ratio_years"] = (int(both.min()), int(both.max()))
     return out
-
 
 def zone_recharge(phys: pd.DataFrame, cap_sh: pd.Series, eff_sh: pd.Series) -> pd.DataFrame:
     """Long table year, zone, term, af of physical USF recharge."""

@@ -36,14 +36,15 @@ def test_parse_cap_lines_takes_delivered_total_not_schedule():
     assert [(x["code"], x["af"]) for x in rows] == [("CAVSARP", 1078), ("SAVSARP", 500)]
 
 
-def test_extend_scales_cap_by_recovery_and_holds_effluent():
+def test_extend_scales_cap_deliveries_and_holds_effluent():
     years = range(2011, 2020)
     phys = pd.DataFrame({"cap_constructed": [150.0] * 9, "effluent_managed": [10.0] * 9},
                         index=years)
-    rec = pd.Series([100.0] * 9 + [120.0] * 5, index=range(2011, 2025))
-    out = r.extend(phys, rec)
-    assert out.attrs["cap_storage_to_recovery"] == 1.5
-    assert out.loc[2024, "cap_constructed"] == 180 and out.loc[2024, "effluent_managed"] == 10
+    deliv = pd.Series([200.0] * 5 + [100.0] * 5, index=range(2015, 2025))
+    out = r.extend(phys, deliv)
+    assert out.attrs["cap_storage_to_delivered"] == 0.75
+    assert out.attrs["ratio_years"] == (2015, 2019)
+    assert out.loc[2024, "cap_constructed"] == 75 and out.loc[2024, "effluent_managed"] == 10
 
 
 def test_effluent_constructed_shares_use_active_permits_and_skip_managed():
