@@ -237,6 +237,43 @@ def cap_monthly_reports(years=range(2015, 2019)) -> Path:
     return d
 
 
+def prism_zones() -> Path:
+    """PRISM monthly zone means 1895 to 2024, computed on Earth Engine."""
+    from pipeline import climate
+
+    path = RAW / "prism_zone_monthly.csv"
+    if not path.exists():
+        RAW.mkdir(parents=True, exist_ok=True)
+        climate.prism_zone_monthly().to_csv(path, index=False)
+    return path
+
+
+def prism_station() -> Path:
+    """PRISM monthly values in the 4 km cell holding the Tucson airport station."""
+    from pipeline import climate
+
+    path = RAW / "prism_tucson_airport_monthly.csv"
+    if not path.exists():
+        RAW.mkdir(parents=True, exist_ok=True)
+        climate.prism_point_monthly().to_csv(path, index=False)
+    return path
+
+
+def ghcn_station() -> Path:
+    """GHCN Daily at Tucson International Airport (USW00023160), metric units."""
+    from pipeline import climate
+
+    path = RAW / "ghcn_USW00023160_daily.csv"
+    if not path.exists():
+        RAW.mkdir(parents=True, exist_ok=True)
+        r = _get(climate.NCEI_URL, params={
+            "dataset": "daily-summaries", "stations": climate.STATION_ID,
+            "dataTypes": "PRCP,TMAX,TMIN", "startDate": "1946-01-01", "endDate": "2024-12-31",
+            "units": "metric", "format": "csv"})
+        path.write_text(r.text)
+    return path
+
+
 AMA_SUPPLY_DEMAND_QUERY = ("https://app.azwater.gov/querycenter/query.aspx"
                            "?qrysessionid=8CF17C8B1CB88E14E0534C64850A39FA")
 
@@ -306,5 +343,6 @@ def usgs_levels() -> Path:
 if __name__ == "__main__":
     for fn in (gwsi, subbasins, rivers, washes, usgs_levels, adwr_tucson_model,
                ama_supply_demand, recharge_facilities,
-               recharge_dashboard, cap_monthly_reports):
+               recharge_dashboard, cap_monthly_reports,
+               ghcn_station, prism_station, prism_zones):
         print(fn.__name__, fn())
