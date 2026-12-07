@@ -310,3 +310,52 @@ def facility_cells(features: list, managed_words=("MANAGED", "HERITAGE")) -> pd.
                     rows.append({"row": r, "col": c, "name": name,
                                  "constructed": not any(w in name.upper() for w in managed_words)})
     return pd.DataFrame(rows).drop_duplicates(["row", "col"])
+
+
+def link_response(heads: dict, years, zone, ibound, top, botm, hk, near_cells=10) -> dict:
+    """Flow response k (acre feet a year per foot) for each pair of zones.
+
+    k = sum over shared cell faces of harmonic mean transmissivity x cell
+    width, divided by the distance between the two zones' centers, averaged
+    over the given years' heads. For a link to the rest of the model ('') the
+    second center is that of the rest within near_cells cells of the zone.
+    """
+    from scipy.ndimage import binary_dilation
+
+    active = (ibound > 0).any(axis=0)
+    rr, cc = np.indices(zone.shape)
+    xy = np.stack([cc * CELL_FT, -rr * CELL_FT])
+    tops = np.concatenate([top[None], botm[:-1]])
+    order = {z: i for i, z in enumerate(ZONES_AND_OUTSIDE)}
+    sums: dict = {}
+    for y in years:
+        h = heads[y]
+        tot: dict = {}
+        for k in range(h.shape[0]):
+            wet = _wet(h[k], ibound[k], botm[k])
+            T = np.where(wet, hk[k] * np.clip(np.minimum(h[k], tops[k]) - botm[k], 0, None), 0.0)
+            for a, b in (((slice(None, -1), slice(None)), (slice(1, None), slice(None))),
+                         ((slice(None), slice(None, -1)), (slice(None), slice(1, None)))):
+                Ta, Tb = T[a], T[b]
+                ok = (Ta > 0) & (Tb > 0) & (zone[a] != zone[b])
+                th = 2 * Ta[ok] * Tb[ok] / (Ta[ok] + Tb[ok])
+                for za, zb, v in zip(zone[a][ok], zone[b][ok], th):
+                    if order[za] > order[zb]:
+                        za, zb = zb, za
+                    tot[(za, zb)] = tot.get((za, zb), 0.0) + v
+        for key, v in tot.items():
+            sums.setdefault(key, []).append(v)
+
+    def center(mask):
+        return xy[:, mask].mean(axis=1)
+
+    out = {}
+    for (a, b), v in sums.items():
+        ca = center(active & (zone == a))
+        if b:
+            cb = center(active & (zone == b))
+        else:
+            cb = center(binary_dilation(zone == a, iterations=near_cells) & (zone == "") & active)
+        dist = float(np.hypot(*(ca - cb)))
+        out[(a, b)] = float(np.mean(v)) * CELL_FT / dist * AF_PER_FT3_DAY
+    return out

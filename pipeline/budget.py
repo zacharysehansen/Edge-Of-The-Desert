@@ -172,7 +172,10 @@ def k_max(s: Setup) -> np.ndarray:
                      for a, b in LINKS])
 
 
-def calibrate(s: Setup, levels: pd.DataFrame, sy0: np.ndarray):
+def calibrate(s: Setup, levels: pd.DataFrame, sy0: np.ndarray, k_fixed: np.ndarray | None = None):
+    """Fit Sy, k and n; with k_fixed (revised budget) k is held and only Sy and n are fitted."""
+    if k_fixed is not None:
+        return _calibrate_fixed_k(s, levels, sy0, np.asarray(k_fixed, float))
     obs, mask, scale = calibration_targets(s, levels)
     x0 = np.r_[np.clip(sy0, s.sy_bounds[:, 0], s.sy_bounds[:, 1]), np.full(6, 100.0), np.zeros(3)]
     lo = np.r_[s.sy_bounds[:, 0], np.zeros(6), np.full(3, -N_MAX)]
@@ -226,3 +229,28 @@ def budget_table(s: Setup, p: Params) -> pd.DataFrame:
     ds = pd.DataFrame({"year": np.repeat(r["years"], 3), "zone": ZONES * len(r["years"]),
                        "dS_af": r["dS"].ravel(), "dH_ft": r["dH"].ravel(), "H_ft": r["H"].ravel()})
     return tab, ds
+
+
+def _calibrate_fixed_k(s: Setup, levels: pd.DataFrame, sy0: np.ndarray, k: np.ndarray):
+    obs, mask, scale = calibration_targets(s, levels)
+    lo = np.r_[s.sy_bounds[:, 0], np.full(3, -N_MAX)]
+    hi = np.r_[s.sy_bounds[:, 1], np.full(3, N_MAX)]
+
+    def full(v):
+        return np.r_[v[:3], k, v[3:]]
+
+    def res(v):
+        return residuals(full(v), s, obs, mask, scale)
+
+    x0 = np.r_[np.clip(sy0, lo[:3], hi[:3]), np.zeros(3)]
+    fit = least_squares(res, x0, bounds=(lo, hi), x_scale=np.r_[np.full(3, 0.05), np.full(3, 5000.0)])
+    dof = max(mask.sum() - len(fit.x), 1)
+    s2 = 2 * fit.cost / dof
+    se = np.sqrt(np.clip(np.diag(np.linalg.pinv(fit.jac.T @ fit.jac) * s2), 0, None))
+    x = full(fit.x)
+    lo_all, hi_all = full(lo), full(hi)
+    lo95 = full(np.maximum(fit.x - 1.96 * se, lo))
+    hi95 = full(np.minimum(fit.x + 1.96 * se, hi))
+    return Params.from_vector(x), {"x": x, "lo95": lo95, "hi95": hi95, "lo": lo_all, "hi": hi_all,
+                                   "cost": fit.cost, "n_obs": int(mask.sum()), "status": fit.status,
+                                   "message": fit.message, "k_fixed": True}

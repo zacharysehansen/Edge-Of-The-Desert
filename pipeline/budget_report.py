@@ -71,10 +71,17 @@ def build():
     sy = pd.read_csv(GENERATED / "specific_yield_by_zone.csv")
     s = B.setup_from_inputs(inputs, area_km2, flows, zh, sy, weights)
     levels = pd.read_csv(GENERATED / "levels_by_zone.csv")
-    p, info = B.calibrate(s, levels, sy.set_index("zone").loc[B.ZONES, "median"].values)
+    sy0 = sy.set_index("zone").loc[B.ZONES, "median"].values
+    p, info = B.calibrate(s, levels, sy0)
+    # revised budget (fixed after the failed test): k from ADWR transmissivity
+    k_phys = am.link_response(heads, range(B.CAL[0], B.CAL[1] + 1, 5), zone, ib,
+                              m.dis.top.array, m.dis.botm.array, m.upw.hk.array)
+    k_fixed = np.array([k_phys.get(link, 0.0) for link in B.LINKS])
+    p_rev, info_rev = B.calibrate(s, levels, sy0, k_fixed=k_fixed)
     return dict(s=s, p=p, info=info, inputs=inputs, flows=flows, zh=zh, levels=levels,
                 nat_fit=nat_fit, eff_fit=eff_fit, gages=gages, sy=sy, weights=weights,
-                area_km2=area_km2, cap_shares=cap_shares, share_2010=share_2010)
+                area_km2=area_km2, cap_shares=cap_shares, share_2010=share_2010,
+                p_rev=p_rev, info_rev=info_rev, k_fixed=k_fixed)
 
 
 def fit_stats(s, p, levels):
@@ -95,8 +102,8 @@ def fit_stats(s, p, levels):
     return pd.DataFrame(rows), pd.concat(cal, ignore_index=True)
 
 
-def params_json(b) -> dict:
-    s, info = b["s"], b["info"]
+def params_json(b, info=None) -> dict:
+    s, info = b["s"], info if info is not None else b["info"]
     strip = lambda f: {k: v for k, v in f.items() if k != "design"}  # noqa: E731
     return {
         "calibration_years": list(B.CAL),
@@ -165,6 +172,26 @@ def numbers_tex(b, stats) -> str:
     return out
 
 
+def revised_tex(b, stats) -> str:
+    def macro(name, value):
+        return f"\\newcommand{{\\{name}}}{{{value}}}\n"
+
+    p = b["p_rev"]
+    st = stats.set_index("zone")
+    out = ""
+    for i, (z, t) in enumerate((("recharge", "Recharge"), ("urban", "Urban"), ("river", "River"))):
+        out += macro(f"RevSy{t}", f"{p.sy[i]:.2f}")
+        out += macro(f"RevN{t}", f"{p.n[i]:+,.0f}")
+        out += macro(f"RevCalRmse{t}", f"{st.loc[z, 'rmse']:.2f}")
+        out += macro(f"RevCalR{t}", f"{st.loc[z, 'r']:.2f}")
+    k = dict(zip(B.names()[3:9], b["k_fixed"]))
+    for name, tag in (("k_recharge_river", "RechargeRiver"), ("k_urban_river", "UrbanRiver"),
+                      ("k_recharge_urban", "RechargeUrban"), ("k_recharge_rest", "RechargeRest"),
+                      ("k_urban_rest", "UrbanRest"), ("k_river_rest", "RiverRest")):
+        out += macro(f"KPhys{tag}", f"{k[name]:,.0f}")
+    return out
+
+
 def figure(cal, path):
     fig, axes = plt.subplots(1, 3, figsize=(10, 3.4))
     for ax, z in zip(axes, B.ZONES):
@@ -197,7 +224,11 @@ def main():
     b["cap_shares"].rename_axis("year").to_csv(GENERATED / "cap_zone_shares_2011_2024.csv",
                                                float_format="%.4f")
     (GENERATED / "budget_params.json").write_text(json.dumps(params_json(b), indent=1))
-    (GENERATED / "budget_numbers.tex").write_text(numbers_tex(b, stats))
+    (GENERATED / "budget_params_revised.json").write_text(
+        json.dumps(params_json(b, b["info_rev"]), indent=1))
+    stats_rev, cal_rev = fit_stats(b["s"], b["p_rev"], b["levels"])
+    cal_rev.to_csv(GENERATED / "budget_calibration_revised.csv", index=False, float_format="%.3f")
+    (GENERATED / "budget_numbers.tex").write_text(numbers_tex(b, stats) + revised_tex(b, stats_rev))
     figure(cal, FIGURES / "budget_calibration.pdf")
     print(stats.round(2).to_string())
     print((GENERATED / "budget_numbers.tex").read_text())

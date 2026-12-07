@@ -23,7 +23,7 @@ from pipeline import recharge as r, validation as V  # noqa: E402
 from pipeline.paths import FIGURES, GENERATED  # noqa: E402
 
 TEXT, TEXT2 = "#191919", "#666666"
-OBS, SIM = "#191919", "#257de0"
+OBS, SIM, REV = "#191919", "#257de0", "#f47230"
 LABELS = {"recharge": "Recharge zone (Avra Valley)", "urban": "Urban zone", "river": "River zone"}
 
 
@@ -44,8 +44,9 @@ def build():
     return b, test_inputs, inputs, grav
 
 
-def score(b, inputs, grav):
-    s, p, levels = b["s"], b["p"], b["levels"]
+def score(b, inputs, grav, p=None):
+    s, levels = b["s"], b["levels"]
+    p = b["p"] if p is None else p
     run = V.simulate(s, p, inputs)
     c1, ok1 = V.criterion_persistence(s, run, levels)
     c2, ok2 = V.criterion_direction(s, run, levels)
@@ -68,13 +69,13 @@ def levels_table(s, run, levels):
     return pd.DataFrame(rows)
 
 
-def numbers_tex(res, test_inputs) -> str:
+def numbers_tex(res, test_inputs, prefix="") -> str:
     def macro(name, value):
-        return f"\\newcommand{{\\{name}}}{{{value}}}\n"
+        return f"\\newcommand{{\\{prefix}{name}}}{{{value}}}\n"
 
     pf = lambda ok: "PASS" if ok else "FAIL"  # noqa: E731
     tag = {"recharge": "Recharge", "urban": "Urban", "river": "River"}
-    out = "% Written by pipeline/validation_report.py. Do not edit.\n"
+    out = "% Written by pipeline/validation_report.py. Do not edit.\n" if not prefix else ""
     for i in range(1, 5):
         out += macro(f"Criterion{['One', 'Two', 'Three', 'Four'][i - 1]}", pf(res[f"ok{i}"]))
     out += macro("TestPasses", pf(all(res[f"ok{i}"] for i in range(1, 5))))
@@ -116,25 +117,29 @@ def _style(ax):
     ax.tick_params(colors=TEXT2, labelsize=8)
 
 
-def figure_levels(lt, path):
+def figure_levels(lt, path, lt_rev=None):
     fig, axes = plt.subplots(1, 3, figsize=(10, 3.4))
     for ax, z in zip(axes, B.ZONES):
         t = lt[lt.zone == z].sort_values("year")
         ax.axvspan(V.TEST[0] - 0.5, V.TEST[1] + 0.5, color="#ececec", lw=0)
         ax.plot(t.year, t.observed_ft.fillna(0).cumsum(), color=OBS, lw=2, label="Measured (median well)")
-        ax.plot(t.year, t.budget_ft.cumsum(), color=SIM, lw=2, ls=(0, (4, 2)), label="Budget")
+        ax.plot(t.year, t.budget_ft.cumsum(), color=SIM, lw=2, ls=(0, (4, 2)), label="Tested budget")
+        if lt_rev is not None:
+            u = lt_rev[lt_rev.zone == z].sort_values("year")
+            ax.plot(u.year, u.budget_ft.cumsum(), color=REV, lw=2, ls=(0, (1, 1.5)),
+                    label="Revised budget (built after the test)")
         ax.set_title(LABELS[z], fontsize=9, color=TEXT, loc="left")
         _style(ax)
     axes[0].set_ylabel("Water level change since 1984 (ft)", color=TEXT, fontsize=9)
     axes[0].text(V.TEST[0], axes[0].get_ylim()[1], " test", va="top", fontsize=8, color=TEXT2)
     h, lab = axes[0].get_legend_handles_labels()
-    fig.legend(h, lab, loc="lower center", ncol=2, frameon=False, fontsize=8)
+    fig.legend(h, lab, loc="lower center", ncol=3, frameon=False, fontsize=8)
     fig.tight_layout(rect=(0, 0.07, 1, 1))
     fig.savefig(path)
     plt.close(fig)
 
 
-def figure_gravity(c3, path):
+def figure_gravity(c3, path, c3_rev=None):
     labels = [f"{a} to {b}" for a, b in c3[["start", "end"]].drop_duplicates().itertuples(index=False)]
     fig, axes = plt.subplots(1, 3, figsize=(10, 3.2), sharey=True)
     for ax, z in zip(axes, B.ZONES):
@@ -142,14 +147,17 @@ def figure_gravity(c3, path):
         x = np.arange(len(t))
         ax.errorbar(x - 0.08, t.mean_ft, yerr=1.96 * t.se_ft, fmt="o", ms=6, color=OBS, lw=1.5,
                     capsize=3, label="Gravity (95 percent interval)")
-        ax.plot(x + 0.08, t.budget_ft, "s", ms=7, color=SIM, label="Budget")
+        ax.plot(x + 0.08, t.budget_ft, "s", ms=7, color=SIM, label="Tested budget")
+        if c3_rev is not None:
+            u = c3_rev[c3_rev.zone == z].sort_values("start")
+            ax.plot(x + 0.22, u.budget_ft, "D", ms=6, color=REV, label="Revised budget")
         ax.axhline(0, color=TEXT2, lw=0.8)
         ax.set_xticks(x, labels)
         ax.set_title(LABELS[z], fontsize=9, color=TEXT, loc="left")
         _style(ax)
     axes[0].set_ylabel("Storage change (ft of water)", color=TEXT, fontsize=9)
     h, lab = axes[0].get_legend_handles_labels()
-    fig.legend(h, lab, loc="lower center", ncol=2, frameon=False, fontsize=8)
+    fig.legend(h, lab, loc="lower center", ncol=3, frameon=False, fontsize=8)
     fig.tight_layout(rect=(0, 0.08, 1, 1))
     fig.savefig(path)
     plt.close(fig)
@@ -166,9 +174,17 @@ def main():
     res["diag"].to_csv(GENERATED / "validation_gravity_river.csv", index=False, float_format="%.3f")
     res["c4"].to_csv(GENERATED / "validation_levers.csv", index=False, float_format="%.4f")
     lt.to_csv(GENERATED / "validation_levels.csv", index=False, float_format="%.3f")
-    (GENERATED / "validation_numbers.tex").write_text(numbers_tex(res, test_inputs))
-    figure_levels(lt, FIGURES / "validation_levels.pdf")
-    figure_gravity(res["c3"], FIGURES / "validation_gravity.pdf")
+    run_rev, rev = score(b, inputs, grav, b["p_rev"])
+    lt_rev = levels_table(b["s"], run_rev, b["levels"])
+    for k, name in (("c1", "persistence"), ("c2", "direction"), ("c3", "gravity"),
+                    ("diag", "gravity_river"), ("c4", "levers")):
+        rev[k].to_csv(GENERATED / f"validation_{name}_revised.csv", index=False, float_format="%.4f")
+    lt_rev.to_csv(GENERATED / "validation_levels_revised.csv", index=False, float_format="%.3f")
+    (GENERATED / "validation_numbers.tex").write_text(
+        numbers_tex(res, test_inputs) + numbers_tex(rev, test_inputs, prefix="Rev"))
+    figure_levels(lt, FIGURES / "validation_levels.pdf", lt_rev)
+    figure_gravity(res["c3"], FIGURES / "validation_gravity.pdf", rev["c3"])
+    res = rev  # print the revised tables below
     pd.set_option("display.width", 200)
     for k in ("c1", "c2", "c3", "diag", "c4"):
         print(res[k].round(3).to_string(), "\n")

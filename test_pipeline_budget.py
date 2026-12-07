@@ -102,3 +102,14 @@ def test_fit_choose_prefers_true_form():
     y = 5000 + 80 * np.clip(w - 150, 0, None) + rng.normal(0, 100, 60)
     fit = bi.fit_choose(bi.natural_forms(w, s), (w, s), y)
     assert fit["form"].startswith("threshold")
+
+
+def test_fixed_k_calibration_keeps_k_and_ignores_test_years():
+    s = _setup()
+    k = np.array([10, 200, 3000, 0, 50, 400.0])
+    truth = B.Params(np.array([0.1, 0.11, 0.14]), k, np.array([2000, -3000, 1000.0]))
+    sy0 = np.array([0.12, 0.12, 0.16])
+    p1, info = B.calibrate(s, _levels(s, truth, 0.0), sy0, k_fixed=k)
+    p2, _ = B.calibrate(s, _levels(s, truth, 1e6), sy0, k_fixed=k)
+    assert np.allclose(p1.k, k) and np.allclose(p1.vector(), p2.vector())
+    assert np.allclose(p1.sy, truth.sy, atol=1e-4)

@@ -25,14 +25,14 @@ Figures~\ref{fig:testlevels} and~\ref{fig:testgravity} show the test. Under the 
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\linewidth]{figures/validation_levels.pdf}
-\caption{Water level change since 1984 in each zone, measured at the median well and simulated by the budget. The shaded years, 2011 to 2024, were not used to fit the budget.}
+\caption{Water level change since 1984 in each zone, measured at the median well and simulated by the tested budget and by the revised budget built after the test. The shaded years, 2011 to 2024, were not used to fit either budget, but the revision was designed after seeing them.}
 \label{fig:testlevels}
 \end{figure}
 
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\linewidth]{figures/validation_gravity.pdf}
-\caption{Storage change from the basin wide gravity network and from the budget over the same intervals.}
+\caption{Storage change from the basin wide gravity network and from the tested and revised budgets over the same intervals.}
 \label{fig:testgravity}
 \end{figure}
 
@@ -40,6 +40,8 @@ Figures~\ref{fig:testlevels} and~\ref{fig:testgravity} show the test. Under the 
 \label{sec:revised}
 
 \paragraph{The revision and a fresh test, fixed before refitting (December 6, 2026).} The budget is revised once, after the failed test and in view of it, so its results on 2011 to 2024 are reported as results of a budget that has seen those years and not as a pass of the test. The revision changes one thing, the cause the test pointed to. How strongly each underground flow answers to a difference in water level ($k_{ij}$) is no longer fitted but computed from the ADWR model, as the sum over the shared cell faces of the harmonic mean transmissivity times the cell width, divided by the distance between the centers of the two zones, averaged over the model's heads in 1985 to 2010. For a link to the rest of the basin the second center is that of the rest of the model within five miles of the zone. Everything else, including the anchors of each flow and the inputs, stays as in the tested budget, and the specific yields and zone constants are refitted on 1985 to 2010 alone with the same bounds. The revised budget is scored on 2011 to 2024 with the same four criteria. A fresh test, on data neither budget has seen, is fixed now. Each year of water levels after 2024, once ADWR publishes that year's pumping and its measured water levels, is scored with the same four criteria on the years after 2024, and if the USGS sends station gravity for 1998 to 2016, criterion three is scored on those intervals for both budgets. The revised budget counts as validated only if it passes the fresh test.
+
+\paragraph{Result of the revision (December 6, 2026).} The flow responses computed from the ADWR model are \KPhysRechargeRiver{} acre feet a year per foot between Avra Valley and the river zone, \KPhysUrbanRiver{} between the urban and river zones, \KPhysRechargeUrban{} between Avra Valley and the urban zone across the Tucson Mountains, and \KPhysRechargeRest{}, \KPhysUrbanRest{} and \KPhysRiverRest{} from the three zones to the rest of the basin. Refitted on 1985 to 2010 with these held, the budget fits the calibration years less well than the tested one, with root mean square errors of \RevCalRmseRecharge{}, \RevCalRmseUrban{} and \RevCalRmseRiver{} feet, and two parameters end on their bounds, the Avra Valley constant at \RevNRecharge{} acre feet a year and the river zone's specific yield at \RevSyRiver{}. On 2011 to 2024 it fails the same two criteria. Criterion one gives \RevTestRmseRecharge{} feet against \RevTestRmsePersistRecharge{} in the recharge zone and \RevTestRmseUrban{} against \RevTestRmsePersistUrban{} in the urban zone (\RevCriterionOne{}), criterion two passes (\RevCriterionTwo{}), criterion three gives a sum of \RevGravChiSq{} against \RevGravChiCut{} with \RevGravInside{} of nine comparisons inside their intervals (\RevCriterionThree{}), and criterion four passes (\RevCriterionFour{}). Avra Valley still rises \RevTestSimTotalRecharge{} feet against the measured \RevTestObsTotalRecharge{}, so the missing response of the flows was not the main cause of the overshoot. One sign of what else is wrong comes from gravity. From 2016 to 2018 the budget gains less storage in Avra Valley than gravity measured, \GravRechargeSixteenEighteen{} feet of water by gravity, while its water level rises more than the median well, which points to a specific yield above the fitted one, closer to the gravity value of \SyPoolAnderson{}. A second possibility is that the median well does not stand for the whole zone if the measured wells cluster near the recharge facilities, which has not been checked. Neither has been tested, and each would be a second revision made after seeing the test years. Figures~\ref{fig:testlevels} and~\ref{fig:testgravity} show both budgets.
 
 \subsection{Notes from the data}
 \label{sec:datanotes}
