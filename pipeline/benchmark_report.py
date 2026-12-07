@@ -29,9 +29,10 @@ RMSE_RATIO = 1.10
 GRAV_TOL = 0.10
 
 
-def main():
+def compare(bud: pd.DataFrame, gb: pd.DataFrame, lb: pd.DataFrame):
+    """Apply the benchmark rule. bud: zone, year, budget_ft (yearly change as
+    scored); gb: budget gravity table with z; lb: budget lever table with correct."""
     adwr = pd.read_csv(GENERATED / "adwr_model_levels.csv")
-    bud = pd.read_csv(GENERATED / "validation_levels.csv")
     a = adwr[adwr.year.between(*V.TEST)]
     b = bud[bud.year.between(*V.TEST)][["zone", "year", "budget_ft"]]
     t = a.merge(b, on=["zone", "year"])
@@ -51,7 +52,6 @@ def main():
     c2_b = bool((sign(lv.budget_total_ft) == sign(lv.observed_total_ft)).all())
     c2_a = bool((sign(lv.adwr_total_ft) == sign(lv.observed_total_ft)).all())
 
-    gb = pd.read_csv(GENERATED / "validation_gravity.csv")
     ga = pd.read_csv(GENERATED / "adwr_model_gravity.csv")
     gb, ga = gb[gb.network == "tucson"], ga[ga.network == "tucson"]
     stat_b, stat_a = float((gb.z ** 2).sum()), float((ga.z ** 2).sum())
@@ -59,13 +59,24 @@ def main():
     c3_b, c3_a = stat_b <= cut, stat_a <= cut
     grav_ok = abs(stat_b - stat_a) <= GRAV_TOL * stat_a
 
-    lb = pd.read_csv(GENERATED / "validation_levers.csv")
     la = pd.read_csv(GENERATED / "adwr_model_levers.csv")
     c4_b, c4_a = bool(lb.correct.all()), bool(la.correct.all())
 
     same = (c2_b == c2_a) and (c3_b == c3_a) and (c4_b == c4_a)
     similar = bool(lv.within.all()) and same and grav_ok
+    flags = dict(c2_b=c2_b, c2_a=c2_a, c3_b=c3_b, c3_a=c3_a, c4_b=c4_b, c4_a=c4_a,
+                 stat_b=stat_b, stat_a=stat_a, grav_ok=grav_ok, same=same, similar=similar)
+    return lv, flags
 
+
+def main():
+    lv, f = compare(pd.read_csv(GENERATED / "validation_levels.csv"),
+                    pd.read_csv(GENERATED / "validation_gravity.csv"),
+                    pd.read_csv(GENERATED / "validation_levers.csv"))
+    c2_b, c2_a, c3_b, c3_a, c4_b, c4_a = (f[k] for k in ("c2_b", "c2_a", "c3_b", "c3_a",
+                                                         "c4_b", "c4_a"))
+    stat_b, stat_a, grav_ok, same, similar = (f[k] for k in ("stat_b", "stat_a", "grav_ok",
+                                                             "same", "similar"))
     lv.to_csv(GENERATED / "benchmark.csv", index=False, float_format="%.3f")
     pf = lambda ok: "PASS" if ok else "FAIL"  # noqa: E731
 
