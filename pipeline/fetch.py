@@ -135,6 +135,108 @@ def adwr_tucson_model() -> Path:
     return d
 
 
+USF_URL = ("https://services.arcgis.com/C34zQ7veRS0V1t04/arcgis/rest/services/"
+           "RechargeUSF_2024/FeatureServer/0/query")
+
+
+def recharge_facilities() -> Path:
+    """ADWR underground storage facility outlines (2024) in the Tucson area."""
+    path = RAW / "adwr_usf_tucson.geojson"
+    if not path.exists():
+        RAW.mkdir(parents=True, exist_ok=True)
+        w, s_, e, n = TUCSON_BBOX
+        r = _get(USF_URL, params={
+            "where": "1=1", "geometry": f"{w},{s_},{e},{n}",
+            "geometryType": "esriGeometryEnvelope", "inSR": 4326, "outSR": 4326,
+            "outFields": "PROGRAM,CERTIFICATE,NAME,STATUS,WATER_TYPE,PERMITTED_VOLUME",
+            "f": "geojson"})
+        path.write_text(r.text)
+    return path
+
+
+# ADWR Recharge Dashboard (public Power BI report on azwater.gov/node/501). The
+# report reads one table; it is pulled whole through the report's public query
+# endpoint, the same request the page makes. Use approved by the user 2026-12-06.
+RECHARGE_PBI_HOST = "https://wabi-us-gov-iowa-api.analysis.usgovcloudapi.net"
+RECHARGE_PBI_KEY = "bd465ed6-9051-451e-a007-12628bdf00df"
+RECHARGE_PBI_MODEL = 379260
+RECHARGE_PBI_TABLE = "fact Recharge_Summary_Ora_View"
+RECHARGE_PBI_COLUMNS = ("YEAR", "BASIN_CODE", "CATEGORY", "DW_WATER_TYPE", "RECHARGE_METHOD",
+                        "DW_RECHARGE_ELEMENT", "DATA_SOURCE")
+
+
+def _decode_dsr(result: dict) -> list[list]:
+    """Rows from a Power BI querydata result (dictionary coded, repeats elided)."""
+    ds = result["dsr"]["DS"][0]
+    if ds.get("RT"):
+        raise RuntimeError("Power BI returned a partial result; raise the window count")
+    dicts = ds.get("ValueDicts", {})
+    rows = ds["PH"][0]["DM0"]
+    schema = rows[0]["S"]
+    rows_out, prev = [], [None] * len(schema)
+    for row in rows:
+        c, rep, nul, k, vals = row.get("C", []), row.get("R", 0), row.get("\u00d8", 0), 0, []
+        for i, col in enumerate(schema):
+            if rep >> i & 1:
+                vals.append(prev[i])
+            elif nul >> i & 1:
+                vals.append(None)
+            else:
+                v = c[k]
+                k += 1
+                if col.get("DN") and isinstance(v, int):
+                    v = dicts[col["DN"]][v]
+                vals.append(v)
+        prev = vals
+        rows_out.append(vals)
+    return rows_out
+
+
+def recharge_dashboard() -> Path:
+    """ADWR recharge accounting by AMA, year, facility type, water type and element."""
+    import csv
+
+    path = RAW / "adwr_recharge_dashboard.csv"
+    if path.exists():
+        return path
+    RAW.mkdir(parents=True, exist_ok=True)
+    ref = {"SourceRef": {"Source": "f"}}
+    sel = [{"Column": {"Expression": ref, "Property": c}, "Name": c} for c in RECHARGE_PBI_COLUMNS]
+    sel.append({"Aggregation": {"Expression": {"Column": {"Expression": ref, "Property": "QUANTITY"}},
+                                "Function": 0}, "Name": "QUANTITY"})
+    query = {"Commands": [{"SemanticQueryDataShapeCommand": {
+        "Query": {"Version": 2, "From": [{"Name": "f", "Entity": RECHARGE_PBI_TABLE, "Type": 0}],
+                  "Select": sel},
+        "Binding": {"Primary": {"Groupings": [{"Projections": list(range(len(sel)))}]},
+                    "DataReduction": {"DataVolume": 6, "Primary": {"Window": {"Count": 30000}}},
+                    "Version": 1}}}]}
+    body = {"version": "1.0.0", "queries": [{"Query": query, "QueryId": ""}],
+            "cancelQueries": [], "modelId": RECHARGE_PBI_MODEL}
+    r = requests.post(f"{RECHARGE_PBI_HOST}/public/reports/querydata?synchronous=true", json=body,
+                      headers={**UA, "X-PowerBI-ResourceKey": RECHARGE_PBI_KEY}, timeout=300)
+    r.raise_for_status()
+    rows = _decode_dsr(r.json()["results"][0]["result"]["data"])
+    with path.open("w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow([*RECHARGE_PBI_COLUMNS, "QUANTITY"])
+        w.writerows(rows)
+    return path
+
+
+CAP_LIBRARY = "https://library.cap-az.com/documents/departments/water-operations/"
+
+
+def cap_monthly_reports(years=range(2015, 2019)) -> Path:
+    """CAP monthly delivery reports, which name the recharge facility in 2015 to 2018."""
+    d = RAW / "cap"
+    d.mkdir(parents=True, exist_ok=True)
+    for y in years:
+        p = d / f"monthly_delivery_report_{y}.pdf"
+        if not p.exists():
+            p.write_bytes(_get(f"{CAP_LIBRARY}monthly-delivery-report-{y}.pdf").content)
+    return d
+
+
 AMA_SUPPLY_DEMAND_QUERY = ("https://app.azwater.gov/querycenter/query.aspx"
                            "?qrysessionid=8CF17C8B1CB88E14E0534C64850A39FA")
 
@@ -203,5 +305,6 @@ def usgs_levels() -> Path:
 
 if __name__ == "__main__":
     for fn in (gwsi, subbasins, rivers, washes, usgs_levels, adwr_tucson_model,
-               ama_supply_demand):
+               ama_supply_demand, recharge_facilities,
+               recharge_dashboard, cap_monthly_reports):
         print(fn.__name__, fn())

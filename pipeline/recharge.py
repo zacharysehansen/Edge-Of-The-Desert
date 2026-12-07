@@ -1,0 +1,205 @@
+"""Physical recharge per zone 2011 to 2024, with credits kept apart (ticket 03).
+
+Sources
+- ADWR Recharge Dashboard table (fetch.recharge_dashboard): Tucson AMA water
+  delivered to underground storage facilities (USFs), losses, credits, by year
+  (1989 to 2019), water type and method. No facility names.
+- ADWR USF outlines (fetch.recharge_facilities): every facility placed in a
+  zone by a point inside its outline.
+- CAP monthly delivery reports 2015 to 2018 (fetch.cap_monthly_reports): CAP
+  water delivered to each named facility, used for the zone shares of CAP
+  storage.
+- ADWR AMA supply and demand table: recovered CAP for extending CAP storage
+  past 2019, and incidental recharge by sector.
+
+Rules
+- Physical recharge at USFs = water delivered minus evaporation and other
+  losses. Water "cut to the aquifer" earns no credit but is still physical
+  recharge, so it stays in.
+- Groundwater savings facilities (GSFs) store nothing: a farm uses CAP water
+  in place of pumping, which already shows as lower pumping. GSF deliveries and
+  all credits are separate series and are never added to physical recharge.
+- CAP storage is split by each zone's share of CAP deliveries to named
+  facilities in 2015 to 2018. Managed effluent recharge (in the Santa Cruz
+  channel) is all river zone. Constructed effluent recharge is split by the
+  permitted volume of active constructed effluent facilities. Surface water
+  storage (Marana High Plains) is river zone.
+- 2020 to 2024, past the dashboard: CAP storage is recovered CAP times its
+  2011 to 2019 ratio of storage to recovery. Effluent storage is held at its
+  2017 to 2019 mean.
+- Incidental recharge by sector (farm and turf return flow) is AMA wide in the
+  supply and demand table, and is split by the same sector's pumping zone
+  shares (ama_supply.zone_shares), since return flow happens where the water
+  is used.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+from pathlib import Path
+
+import pandas as pd
+from shapely.geometry import shape
+
+from pipeline import zones
+
+LOSSES = ("Evaporation Transpiration Losses", "Other Losses")
+CAP_FACILITY_CODES = {
+    "CAVSARP": "CAVSARP FULL SCALE USF",
+    "SAVSARP": "SOUTHERN AVRA VALLEY STORAGE AND RECOVERY (SAVSRP)",
+    "AVRP": "AVRA VALLEY RECHAGE PROJECT (FULL SCALE) USF",
+    "LSCRP": "LOWER SANTA CRUZ REPLENISHMENT PROJECT USF",
+    "PMRRP": "PIMA MINE ROAD FULL SCALE USF",
+}
+DASHBOARD_LAST_YEAR = 2019
+
+
+def load_dashboard(csv: Path) -> pd.DataFrame:
+    d = pd.read_csv(csv)
+    return d[d.BASIN_CODE == "TUC"].rename(columns=str.lower)
+
+
+def physical_storage(d: pd.DataFrame) -> pd.DataFrame:
+    """Physical USF recharge by year and kind, acre feet (wide)."""
+    u = d[d.category == "USF"].copy()
+    u["kind"] = (u.dw_water_type.str.lower().str.replace(" existing managed", "")
+                 .str.replace(" ", "_") + "_" + u.recharge_method.str.lower())
+    sign = u.dw_recharge_element.map(lambda e: 1 if e == "Water Delivered" else
+                                     (-1 if e in LOSSES else 0))
+    u["af"] = u.quantity * sign
+    out = u.groupby(["year", "kind"]).af.sum().unstack(fill_value=0.0)
+    out.columns.name = None
+    return out.drop(columns=[c for c in out.columns if c.endswith("not_applicable")], errors="ignore")
+
+
+def side_series(d: pd.DataFrame) -> pd.DataFrame:
+    """GSF deliveries and credits, never added to physical recharge."""
+    gsf = d[(d.category == "GSF") & (d.dw_recharge_element == "Water Delivered")]
+    cr = d[d.category == "Credits"]
+    out = pd.DataFrame({"gsf_delivered": gsf.groupby("year").quantity.sum()})
+    for e, g in cr.groupby("dw_recharge_element"):
+        out[e.lower().replace(" ", "_")] = g.groupby("year").quantity.sum()
+    return out.fillna(0.0)
+
+
+def facility_zones(geojson: Path, zs: dict | None = None) -> pd.DataFrame:
+    zs = zs or zones.load()
+    rows = []
+    for f in json.loads(Path(geojson).read_text())["features"]:
+        p = f["properties"]
+        pt = shape(f["geometry"]).representative_point()
+        rows.append({"name": p["NAME"], "certificate": p["CERTIFICATE"], "status": p["STATUS"],
+                     "water_type": p["WATER_TYPE"], "permitted_af": p["PERMITTED_VOLUME"],
+                     "zone": zones.assign([pt.x], [pt.y], zs)[0]})
+    return pd.DataFrame(rows).drop_duplicates(["name", "status"])
+
+
+_CAP_LINE = re.compile(r"@\s*(" + "|".join(CAP_FACILITY_CODES) + r")\b(.*)$")
+
+
+def parse_cap_lines(text: str, year: int) -> list[dict]:
+    """'<customer> @ <code>' rows: 12 months, delivered total, scheduled total."""
+    rows = []
+    for line in text.splitlines():
+        m = _CAP_LINE.search(line)
+        if m:
+            nums = [float(x.replace(",", "")) for x in re.findall(r"-?[\d,]+", m.group(2))]
+            if len(nums) >= 13:
+                rows.append({"year": year, "code": m.group(1), "line": line.strip()[:40],
+                             "af": nums[12]})
+    return rows
+
+
+def cap_facility_deliveries(cap_dir: Path, years=range(2015, 2019)) -> pd.DataFrame:
+    """CAP deliveries to named Tucson AMA facilities."""
+    rows = []
+    for y in years:
+        pdf = Path(cap_dir) / f"monthly_delivery_report_{y}.pdf"
+        txt = subprocess.run(["pdftotext", "-layout", str(pdf), "-"], capture_output=True,
+                             text=True, check=True).stdout
+        rows += parse_cap_lines(txt, y)
+    return pd.DataFrame(rows)
+
+
+def cap_zone_shares(deliv: pd.DataFrame, fz: pd.DataFrame) -> pd.Series:
+    zone_of = {code: fz.loc[fz.name == name, "zone"].iloc[0] for code, name in CAP_FACILITY_CODES.items()}
+    t = deliv.assign(zone=deliv.code.map(zone_of)).groupby("zone").af.sum()
+    return t / t.sum()
+
+
+def effluent_constructed_shares(fz: pd.DataFrame) -> pd.Series:
+    e = fz[(fz.status == "Active") & fz.water_type.str.contains("Effluent")
+           & ~fz.name.str.contains("MANAGED|HERITAGE")]
+    t = e.groupby("zone").permitted_af.sum()
+    return t / t.sum()
+
+
+def extend(phys: pd.DataFrame, recovered_cap: pd.Series, last=2024) -> pd.DataFrame:
+    """Carry physical storage past the dashboard's last year (rules in module doc)."""
+    base = phys.loc[2011:DASHBOARD_LAST_YEAR]
+    ratio = base["cap_constructed"].sum() / recovered_cap.loc[2011:DASHBOARD_LAST_YEAR].sum()
+    hold = phys.loc[2017:DASHBOARD_LAST_YEAR].mean()
+    years = range(DASHBOARD_LAST_YEAR + 1, last + 1)
+    ext = pd.DataFrame({c: [hold[c]] * len(years) for c in phys.columns}, index=years)
+    ext["cap_constructed"] = recovered_cap.reindex(years).values * ratio
+    out = pd.concat([phys, ext])
+    out.attrs["cap_storage_to_recovery"] = ratio
+    return out
+
+
+def zone_recharge(phys: pd.DataFrame, cap_sh: pd.Series, eff_sh: pd.Series) -> pd.DataFrame:
+    """Long table year, zone, term, af of physical USF recharge."""
+    split = {"cap_constructed": cap_sh, "effluent_constructed": eff_sh,
+             "effluent_managed": pd.Series({"river": 1.0}),
+             "surface_water_constructed": pd.Series({"river": 1.0})}
+    rows = []
+    for kind, sh in split.items():
+        if kind not in phys:
+            continue
+        for y, v in phys[kind].items():
+            for z, s in sh.items():
+                rows.append({"year": int(y), "zone": z, "term": f"recharge_usf_{kind}", "af": v * s})
+    return pd.DataFrame(rows)
+
+
+def incidental(d_sd: pd.DataFrame, years=(2011, 2024)) -> pd.DataFrame:
+    """AMA incidental recharge by sector from the supply and demand table (wide).
+
+    Agriculture reports "Lagged" (reaching the water table that year) and
+    "Total" through 2016, nothing for 2018 to 2019, and one value from 2020 that
+    runs at the Lagged level, so Lagged is used and 2017 to 2019 are
+    interpolated. Industrial is reported only from 2020 and is back filled with
+    its 2020 to 2022 mean.
+    """
+    i = d_sd[d_sd.category == "Incidental Recharge"]
+    piv = i.pivot_table(index="year", columns=["sector", "element"], values="af", aggfunc="sum")
+    idx = pd.Index(range(years[0], years[1] + 1), name="year")
+
+    def col(sector, element):
+        return piv[(sector, element)] if (sector, element) in piv else pd.Series(dtype=float)
+
+    ag = col("Agricultural", "Incidental Recharge Lagged").combine_first(
+        col("Agricultural", "Incidental Recharge"))
+    ag = ag.reindex(sorted(set(ag.index) | set(idx))).interpolate(limit_area="inside").reindex(idx)
+    ind = col("Industrial", "Incidental Recharge").reindex(idx)
+    ind = ind.fillna(ind.loc[2020:2022].mean())
+    out = pd.DataFrame({"agricultural": ag,
+                        "indian": col("Indian", "Incidental Recharge").reindex(idx),
+                        "industrial": ind,
+                        "municipal": col("Municipal", "Incidental Recharge").reindex(idx)})
+    return out.interpolate(limit_area="inside").ffill().bfill()
+
+
+def zone_incidental(inc: pd.DataFrame, pump_shares: pd.DataFrame, years=(2011, 2024)) -> pd.DataFrame:
+    sector_of = {"agricultural": "agriculture", "indian": "agriculture",
+                 "municipal": "municipal", "industrial": "industrial_other"}
+    rows = []
+    for col in inc.columns:
+        sh = pump_shares[pump_shares.sector == sector_of[col]]
+        for y, v in inc[col].loc[years[0]:years[1]].items():
+            for _, r in sh.iterrows():
+                rows.append({"year": int(y), "zone": r.zone, "term": f"recharge_incidental_{col}",
+                             "af": v * r.share})
+    return pd.DataFrame(rows)

@@ -1,0 +1,10 @@
+sector,ratio_median,ratio_min,ratio_max,ratio_2006_2010,kind,zone,ours_af_per_year,model_af_per_year,ratio
+municipal,0.949,0.885,1.008,0.943,pumping,,,,
+municipal_recovery,1.002,0.457,1.016,1.013,pumping,,,,
+agriculture,1.001,0.894,1.345,1.091,pumping,,,,
+mining,0.855,0.653,0.945,0.868,pumping,,,,
+industrial_other,1.222,0.807,1.374,1.136,pumping,,,,
+,,,,,recharge_2005_2010,,16077.772,14614.000,1.100
+,,,,,recharge_2005_2010,recharge,124093.249,85091.500,1.458
+,,,,,recharge_2005_2010,river,79730.251,117516.000,0.678
+,,,,,recharge_2005_2010,urban,4626.775,9122.500,0.507
