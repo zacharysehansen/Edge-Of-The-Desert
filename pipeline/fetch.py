@@ -83,6 +83,58 @@ def rivers() -> Path:
     return path
 
 
+WASH_NAMES = ("Santa Cruz River", "Rillito River", "Tanque Verde Creek", "Pantano Wash",
+              "Sabino Creek", "Tanque Verde Wash", "Big Wash", "Brawley Wash", "Altar Wash",
+              "Black Wash", "Los Robles Wash", "Agua Caliente Wash", "Rincon Creek")
+
+
+def washes() -> Path:
+    """NHD flowlines of the main washes the ADWR model gives stream recharge."""
+    path = RAW / "nhd_washes_tucson.geojson"
+    if not path.exists():
+        RAW.mkdir(parents=True, exist_ok=True)
+        w, s, e, n = TUCSON_BBOX
+        names = ",".join("'" + x.replace("'", "''") + "'" for x in WASH_NAMES)
+        r = _get(NHD_FLOWLINES_URL, params={
+            "where": f"GNIS_NAME IN ({names})",
+            "geometry": f"{w},{s},{e},{n}", "geometryType": "esriGeometryEnvelope",
+            "inSR": 4326, "outSR": 4326, "outFields": "GNIS_NAME", "f": "geojson"})
+        path.write_text(r.text)
+    return path
+
+
+ADWR_FILES = "https://www.azwater.gov/sites/default/files/"
+TUCSON_MODEL_FILES = {
+    "Tucson2010_Final_v3_0.zip": "zip/Tucson2010_Final_v3_0.zip",
+    "report_no24.pdf": "2022-12/Tucson%20Model%20Report_No_24_v2.pdf",
+    "report_no24_appendixD.pdf": "2022-12/Tucson%20Model%20Report_No_24_AppendixD.pdf",
+}
+
+
+def adwr_tucson_model() -> Path:
+    """ADWR Tucson AMA model, 1940 to 2010 update (Report No. 24), unpacked.
+
+    Returns the folder; the model is in tuc2010/, and Appendix D's text is
+    extracted with pdftotext (poppler) to report_no24_appendixD.txt.
+    """
+    import subprocess
+    import zipfile
+
+    d = RAW / "adwr_tucson_model"
+    d.mkdir(parents=True, exist_ok=True)
+    for name, rel in TUCSON_MODEL_FILES.items():
+        if not (d / name).exists():
+            (d / name).write_bytes(_get(ADWR_FILES + rel).content)
+    if not (d / "tuc2010" / "Input" / "tuc4010.nam").exists():
+        with zipfile.ZipFile(d / "Tucson2010_Final_v3_0.zip") as z:
+            z.extractall(d / "tuc2010")
+    txt = d / "report_no24_appendixD.txt"
+    if not txt.exists():
+        subprocess.run(["pdftotext", "-layout", str(d / "report_no24_appendixD.pdf"), str(txt)],
+                       check=True)
+    return d
+
+
 def usgs_levels() -> Path:
     """USGS field measurements of depth to water (parameter 72019) in the bbox."""
     path = RAW / "usgs_field_levels_tucson.jsonl"
@@ -110,5 +162,5 @@ def usgs_levels() -> Path:
 
 
 if __name__ == "__main__":
-    for fn in (gwsi, subbasins, rivers, usgs_levels):
+    for fn in (gwsi, subbasins, rivers, washes, usgs_levels, adwr_tucson_model):
         print(fn.__name__, fn())

@@ -42,7 +42,7 @@ The work goes in this order. First the old pipeline is removed (done in commit e
 
 ### Reproducibility
 
-`requirements.txt` pins exact versions, and every package is added pinned in the same commit as the code that first needs it. Every number and table in the publication's results is written by a script into `publication/generated/`, and every figure into `publication/figures/`, so rerunning the pipeline updates the paper. `python -m pipeline.fetch` downloads the raw data into `data/raw/v5/`, which is not tracked, and `python -m pipeline.levels_report` rebuilds the water level series and figure.
+`requirements.txt` pins exact versions, and every package is added pinned in the same commit as the code that first needs it. Every number and table in the publication's results is written by a script into `publication/generated/`, and every figure into `publication/figures/`, so rerunning the pipeline updates the paper. `python -m pipeline.fetch` downloads the raw data into `data/raw/v5/`, which is not tracked, `python -m pipeline.levels_report` rebuilds the water level series and figure, and `python -m pipeline.stresses_report` rebuilds the 1940 to 2010 pumping and recharge per zone from ADWR's Tucson model. The fetch step needs `pdftotext` from poppler to read one table of the ADWR report.
 
 ## Repository
 
