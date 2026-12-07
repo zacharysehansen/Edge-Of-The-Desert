@@ -12,7 +12,7 @@ from typing import Literal
 
 Provenance = Literal["measured", "modelled", "declared", "extrapolated"]
 
-# The six v5 outputs (README, "Outputs"). Order is the display order.
+# The eight v5 outputs (README, "Outputs"). Order is the display order.
 OUTPUT_META: dict[str, dict] = {
     "urban_groundwater": {
         "label": "Water table under the city",
@@ -50,10 +50,24 @@ OUTPUT_META: dict[str, dict] = {
         "evidence_horizon_years": None,
     },
     "birds": {
-        "label": "Riverside birds",
+        "label": "Birds",
         "unit": "index (today = 100)",
         "better": "higher",
         "provenance": "modelled",
+        "evidence_horizon_years": None,
+    },
+    "fish": {
+        "label": "Native fish habitat",
+        "unit": "miles flowing all year",
+        "better": "higher",
+        "provenance": "modelled",
+        "evidence_horizon_years": None,
+    },
+    "mammals": {
+        "label": "Desert mammals",
+        "unit": "index (today = 100)",
+        "better": "higher",
+        "provenance": "declared",
         "evidence_horizon_years": None,
     },
 }
