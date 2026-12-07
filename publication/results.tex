@@ -113,6 +113,22 @@ The reading is fixed as follows. If the run held at 2010 shows at least half of 
 \label{fig:attribution}
 \end{figure}
 
+\subsection{Where the water goes in Avra Valley in ADWR's model (December 7, 2026)}
+\label{sec:flowbudget}
+
+Two more diagnostics follow, with nothing refit. MODFLOW's cell by cell flows give the recharge zone's water budget in each year for the base run and the run held at 2010. The fixed heads at the model's edge nearest Avra Valley, ten cells at the north outlet toward Pinal County where groundwater leaves the model, are compared with the \OutletWells{} wells within 4 miles of them, the smallest distance with wells measured in the test years.
+
+\paragraph{Water budget of the recharge zone.} Over 2005 to 2010 the zone received \FbBaseCalRecharge{} acre feet a year of recharge and \FbBaseCalFromRiver{} acre feet net from the river zone, lost \FbBaseCalPumping{} to wells and \FbBaseCalToRest{} to the rest of the model, and gained \FbBaseCalStorageGain{} acre feet a year of storage. Over 2011 to 2024 recharge rises to \FbBaseTestRecharge{}, the inflow from the river zone stays near \FbBaseTestFromRiver{} and the flow to the rest of the model grows only to \FbBaseTestToRest{}, so storage gains \FbBaseTestStorageGain{} acre feet a year. The model drains the zone very little as it fills. In the run held at 2010 the zone still gains \FbHoldStorageGainTwentyEleven{} acre feet of storage in 2011 and \FbHoldStorageGainTwentyTwentyFour{} in 2024, so in 2010 the model was far from a balance its outflows could reach within the test years. Gravity gives an independent check on storage. In the recharge zone the surveys of 2016 to 2021 show a gain of \FbGravObs{} feet of water, against \FbGravModel{} feet in the model over the same intervals, so the aquifer stored about \FbGravPct{} percent of what the model stored. With the inputs checked in Section~\ref{sec:inputcheck}, the rest of the water seems to leave Avra Valley in the aquifer but not in the model, or to arrive in the model and not in the aquifer. The net inflow from the river zone, about \FbBaseTestFromRiver{} acre feet a year, is the largest flow the model computes and nothing measures directly.
+
+\paragraph{The north outlet.} ADWR raised the fixed heads at the outlet by \OutletHeadRiseCal{} feet from 1985 to 2010, from \OutletHeadEightyFive{} to \OutletHeadTwentyTen{} feet, and the nearby wells rose \OutletObsRiseCal{} feet over the same years, so ADWR set the edge from the wells. The extended model holds those heads at 2010, while the wells rose another \OutletObsRiseTest{} feet over 2011 to 2024. A higher edge lowers the slope that drives water out, so in the aquifer less water left through the outlet than in the model, which sends out \FbBaseTestOutlet{} acre feet a year there against \FbBaseCalOutlet{} over 2005 to 2010. Holding the edge at 2010 therefore drains Avra Valley a little more than the aquifer did and cannot explain the overshoot. Letting it follow the wells would raise the model further. Figure~\ref{fig:flowbudget} shows both.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{figures/flow_budget.pdf}
+\caption{Left, storage gain in the recharge zone and its net flow to the rest of ADWR's model, for the test inputs and for ADWR's 2010 inputs held after 2010. Right, the fixed head at the model's north outlet and the measured change of wells within 4 miles of it, both since 1985. The test years are shaded.}
+\label{fig:flowbudget}
+\end{figure}
+
 \subsection{Notes from the data}
 \label{sec:datanotes}
 

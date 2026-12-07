@@ -35,6 +35,7 @@ EXE = ROOT / ".venv" / "modflow" / "mfnwt"
 NAM = "tuc4010.nam"
 PACKAGES = ("dis", "bas6", "upw", "wel", "evt", "chd", "rch", "nwt")
 LAST_MODEL_YEAR = 2010
+CBC_UNIT = 53
 ZONES4 = ("recharge", "urban", "river", "")
 RECHARGE_TERM = {"incidental": "recharge_incidental", "channel": "recharge_channel",
                  "effluent_reach": "recharge_effluent_reach",
@@ -149,7 +150,8 @@ def held_terms(t: dict) -> dict:
 
 
 def build(base: Base, test_inputs: pd.DataFrame, ws: Path, src: Path, years=range(2011, 2025),
-          scale: dict | None = None, recharge_fn=None, wells_fn=None) -> list:
+          scale: dict | None = None, recharge_fn=None, wells_fn=None,
+          save_budget: bool = False) -> list:
     """Write the extended model into ws, from a fresh load of ADWR's files in src.
 
     ADWR's packages are kept as loaded; only the time setup (DIS), wells,
@@ -158,6 +160,7 @@ def build(base: Base, test_inputs: pd.DataFrame, ws: Path, src: Path, years=rang
     Returns notes on any input that could not be placed. recharge_fn(year,
     totals) -> (cell acre feet, notes) and wells_fn(year, totals) -> well rows
     replace the standard rules, for the diagnostic runs (nearfar_attribution).
+    save_budget also writes cell by cell flows to budget.cbc (flow_budget_report).
     """
     import flopy
 
@@ -189,26 +192,29 @@ def build(base: Base, test_inputs: pd.DataFrame, ws: Path, src: Path, years=rang
         if m.get_package(name) is not None:
             m.remove_package(name)
     flopy.modflow.ModflowDis(m, **dis)
-    flopy.modflow.ModflowWel(m, ipakcb=0, stress_period_data=wel, **wel_kw)
-    flopy.modflow.ModflowRch(m, ipakcb=0, rech=rech, **rch_kw)
+    cb = CBC_UNIT if save_budget else 0
+    flopy.modflow.ModflowWel(m, ipakcb=cb, stress_period_data=wel, **wel_kw)
+    flopy.modflow.ModflowRch(m, ipakcb=cb, rech=rech, **rch_kw)
     nstp = m.dis.nstp.array
-    flopy.modflow.ModflowOc(m, stress_period_data={(k, nstp[k] - 1): ["save head"]
+    save = ["save head"] + (["save budget"] if save_budget else [])
+    flopy.modflow.ModflowOc(m, stress_period_data={(k, nstp[k] - 1): list(save)
                                                    for k in range(m.dis.nper)})
     for pk in (m.upw, m.chd, m.evt):
-        pk.ipakcb = 0
+        pk.ipakcb = cb
     m.change_model_ws(str(ws), reset_external=True)
     m.write_input()
-    _clean_nam(ws)
+    _clean_nam(ws, save_budget)
     return notes
 
 
-def _clean_nam(ws: Path):
+def _clean_nam(ws: Path, save_budget: bool = False):
     nam = Path(ws) / NAM
     keep = [ln for ln in nam.read_text().splitlines()
             if ln.split() and ln.split()[0] in ("LIST", "DIS", "BAS6", "UPW", "WEL", "EVT", "CHD",
                                                 "RCH", "NWT", "OC")]
     keep = [ln if not ln.startswith("OC") else "OC 22 " + ln.split()[-1] for ln in keep]
-    nam.write_text("\n".join(keep + ["DATA(BINARY) 51 heads.hds REPLACE"]) + "\n")
+    extra = [f"DATA(BINARY) {CBC_UNIT} budget.cbc REPLACE"] if save_budget else []
+    nam.write_text("\n".join(keep + ["DATA(BINARY) 51 heads.hds REPLACE"] + extra) + "\n")
 
 
 def run(ws: Path) -> None:
