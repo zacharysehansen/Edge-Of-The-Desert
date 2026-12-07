@@ -38,7 +38,7 @@ Each output is drawn as a line for the middle future with a band for the spread 
 
 ### Build order
 
-The work goes in this order. First the old pipeline is removed (done in commit e8de4f3). Then the groundwater data and the pumping and recharge records for the three zones are pulled, the three zone budget is built and the validation test is run. If the test fails, the design is reconsidered before anything is built on top of it. If it passes, demand comes next, then greenness and wildfire, then the river and wildlife outputs, then the scenario runs. The terrain work on branch `Display-Design` is merged into v5 after the test passes.
+The work goes in this order. First the old pipeline is removed (done in commit e8de4f3). Then the groundwater data and the pumping and recharge records for the three zones are pulled, the three zone budget is built and the validation test is run. If the test fails, the design is reconsidered before anything is built on top of it. If it passes, demand comes next, then greenness and wildfire, then the river and wildlife outputs, then the scenario runs. The terrain work on branch `Display-Design` is merged into v5 after the test passes. The test failed, and on December 7, 2026 the decision was to build on the tested budget anyway as a labeled stand in, since it matches or beats ADWR's own groundwater model in two of three zones (results, "Building on the tested budget"). Its water level outputs show direction and relative size, not feet.
 
 ### Reproducibility
 
