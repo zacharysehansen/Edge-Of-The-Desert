@@ -135,6 +135,46 @@ def adwr_tucson_model() -> Path:
     return d
 
 
+AMA_SUPPLY_DEMAND_QUERY = ("https://app.azwater.gov/querycenter/query.aspx"
+                           "?qrysessionid=8CF17C8B1CB88E14E0534C64850A39FA")
+
+
+def _query_center_csv(url: str) -> bytes:
+    """Export an ADWR Query Center grid as CSV by pressing its export button."""
+    import html as _html
+    import re
+
+    s = requests.Session()
+    s.headers.update(UA)
+    page = s.get(url, timeout=600).text
+    form = {}
+    for tag in re.findall(r"<input[^>]+>", page):
+        name, kind = re.search(r'name="([^"]+)"', tag), re.search(r'type="([^"]+)"', tag)
+        if name and kind and kind.group(1).lower() == "hidden":
+            value = re.search(r'value="([^"]*)"', tag)
+            form[_html.unescape(name.group(1))] = _html.unescape(value.group(1)) if value else ""
+    button = re.search(r'<input[^>]+name="([^"]+ExportToCsvButton)"[^>]*>', page)
+    if 'type="image"' in button.group(0):
+        form[button.group(1) + ".x"], form[button.group(1) + ".y"] = "5", "5"
+    else:
+        value = re.search(r'value="([^"]*)"', button.group(0))
+        form[button.group(1)] = _html.unescape(value.group(1)) if value else ""
+    r = s.post(url, data=form, timeout=900)
+    r.raise_for_status()
+    if "csv" not in r.headers.get("content-type", ""):
+        raise RuntimeError("Query Center did not return CSV")
+    return r.content
+
+
+def ama_supply_demand() -> Path:
+    """ADWR AMA Annual Supply and Demand dashboard source data, all AMAs, 1985 on."""
+    path = RAW / "adwr_ama_supply_demand.csv"
+    if not path.exists():
+        RAW.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(_query_center_csv(AMA_SUPPLY_DEMAND_QUERY))
+    return path
+
+
 def usgs_levels() -> Path:
     """USGS field measurements of depth to water (parameter 72019) in the bbox."""
     path = RAW / "usgs_field_levels_tucson.jsonl"
@@ -162,5 +202,6 @@ def usgs_levels() -> Path:
 
 
 if __name__ == "__main__":
-    for fn in (gwsi, subbasins, rivers, washes, usgs_levels, adwr_tucson_model):
+    for fn in (gwsi, subbasins, rivers, washes, usgs_levels, adwr_tucson_model,
+               ama_supply_demand):
         print(fn.__name__, fn())
