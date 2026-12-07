@@ -23,7 +23,7 @@ from pipeline import recharge as r, validation as V  # noqa: E402
 from pipeline.paths import FIGURES, GENERATED  # noqa: E402
 
 TEXT, TEXT2 = "#191919", "#666666"
-OBS, SIM, REV = "#191919", "#257de0", "#f47230"
+OBS, SIM, REV, REV2 = "#191919", "#257de0", "#f47230", "#2a9d6e"
 LABELS = {"recharge": "Recharge zone (Avra Valley)", "urban": "Urban zone", "river": "River zone"}
 
 
@@ -44,8 +44,9 @@ def build():
     return b, test_inputs, inputs, grav
 
 
-def score(b, inputs, grav, p=None):
-    s, levels = b["s"], b["levels"]
+def score(b, inputs, grav, p=None, levels=None):
+    s = b["s"]
+    levels = b["levels"] if levels is None else levels
     p = b["p"] if p is None else p
     run = V.simulate(s, p, inputs)
     c1, ok1 = V.criterion_persistence(s, run, levels)
@@ -98,6 +99,7 @@ def numbers_tex(res, test_inputs, prefix="") -> str:
     out += macro("GravWorstInterval", f"{int(worst.start)} to {int(worst.end)}")
     out += macro("GravWorstBudget", f"{worst.budget_ft:+.1f}")
     out += macro("GravWorstObs", f"{worst.mean_ft:+.1f}")
+    out += macro("GravChiSqWithoutWorst", f"{res['stat'] - worst.z ** 2:.1f}")
     d = res["diag"]
     out += macro("GravRiverDiagInside", int(d.inside_95.sum()))
     out += macro("GravRiverDiagCount", len(d))
@@ -117,7 +119,7 @@ def _style(ax):
     ax.tick_params(colors=TEXT2, labelsize=8)
 
 
-def figure_levels(lt, path, lt_rev=None):
+def figure_levels(lt, path, lt_rev=None, lt_rev2=None):
     fig, axes = plt.subplots(1, 3, figsize=(10, 3.4))
     for ax, z in zip(axes, B.ZONES):
         t = lt[lt.zone == z].sort_values("year")
@@ -128,6 +130,12 @@ def figure_levels(lt, path, lt_rev=None):
             u = lt_rev[lt_rev.zone == z].sort_values("year")
             ax.plot(u.year, u.budget_ft.cumsum(), color=REV, lw=2, ls=(0, (1, 1.5)),
                     label="Revised budget (built after the test)")
+        if lt_rev2 is not None:
+            u = lt_rev2[lt_rev2.zone == z].sort_values("year")
+            ax.plot(u.year, u.observed_ft.fillna(0).cumsum(), color=OBS, lw=1.2, alpha=0.55,
+                    label="Measured (wells in simulated area, declustered)")
+            ax.plot(u.year, u.budget_ft.cumsum(), color=REV2, lw=2, ls=(0, (6, 1.5, 1, 1.5)),
+                    label="Second revision (fitted to declustered)")
         ax.set_title(LABELS[z], fontsize=9, color=TEXT, loc="left")
         _style(ax)
     axes[0].set_ylabel("Water level change since 1984 (ft)", color=TEXT, fontsize=9)
@@ -139,7 +147,7 @@ def figure_levels(lt, path, lt_rev=None):
     plt.close(fig)
 
 
-def figure_gravity(c3, path, c3_rev=None):
+def figure_gravity(c3, path, c3_rev=None, c3_rev2=None):
     labels = [f"{a} to {b}" for a, b in c3[["start", "end"]].drop_duplicates().itertuples(index=False)]
     fig, axes = plt.subplots(1, 3, figsize=(10, 3.2), sharey=True)
     for ax, z in zip(axes, B.ZONES):
@@ -151,6 +159,9 @@ def figure_gravity(c3, path, c3_rev=None):
         if c3_rev is not None:
             u = c3_rev[c3_rev.zone == z].sort_values("start")
             ax.plot(x + 0.22, u.budget_ft, "D", ms=6, color=REV, label="Revised budget")
+        if c3_rev2 is not None:
+            u = c3_rev2[c3_rev2.zone == z].sort_values("start")
+            ax.plot(x + 0.36, u.budget_ft, "^", ms=7, color=REV2, label="Second revision")
         ax.axhline(0, color=TEXT2, lw=0.8)
         ax.set_xticks(x, labels)
         ax.set_title(LABELS[z], fontsize=9, color=TEXT, loc="left")
@@ -180,10 +191,27 @@ def main():
                     ("diag", "gravity_river"), ("c4", "levers")):
         rev[k].to_csv(GENERATED / f"validation_{name}_revised.csv", index=False, float_format="%.4f")
     lt_rev.to_csv(GENERATED / "validation_levels_revised.csv", index=False, float_format="%.3f")
+    run2, rev2 = score(b, inputs, grav, b["p_rev2"], b["levels2"])
+    lt2 = levels_table(b["s"], run2, b["levels2"])
+    for k, name in (("c1", "persistence"), ("c2", "direction"), ("c3", "gravity"),
+                    ("diag", "gravity_river"), ("c4", "levers")):
+        rev2[k].to_csv(GENERATED / f"validation_{name}_revised2.csv", index=False, float_format="%.4f")
+    lt2.to_csv(GENERATED / "validation_levels_revised2.csv", index=False, float_format="%.3f")
+    # diagnostic: second revision against the original median series
+    d1, _ = V.criterion_persistence(b["s"], run2, b["levels"])
+    d2, _ = V.criterion_direction(b["s"], run2, b["levels"])
+    diag2 = d1.merge(d2, on="zone")
+    diag2.to_csv(GENERATED / "validation_revised2_vs_median.csv", index=False, float_format="%.3f")
+    dt = "".join(f"\\newcommand{{\\RevTwoVsMedianRmse{t}}}{{{r.rmse_budget:.2f}}}\n"
+                 f"\\newcommand{{\\RevTwoVsMedianTotal{t}}}{{{r.budget_total_ft:+.1f}}}\n"
+                 for t, r in zip(("Recharge", "Urban", "River"), diag2.set_index("zone").loc[B.ZONES].itertuples()))
     (GENERATED / "validation_numbers.tex").write_text(
-        numbers_tex(res, test_inputs) + numbers_tex(rev, test_inputs, prefix="Rev"))
+        numbers_tex(res, test_inputs) + numbers_tex(rev, test_inputs, prefix="Rev")
+        + numbers_tex(rev2, test_inputs, prefix="RevTwo") + dt)
     figure_levels(lt, FIGURES / "validation_levels.pdf", lt_rev)
-    figure_gravity(res["c3"], FIGURES / "validation_gravity.pdf", rev["c3"])
+    figure_levels(lt, FIGURES / "validation_levels_revised2.pdf", None, lt2)
+    figure_gravity(res["c3"], FIGURES / "validation_gravity.pdf", rev["c3"], rev2["c3"])
+    rev = rev2
     res = rev  # print the revised tables below
     pd.set_option("display.width", 200)
     for k in ("c1", "c2", "c3", "diag", "c4"):

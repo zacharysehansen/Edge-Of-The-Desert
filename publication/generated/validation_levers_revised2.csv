@@ -1,0 +1,13 @@
+zone,lever,factor,dH2024_recharge,dH2024_urban,dH2024_river,correct
+recharge,pumping,1.1000,-3.4928,-0.2556,-2.2838,True
+recharge,pumping,0.9000,3.4928,0.2556,2.2838,True
+recharge,recharge,1.1000,5.1070,0.3973,3.4842,True
+recharge,recharge,0.9000,-5.1070,-0.3973,-3.4842,True
+urban,pumping,1.1000,-0.1649,-2.5003,-0.3180,True
+urban,pumping,0.9000,0.1649,2.5003,0.3180,True
+urban,recharge,1.1000,0.0224,0.3631,0.0443,True
+urban,recharge,0.9000,-0.0224,-0.3631,-0.0443,True
+river,pumping,1.1000,-1.1222,-0.2422,-1.5708,True
+river,pumping,0.9000,1.1222,0.2422,1.5708,True
+river,recharge,1.1000,2.7651,0.5774,3.9564,True
+river,recharge,0.9000,-2.7651,-0.5774,-3.9564,True

@@ -78,6 +78,21 @@ def totals(ch, y0=2011, y1=2024):
     return pd.DataFrame(rows)
 
 
+def declustered_series(ch, start=1940, end=2024) -> pd.DataFrame:
+    """Second revision's target: per zone and year, wells inside the simulated
+    area only, median within each block, mean over blocks. Same columns as
+    levels_by_zone.csv; a year is flagged with fewer than MIN_WELLS wells."""
+    g = ch[ch.in_grid & ch.zone.isin(B.ZONES)]
+    blk = g.groupby(["zone", "year", "block"]).rise_ft.median().groupby(["zone", "year"])
+    stats = pd.DataFrame({"median_rise_ft": blk.mean(), "n_blocks": blk.size(),
+                          "n_wells": g.groupby(["zone", "year"]).size()})
+    idx = pd.MultiIndex.from_product([B.ZONES, range(start + 1, end + 1)], names=["zone", "year"])
+    out = stats.reindex(idx).reset_index()
+    out[["n_wells", "n_blocks"]] = out[["n_wells", "n_blocks"]].fillna(0).astype(int)
+    out["flagged"] = out.n_wells < wl.MIN_WELLS
+    return out
+
+
 def numbers_tex(ch, wy, tot, val, tot_cal=None) -> str:
     def macro(name, value):
         return f"\\newcommand{{\\{name}}}{{{value}}}\n"

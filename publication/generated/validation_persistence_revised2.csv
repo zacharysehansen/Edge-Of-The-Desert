@@ -1,0 +1,4 @@
+zone,years,rmse_budget,rmse_persistence,nse,r,beats
+recharge,14,1.0368,1.3304,0.4636,0.8884,True
+urban,14,1.2019,1.4369,-0.4515,-0.0083,True
+river,14,3.1327,3.4966,-0.4966,-0.0667,True

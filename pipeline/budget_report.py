@@ -78,10 +78,15 @@ def build():
                               m.dis.top.array, m.dis.botm.array, m.upw.hk.array)
     k_fixed = np.array([k_phys.get(link, 0.0) for link in B.LINKS])
     p_rev, info_rev = B.calibrate(s, levels, sy0, k_fixed=k_fixed)
+    # second revision (fixed after the diagnosis): fitted to the declustered series
+    from pipeline import diagnosis_report as dr
+    levels2 = dr.declustered_series(dr.well_table()[0])
+    p_rev2, info_rev2 = B.calibrate(s, levels2, sy0)
     return dict(s=s, p=p, info=info, inputs=inputs, flows=flows, zh=zh, levels=levels,
                 nat_fit=nat_fit, eff_fit=eff_fit, gages=gages, sy=sy, weights=weights,
                 area_km2=area_km2, cap_shares=cap_shares, share_2010=share_2010,
-                p_rev=p_rev, info_rev=info_rev, k_fixed=k_fixed)
+                p_rev=p_rev, info_rev=info_rev, k_fixed=k_fixed,
+                levels2=levels2, p_rev2=p_rev2, info_rev2=info_rev2)
 
 
 def fit_stats(s, p, levels):
@@ -192,6 +197,29 @@ def revised_tex(b, stats) -> str:
     return out
 
 
+def revised2_tex(b, stats) -> str:
+    def macro(name, value):
+        return f"\\newcommand{{\\{name}}}{{{value}}}\n"
+
+    p, info = b["p_rev2"], b["info_rev2"]
+    st = stats.set_index("zone")
+    out = ""
+    for i, (z, t) in enumerate((("recharge", "Recharge"), ("urban", "Urban"), ("river", "River"))):
+        out += macro(f"RevTwoSy{t}", f"{p.sy[i]:.2f}")
+        out += macro(f"RevTwoN{t}", f"{p.n[i]:+,.0f}")
+        out += macro(f"RevTwoCalRmse{t}", f"{st.loc[z, 'rmse']:.2f}")
+        out += macro(f"RevTwoCalR{t}", f"{st.loc[z, 'r']:.2f}")
+        out += macro(f"RevTwoCalObs{t}", f"{st.loc[z, 'obs_total']:+.0f}")
+        out += macro(f"RevTwoCalSim{t}", f"{st.loc[z, 'sim_total']:+.0f}")
+        out += macro(f"RevTwoCalPersist{t}", f"{st.loc[z, 'rmse_persistence']:.2f}")
+    k = p.k
+    hit = [n for n, x, lo, hi in zip(B.names(), info["x"], info["lo"], info["hi"])
+           if np.isclose(x, lo) or np.isclose(x, hi)]
+    out += macro("RevTwoKNonzero", int((k > 1).sum()))
+    out += macro("RevTwoBoundCount", len(hit))
+    return out
+
+
 def figure(cal, path):
     fig, axes = plt.subplots(1, 3, figsize=(10, 3.4))
     for ax, z in zip(axes, B.ZONES):
@@ -228,7 +256,13 @@ def main():
         json.dumps(params_json(b, b["info_rev"]), indent=1))
     stats_rev, cal_rev = fit_stats(b["s"], b["p_rev"], b["levels"])
     cal_rev.to_csv(GENERATED / "budget_calibration_revised.csv", index=False, float_format="%.3f")
-    (GENERATED / "budget_numbers.tex").write_text(numbers_tex(b, stats) + revised_tex(b, stats_rev))
+    b["levels2"].to_csv(GENERATED / "levels_by_zone_declustered.csv", index=False, float_format="%.3f")
+    (GENERATED / "budget_params_revised2.json").write_text(
+        json.dumps(params_json(b, b["info_rev2"]), indent=1))
+    stats_rev2, cal_rev2 = fit_stats(b["s"], b["p_rev2"], b["levels2"])
+    cal_rev2.to_csv(GENERATED / "budget_calibration_revised2.csv", index=False, float_format="%.3f")
+    (GENERATED / "budget_numbers.tex").write_text(numbers_tex(b, stats) + revised_tex(b, stats_rev)
+        + revised2_tex(b, stats_rev2))
     figure(cal, FIGURES / "budget_calibration.pdf")
     print(stats.round(2).to_string())
     print((GENERATED / "budget_numbers.tex").read_text())
