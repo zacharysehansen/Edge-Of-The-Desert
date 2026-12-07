@@ -237,6 +237,21 @@ def cap_monthly_reports(years=range(2015, 2019)) -> Path:
     return d
 
 
+CAP_FACILITY_REPORT_NAMES = {2023: "2023-deliveries-by-recharge-facility.pdf"}
+
+
+def cap_facility_reports(years=range(2018, 2025)) -> Path:
+    """CAP year to date deliveries by recharge facility, 2018 on (one PDF a year)."""
+    d = RAW / "cap"
+    d.mkdir(parents=True, exist_ok=True)
+    for y in years:
+        p = d / f"deliveries_by_recharge_facility_{y}.pdf"
+        if not p.exists():
+            name = CAP_FACILITY_REPORT_NAMES.get(y, f"deliveries-by-recharge-facility-{y}.pdf")
+            p.write_bytes(_get(CAP_LIBRARY + name).content)
+    return d
+
+
 def prism_zones() -> Path:
     """PRISM monthly zone means 1895 to 2024, computed on Earth Engine."""
     from pipeline import climate
@@ -387,6 +402,6 @@ def usgs_levels() -> Path:
 if __name__ == "__main__":
     for fn in (gwsi, subbasins, rivers, washes, usgs_levels, adwr_tucson_model,
                ama_supply_demand, recharge_facilities,
-               recharge_dashboard, cap_monthly_reports,
+               recharge_dashboard, cap_monthly_reports, cap_facility_reports,
                ghcn_station, prism_station, prism_zones, usgs_gravity, usgs_streamflow):
         print(fn.__name__, fn())

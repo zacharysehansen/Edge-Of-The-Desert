@@ -202,3 +202,14 @@ def load_facilities(geojson: Path) -> list:
 
 def physical(dashboard_csv: Path) -> pd.DataFrame:
     return r.physical_storage(r.load_dashboard(dashboard_csv))
+
+
+def cap_model_share(rch, fac: pd.DataFrame, zone, active, year=2010) -> pd.Series:
+    """Zone split of the ADWR model's recharge above baseline at the five CAP
+    facilities in one year, the starting point for the 2011 to 2014 shares."""
+    c = fac[fac.name.isin(r.CAP_FACILITY_CODES.values())]
+    rr, cc = c.row.values, c.col.values
+    base = rch[: 1985 - am.FIRST_YEAR][:, rr, cc].mean(axis=0)
+    ex = np.clip(rch[year - am.FIRST_YEAR][rr, cc] - base, 0, None) * active[rr, cc]
+    s = pd.Series(ex, index=zone[rr, cc]).groupby(level=0).sum()
+    return s / s.sum()

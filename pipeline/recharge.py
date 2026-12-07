@@ -20,7 +20,10 @@ Rules
   in place of pumping, which already shows as lower pumping. GSF deliveries and
   all credits are separate series and are never added to physical recharge.
 - CAP storage is split by each zone's share of CAP deliveries to named
-  facilities in 2015 to 2018. Managed effluent recharge (in the Santa Cruz
+  facilities in 2015 to 2018 (cap_zone_shares, ticket 03 series). The budget's
+  test years use cap_zone_shares_by_year instead: each year's CAP deliveries
+  from 2015 on, and for 2011 to 2014 a straight line from the ADWR model's 2010
+  split to the 2015 split (decided 2026-12-06, before the test). Managed effluent recharge (in the Santa Cruz
   channel) is all river zone. Constructed effluent recharge is split by the
   permitted volume of active constructed effluent facilities. Surface water
   storage (Marana High Plains) is river zone.
@@ -123,9 +126,83 @@ def cap_facility_deliveries(cap_dir: Path, years=range(2015, 2019)) -> pd.DataFr
     return pd.DataFrame(rows)
 
 
+_CODES = "|".join(CAP_FACILITY_CODES)
+_SUMMARY_ROW = re.compile(r"^\s*(" + _CODES + r")\s+[\d,]")
+_BLOCK_START = re.compile(r"^\s*Tucson\s+(" + _CODES + r")\b")
+_TOTAL_ROW = re.compile(r"^\s+Total\s")
+
+
+def _numbers(line: str) -> list[float]:
+    return [float(x.replace(",", "")) for x in re.findall(r"-?\d[\d,]*", line)]
+
+
+def parse_facility_report(text: str, year: int) -> list[dict]:
+    """Delivered acre feet per Tucson AMA CAP facility from a 'deliveries by
+    recharge facility' report. From 2023 the report opens with a summary row
+    per facility. Before that each facility is a block of water users that
+    ends in a Total row, inside the USF (underground storage facility) part."""
+    lines = text.splitlines()
+    summary = {}
+    for line in lines:
+        m = _SUMMARY_ROW.match(line)
+        if m and m.group(1) not in summary and len(_numbers(line)) >= 13:
+            summary[m.group(1)] = _numbers(line)[12]
+    if summary:
+        return [{"year": year, "code": c, "af": v} for c, v in summary.items()]
+    rows, usf, code = [], False, None
+    for line in lines:
+        if "USF Deliveries" in line:
+            usf = True
+        elif "GSF Deliveries" in line:
+            usf = False
+        elif usf:
+            m = _BLOCK_START.match(line)
+            if m:
+                code = m.group(1)
+            if code and _TOTAL_ROW.match(line) and len(_numbers(line)) >= 13:
+                rows.append({"year": year, "code": code, "af": _numbers(line)[12]})
+                code = None
+    return rows
+
+
+def cap_facility_reports(cap_dir: Path, years=range(2019, 2025)) -> pd.DataFrame:
+    """CAP deliveries to named Tucson AMA facilities from the facility reports."""
+    rows = []
+    for y in years:
+        pdf = Path(cap_dir) / f"deliveries_by_recharge_facility_{y}.pdf"
+        txt = subprocess.run(["pdftotext", "-layout", str(pdf), "-"], capture_output=True,
+                             text=True, check=True).stdout
+        rows += parse_facility_report(txt, y)
+    return pd.DataFrame(rows)
+
+
+def facility_zone_of(fz: pd.DataFrame) -> dict:
+    return {code: fz.loc[fz.name == name, "zone"].iloc[0] for code, name in CAP_FACILITY_CODES.items()}
+
+
+def cap_zone_shares_by_year(deliv: pd.DataFrame, fz: pd.DataFrame, share_2010: pd.Series,
+                            first=2011, last=2024) -> pd.DataFrame:
+    """Zone shares of CAP storage for each test year (rows year, columns zone).
+
+    2015 on: that year's CAP deliveries to named facilities. 2011 to 2014, when
+    CAP's reports lump Tucson Water's own deliveries, go in a straight line from
+    the ADWR model's 2010 split (share_2010) to the 2015 split.
+    """
+    t = (deliv.assign(zone=deliv.code.map(facility_zone_of(fz)))
+         .groupby(["year", "zone"]).af.sum().unstack(fill_value=0.0))
+    t = t.div(t.sum(axis=1), axis=0)
+    cols = sorted(set(t.columns) | set(share_2010.index))
+    t = t.reindex(columns=cols, fill_value=0.0)
+    a = share_2010.reindex(cols, fill_value=0.0)
+    b = t.loc[2015]
+    for y in range(first, 2015):
+        f = (y - 2010) / (2015 - 2010)
+        t.loc[y] = (1 - f) * a + f * b
+    return t.sort_index().loc[first:last]
+
+
 def cap_zone_shares(deliv: pd.DataFrame, fz: pd.DataFrame) -> pd.Series:
-    zone_of = {code: fz.loc[fz.name == name, "zone"].iloc[0] for code, name in CAP_FACILITY_CODES.items()}
-    t = deliv.assign(zone=deliv.code.map(zone_of)).groupby("zone").af.sum()
+    t = deliv.assign(zone=deliv.code.map(facility_zone_of(fz))).groupby("zone").af.sum()
     return t / t.sum()
 
 

@@ -4,7 +4,7 @@ Run with  python -m pipeline.budget_report
 (after levels_report, stresses_report, climate_report)
 Writes into publication/generated: budget_inputs_1940_2010.csv,
 adwr_interzone_flows.csv, budget_calibration.csv, budget_terms_1940_2010.csv,
-budget_params.json and budget_numbers.tex, and
+budget_params.json, cap_zone_shares_2011_2024.csv and budget_numbers.tex, and
 publication/figures/budget_calibration.pdf.
 """
 
@@ -20,7 +20,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from pipeline import adwr_model as am, budget as B, budget_inputs as bi, fetch  # noqa: E402
-from pipeline import levels_report as lr  # noqa: E402
+from pipeline import levels_report as lr, recharge as r  # noqa: E402
 from pipeline.paths import FIGURES, GENERATED  # noqa: E402
 
 TEXT, TEXT2 = "#191919", "#666666"
@@ -42,6 +42,11 @@ def build():
     fac = am.facility_cells(bi.load_facilities(fetch.recharge_facilities()))
     st, excess = bi.model_terms(rch, cls, zone, wells, active, fac)
     fac_rch = bi.facility_recharge(excess, bi.physical(fetch.recharge_dashboard()))
+    fz = r.facility_zones(fetch.recharge_facilities())
+    deliv = pd.concat([r.cap_facility_deliveries(fetch.cap_monthly_reports()),
+                       r.cap_facility_reports(fetch.cap_facility_reports(), range(2019, 2025))])
+    share_2010 = bi.cap_model_share(rch, fac, zone, active)
+    cap_shares = r.cap_zone_shares_by_year(deliv, fz, share_2010)
 
     clim = pd.read_csv(GENERATED / "climate_seasonal_by_zone.csv")
     nat_fit = bi.fit_natural(st[st.term == "recharge_channel"], clim)
@@ -69,7 +74,7 @@ def build():
     p, info = B.calibrate(s, levels, sy.set_index("zone").loc[B.ZONES, "median"].values)
     return dict(s=s, p=p, info=info, inputs=inputs, flows=flows, zh=zh, levels=levels,
                 nat_fit=nat_fit, eff_fit=eff_fit, gages=gages, sy=sy, weights=weights,
-                area_km2=area_km2)
+                area_km2=area_km2, cap_shares=cap_shares, share_2010=share_2010)
 
 
 def fit_stats(s, p, levels):
@@ -146,6 +151,12 @@ def numbers_tex(b, stats) -> str:
     out += macro("EffluentRsq", f"{ef['r2']:.2f}")
     out += macro("EffluentFirstYear", ef["years"][0])
     out += macro("EffluentLastYear", ef["years"][1])
+    cs = b["cap_shares"]
+    out += macro("CapShareAvraTwentyTenModel", f"{100 * b['share_2010'].get('recharge', 0):.0f}")
+    out += macro("CapShareAvraFifteen", f"{100 * cs.loc[2015, 'recharge']:.0f}")
+    out += macro("CapShareAvraMin", f"{100 * cs.loc[2015:, 'recharge'].min():.0f}")
+    out += macro("CapShareAvraMax", f"{100 * cs.loc[2015:, 'recharge'].max():.0f}")
+    out += macro("CapShareAvraMinYear", int(cs.loc[2015:, 'recharge'].idxmin()))
     out += macro("CalObs", info["n_obs"])
     out += macro("CalParams", len(info["x"]))
     w = b["weights"]["urban"]
@@ -183,6 +194,8 @@ def main():
     cal.to_csv(GENERATED / "budget_calibration.csv", index=False, float_format="%.3f")
     terms.merge(ds, on=["year", "zone"]).to_csv(GENERATED / "budget_terms_1940_2010.csv",
                                                  index=False, float_format="%.2f")
+    b["cap_shares"].rename_axis("year").to_csv(GENERATED / "cap_zone_shares_2011_2024.csv",
+                                               float_format="%.4f")
     (GENERATED / "budget_params.json").write_text(json.dumps(params_json(b), indent=1))
     (GENERATED / "budget_numbers.tex").write_text(numbers_tex(b, stats))
     figure(cal, FIGURES / "budget_calibration.pdf")
