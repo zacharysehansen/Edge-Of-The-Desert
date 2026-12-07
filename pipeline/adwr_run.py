@@ -149,13 +149,15 @@ def held_terms(t: dict) -> dict:
 
 
 def build(base: Base, test_inputs: pd.DataFrame, ws: Path, src: Path, years=range(2011, 2025),
-          scale: dict | None = None) -> list:
+          scale: dict | None = None, recharge_fn=None, wells_fn=None) -> list:
     """Write the extended model into ws, from a fresh load of ADWR's files in src.
 
     ADWR's packages are kept as loaded; only the time setup (DIS), wells,
     recharge and output control are replaced. Fixed heads and
     evapotranspiration reuse their 2010 data in the added periods.
-    Returns notes on any input that could not be placed.
+    Returns notes on any input that could not be placed. recharge_fn(year,
+    totals) -> (cell acre feet, notes) and wells_fn(year, totals) -> well rows
+    replace the standard rules, for the diagnostic runs (nearfar_attribution).
     """
     import flopy
 
@@ -168,10 +170,11 @@ def build(base: Base, test_inputs: pd.DataFrame, ws: Path, src: Path, years=rang
     notes = []
     for i, y in enumerate(years):
         t = held_terms(tot[y])
-        r_af, nt = base.recharge_af(t)
+        r_af, nt = recharge_fn(y, t) if recharge_fn else base.recharge_af(t)
         notes += [f"{y}: {s}" for s in nt]
         rech[n0 + i] = r_af * am.FT3_PER_AF / am.CELL_FT ** 2 / days(y)
-        wel[n0 + i] = base.wells({z: v for (z, term), v in t.items() if term == "pumping"}, y)
+        wel[n0 + i] = (wells_fn(y, t) if wells_fn else
+                       base.wells({z: v for (z, term), v in t.items() if term == "pumping"}, y))
     d = m.dis
     dis = dict(nlay=d.nlay, nrow=d.nrow, ncol=d.ncol, nper=n0 + len(years), delr=d.delr.array,
                delc=d.delc.array, laycbd=d.laycbd.array, top=d.top.array, botm=d.botm.array,

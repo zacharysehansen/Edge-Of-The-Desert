@@ -1,0 +1,17 @@
+band,observed_ft,simulated_ft,cell_mean_dh_ft,excess_ft,run
+0 to 2 mi,96.85,128.66,128.22,31.80,base
+2 to 4 mi,98.04,102.57,113.53,4.54,base
+4 to 8 mi,32.17,62.69,42.52,30.53,base
+8 mi or more,11.77,34.55,27.13,22.79,base
+0 to 2 mi,96.85,102.66,109.18,5.81,hold2010
+2 to 4 mi,98.04,86.37,92.26,-11.66,hold2010
+4 to 8 mi,32.17,45.82,30.43,13.65,hold2010
+8 mi or more,11.77,30.98,22.24,19.21,hold2010
+0 to 2 mi,96.85,136.82,130.96,39.97,sector
+2 to 4 mi,98.04,108.62,115.83,10.58,sector
+4 to 8 mi,32.17,62.30,42.50,30.13,sector
+8 mi or more,11.77,33.29,26.53,21.52,sector
+0 to 2 mi,96.85,136.83,131.01,39.97,sector_farm2010
+2 to 4 mi,98.04,108.69,115.88,10.66,sector_farm2010
+4 to 8 mi,32.17,62.12,42.51,29.95,sector_farm2010
+8 mi or more,11.77,33.06,26.02,21.30,sector_farm2010
