@@ -213,3 +213,51 @@ def cap_model_share(rch, fac: pd.DataFrame, zone, active, year=2010) -> pd.Serie
     ex = np.clip(rch[year - am.FIRST_YEAR][rr, cc] - base, 0, None) * active[rr, cc]
     s = pd.Series(ex, index=zone[rr, cc]).groupby(level=0).sum()
     return s / s.sum()
+
+
+# --- test years, 2011 to 2024 (ticket 07) ---------------------------------------
+
+def facility_recharge_test(phys_ext: pd.DataFrame, cap_shares: pd.DataFrame,
+                           eff_shares: pd.Series, years=range(2011, 2025)) -> pd.DataFrame:
+    """ADWR constructed facility storage split by zone for the test years.
+
+    CAP by each year's CAP split, constructed effluent by permitted volume of
+    active facilities, surface water (Marana High Plains) to the river zone.
+    Managed effluent is inside the effluent reach term and is not added.
+    """
+    rows = []
+    for y in years:
+        p = phys_ext.loc[y]
+        for z, s in cap_shares.loc[y].items():
+            rows.append((y, z, p.get("cap_constructed", 0.0) * s))
+        for z, s in eff_shares.items():
+            rows.append((y, z, p.get("effluent_constructed", 0.0) * s))
+        rows.append((y, "river", p.get("surface_water_constructed", 0.0)))
+    d = pd.DataFrame(rows, columns=["year", "zone", "af"])
+    return d.groupby(["year", "zone"], as_index=False).af.sum().assign(term="recharge_facility")
+
+
+def assemble_test(st03: pd.DataFrame, fac_test: pd.DataFrame, nat: pd.DataFrame,
+                  eff_pred: pd.Series, calib: pd.DataFrame, years=range(2011, 2025)) -> pd.DataFrame:
+    """Test year inputs in the same long form as assemble().
+
+    st03: ticket 03 series (pumping by sector, incidental recharge by sector).
+    calib: the 1940 to 2010 inputs, for mountain front recharge and underflow,
+    which are held at their 2010 values.
+    """
+    y0, y1 = min(years), max(years)
+    t = st03[st03.year.between(y0, y1)]
+    pump = (t[t.term.str.startswith("pumping_")].groupby(["year", "zone"]).af.sum()
+            .rename("af").reset_index().assign(term="pumping", source="adwr"))
+    inc = (t[t.term.str.startswith("recharge_incidental_")].groupby(["year", "zone"]).af.sum()
+           .rename("af").reset_index().assign(term="recharge_incidental", source="adwr"))
+    held = calib[(calib.year == 2010) & calib.term.isin(["recharge_mountain_front", "underflow_in"])]
+    held = pd.concat([held.assign(year=y) for y in years]).assign(source="held at 2010")
+    natt = nat[nat.year.between(y0, y1)].assign(source="prism submodel")
+    eff = pd.DataFrame({"year": list(years), "zone": "river", "term": "recharge_effluent_reach",
+                        "af": eff_pred.reindex(list(years)).values, "source": "gage submodel"})
+    if eff.af.isna().any():
+        raise ValueError(f"no gage data for {eff.year[eff.af.isna()].tolist()}")
+    fac = fac_test.assign(source="adwr and cap")
+    out = pd.concat([pump, inc, held, natt, eff, fac], ignore_index=True)
+    return out[["year", "zone", "term", "af", "source"]].sort_values(["year", "zone", "term"])

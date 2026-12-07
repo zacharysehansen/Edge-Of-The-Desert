@@ -1,0 +1,337 @@
+year,zone,term,af,source
+2011,,pumping,76967,adwr
+2011,,recharge_facility,1783,adwr and cap
+2011,,recharge_incidental,15009,adwr
+2011,,recharge_mountain_front,9437,held at 2010
+2011,,underflow_in,0,held at 2010
+2011,recharge,pumping,96941,adwr
+2011,recharge,recharge_channel,8439,prism submodel
+2011,recharge,recharge_facility,132618,adwr and cap
+2011,recharge,recharge_incidental,8894,adwr
+2011,recharge,recharge_mountain_front,2856,held at 2010
+2011,recharge,underflow_in,9930,held at 2010
+2011,river,pumping,49038,adwr
+2011,river,recharge_channel,8957,prism submodel
+2011,river,recharge_effluent_reach,51827,gage submodel
+2011,river,recharge_facility,42897,adwr and cap
+2011,river,recharge_incidental,9388,adwr
+2011,river,recharge_mountain_front,449,held at 2010
+2011,river,underflow_in,0,held at 2010
+2011,urban,pumping,62550,adwr
+2011,urban,recharge_channel,16314,prism submodel
+2011,urban,recharge_facility,1256,adwr and cap
+2011,urban,recharge_incidental,6297,adwr
+2011,urban,recharge_mountain_front,11084,held at 2010
+2011,urban,underflow_in,60,held at 2010
+2012,,pumping,75246,adwr
+2012,,recharge_facility,1752,adwr and cap
+2012,,recharge_incidental,14657,adwr
+2012,,recharge_mountain_front,9437,held at 2010
+2012,,underflow_in,0,held at 2010
+2012,recharge,pumping,96750,adwr
+2012,recharge,recharge_channel,9352,prism submodel
+2012,recharge,recharge_facility,144903,adwr and cap
+2012,recharge,recharge_incidental,8673,adwr
+2012,recharge,recharge_mountain_front,2856,held at 2010
+2012,recharge,underflow_in,9930,held at 2010
+2012,river,pumping,49022,adwr
+2012,river,recharge_channel,9758,prism submodel
+2012,river,recharge_effluent_reach,43854,gage submodel
+2012,river,recharge_facility,46513,adwr and cap
+2012,river,recharge_incidental,9168,adwr
+2012,river,recharge_mountain_front,449,held at 2010
+2012,river,underflow_in,0,held at 2010
+2012,urban,pumping,62007,adwr
+2012,urban,recharge_channel,16314,prism submodel
+2012,urban,recharge_facility,1235,adwr and cap
+2012,urban,recharge_incidental,6224,adwr
+2012,urban,recharge_mountain_front,11084,held at 2010
+2012,urban,underflow_in,60,held at 2010
+2013,,pumping,74860,adwr
+2013,,recharge_facility,1626,adwr and cap
+2013,,recharge_incidental,15207,adwr
+2013,,recharge_mountain_front,9437,held at 2010
+2013,,underflow_in,0,held at 2010
+2013,recharge,pumping,94787,adwr
+2013,recharge,recharge_channel,8731,prism submodel
+2013,recharge,recharge_facility,137203,adwr and cap
+2013,recharge,recharge_incidental,8987,adwr
+2013,recharge,recharge_mountain_front,2856,held at 2010
+2013,recharge,underflow_in,9930,held at 2010
+2013,river,pumping,49022,adwr
+2013,river,recharge_channel,8957,prism submodel
+2013,river,recharge_effluent_reach,49945,gage submodel
+2013,river,recharge_facility,43987,adwr and cap
+2013,river,recharge_incidental,9495,adwr
+2013,river,recharge_mountain_front,449,held at 2010
+2013,river,underflow_in,0,held at 2010
+2013,urban,pumping,60799,adwr
+2013,urban,recharge_channel,16314,prism submodel
+2013,urban,recharge_facility,1146,adwr and cap
+2013,urban,recharge_incidental,6185,adwr
+2013,urban,recharge_mountain_front,11084,held at 2010
+2013,urban,underflow_in,60,held at 2010
+2014,,pumping,74146,adwr
+2014,,recharge_facility,2747,adwr and cap
+2014,,recharge_incidental,14906,adwr
+2014,,recharge_mountain_front,9437,held at 2010
+2014,,underflow_in,0,held at 2010
+2014,recharge,pumping,93250,adwr
+2014,recharge,recharge_channel,10754,prism submodel
+2014,recharge,recharge_facility,142000,adwr and cap
+2014,recharge,recharge_incidental,8796,adwr
+2014,recharge,recharge_mountain_front,2856,held at 2010
+2014,recharge,underflow_in,9930,held at 2010
+2014,river,pumping,48105,adwr
+2014,river,recharge_channel,12529,prism submodel
+2014,river,recharge_effluent_reach,51290,gage submodel
+2014,river,recharge_facility,47527,adwr and cap
+2014,river,recharge_incidental,9306,adwr
+2014,river,recharge_mountain_front,449,held at 2010
+2014,river,underflow_in,0,held at 2010
+2014,urban,pumping,60504,adwr
+2014,urban,recharge_channel,25811,prism submodel
+2014,urban,recharge_facility,1936,adwr and cap
+2014,urban,recharge_incidental,6112,adwr
+2014,urban,recharge_mountain_front,11084,held at 2010
+2014,urban,underflow_in,60,held at 2010
+2015,,pumping,68652,adwr
+2015,,recharge_facility,3920,adwr and cap
+2015,,recharge_incidental,14284,adwr
+2015,,recharge_mountain_front,9437,held at 2010
+2015,,underflow_in,0,held at 2010
+2015,recharge,pumping,88661,adwr
+2015,recharge,recharge_channel,12994,prism submodel
+2015,recharge,recharge_facility,138841,adwr and cap
+2015,recharge,recharge_incidental,8400,adwr
+2015,recharge,recharge_mountain_front,2856,held at 2010
+2015,recharge,underflow_in,9930,held at 2010
+2015,river,pumping,44519,adwr
+2015,river,recharge_channel,16800,prism submodel
+2015,river,recharge_effluent_reach,37772,gage submodel
+2015,river,recharge_facility,48789,adwr and cap
+2015,river,recharge_incidental,8913,adwr
+2015,river,recharge_mountain_front,449,held at 2010
+2015,river,underflow_in,0,held at 2010
+2015,urban,pumping,57137,adwr
+2015,urban,recharge_channel,56040,prism submodel
+2015,urban,recharge_facility,2763,adwr and cap
+2015,urban,recharge_incidental,5945,adwr
+2015,urban,recharge_mountain_front,11084,held at 2010
+2015,urban,underflow_in,60,held at 2010
+2016,,pumping,64669,adwr
+2016,,recharge_facility,3806,adwr and cap
+2016,,recharge_incidental,13932,adwr
+2016,,recharge_mountain_front,9437,held at 2010
+2016,,underflow_in,0,held at 2010
+2016,recharge,pumping,90192,adwr
+2016,recharge,recharge_channel,8440,prism submodel
+2016,recharge,recharge_facility,129275,adwr and cap
+2016,recharge,recharge_incidental,8192,adwr
+2016,recharge,recharge_mountain_front,2856,held at 2010
+2016,recharge,underflow_in,9930,held at 2010
+2016,river,pumping,45288,adwr
+2016,river,recharge_channel,15244,prism submodel
+2016,river,recharge_effluent_reach,38288,gage submodel
+2016,river,recharge_facility,50684,adwr and cap
+2016,river,recharge_incidental,8698,adwr
+2016,river,recharge_mountain_front,449,held at 2010
+2016,river,underflow_in,0,held at 2010
+2016,urban,pumping,55541,adwr
+2016,urban,recharge_channel,19688,prism submodel
+2016,urban,recharge_facility,2682,adwr and cap
+2016,urban,recharge_incidental,5934,adwr
+2016,urban,recharge_mountain_front,11084,held at 2010
+2016,urban,underflow_in,60,held at 2010
+2017,,pumping,76842,adwr
+2017,,recharge_facility,3954,adwr and cap
+2017,,recharge_incidental,14788,adwr
+2017,,recharge_mountain_front,9437,held at 2010
+2017,,underflow_in,0,held at 2010
+2017,recharge,pumping,94181,adwr
+2017,recharge,recharge_channel,9214,prism submodel
+2017,recharge,recharge_facility,125616,adwr and cap
+2017,recharge,recharge_incidental,8728,adwr
+2017,recharge,recharge_mountain_front,2856,held at 2010
+2017,recharge,underflow_in,9930,held at 2010
+2017,river,pumping,47315,adwr
+2017,river,recharge_channel,8957,prism submodel
+2017,river,recharge_effluent_reach,43704,gage submodel
+2017,river,recharge_facility,55059,adwr and cap
+2017,river,recharge_incidental,9235,adwr
+2017,river,recharge_mountain_front,449,held at 2010
+2017,river,underflow_in,0,held at 2010
+2017,urban,pumping,60408,adwr
+2017,urban,recharge_channel,16314,prism submodel
+2017,urban,recharge_facility,2786,adwr and cap
+2017,urban,recharge_incidental,6112,adwr
+2017,urban,recharge_mountain_front,11084,held at 2010
+2017,urban,underflow_in,60,held at 2010
+2018,,pumping,67985,adwr
+2018,,recharge_facility,4384,adwr and cap
+2018,,recharge_incidental,16100,adwr
+2018,,recharge_mountain_front,9437,held at 2010
+2018,,underflow_in,0,held at 2010
+2018,recharge,pumping,86643,adwr
+2018,recharge,recharge_channel,13891,prism submodel
+2018,recharge,recharge_facility,127852,adwr and cap
+2018,recharge,recharge_incidental,9499,adwr
+2018,recharge,recharge_mountain_front,2856,held at 2010
+2018,recharge,underflow_in,9930,held at 2010
+2018,river,pumping,41490,adwr
+2018,river,recharge_channel,17053,prism submodel
+2018,river,recharge_effluent_reach,40686,gage submodel
+2018,river,recharge_facility,59037,adwr and cap
+2018,river,recharge_incidental,10029,adwr
+2018,river,recharge_mountain_front,449,held at 2010
+2018,river,underflow_in,0,held at 2010
+2018,urban,pumping,55748,adwr
+2018,urban,recharge_channel,35905,prism submodel
+2018,urban,recharge_facility,3089,adwr and cap
+2018,urban,recharge_incidental,6134,adwr
+2018,urban,recharge_mountain_front,11084,held at 2010
+2018,urban,underflow_in,60,held at 2010
+2019,,pumping,56786,adwr
+2019,,recharge_facility,3107,adwr and cap
+2019,,recharge_incidental,17411,adwr
+2019,,recharge_mountain_front,9437,held at 2010
+2019,,underflow_in,0,held at 2010
+2019,recharge,pumping,84030,adwr
+2019,recharge,recharge_channel,10249,prism submodel
+2019,recharge,recharge_facility,128793,adwr and cap
+2019,recharge,recharge_incidental,10269,adwr
+2019,recharge,recharge_mountain_front,2856,held at 2010
+2019,recharge,underflow_in,9930,held at 2010
+2019,river,pumping,39625,adwr
+2019,river,recharge_channel,15403,prism submodel
+2019,river,recharge_effluent_reach,41477,gage submodel
+2019,river,recharge_facility,64626,adwr and cap
+2019,river,recharge_incidental,10824,adwr
+2019,river,recharge_mountain_front,449,held at 2010
+2019,river,underflow_in,0,held at 2010
+2019,urban,pumping,55049,adwr
+2019,urban,recharge_channel,18645,prism submodel
+2019,urban,recharge_facility,2190,adwr and cap
+2019,urban,recharge_incidental,6155,adwr
+2019,urban,recharge_mountain_front,11084,held at 2010
+2019,urban,underflow_in,60,held at 2010
+2020,,pumping,62952,adwr
+2020,,recharge_facility,3815,adwr and cap
+2020,,recharge_incidental,18605,adwr
+2020,,recharge_mountain_front,9437,held at 2010
+2020,,underflow_in,0,held at 2010
+2020,recharge,pumping,93982,adwr
+2020,recharge,recharge_channel,11466,prism submodel
+2020,recharge,recharge_facility,138110,adwr and cap
+2020,recharge,recharge_incidental,11007,adwr
+2020,recharge,recharge_mountain_front,2856,held at 2010
+2020,recharge,underflow_in,9930,held at 2010
+2020,river,pumping,45206,adwr
+2020,river,recharge_channel,18737,prism submodel
+2020,river,recharge_effluent_reach,38059,gage submodel
+2020,river,recharge_facility,75187,adwr and cap
+2020,river,recharge_incidental,11547,adwr
+2020,river,recharge_mountain_front,449,held at 2010
+2020,river,underflow_in,0,held at 2010
+2020,urban,pumping,65239,adwr
+2020,urban,recharge_channel,19726,prism submodel
+2020,urban,recharge_facility,2688,adwr and cap
+2020,urban,recharge_incidental,5917,adwr
+2020,urban,recharge_mountain_front,11084,held at 2010
+2020,urban,underflow_in,60,held at 2010
+2021,,pumping,57859,adwr
+2021,,recharge_facility,3815,adwr and cap
+2021,,recharge_incidental,15723,adwr
+2021,,recharge_mountain_front,9437,held at 2010
+2021,,underflow_in,0,held at 2010
+2021,recharge,pumping,87151,adwr
+2021,recharge,recharge_channel,15743,prism submodel
+2021,recharge,recharge_facility,135619,adwr and cap
+2021,recharge,recharge_incidental,9317,adwr
+2021,recharge,recharge_mountain_front,2856,held at 2010
+2021,recharge,underflow_in,9930,held at 2010
+2021,river,pumping,39350,adwr
+2021,river,recharge_channel,32245,prism submodel
+2021,river,recharge_effluent_reach,88556,gage submodel
+2021,river,recharge_facility,64209,adwr and cap
+2021,river,recharge_incidental,9822,adwr
+2021,river,recharge_mountain_front,449,held at 2010
+2021,river,underflow_in,0,held at 2010
+2021,urban,pumping,63366,adwr
+2021,urban,recharge_channel,69928,prism submodel
+2021,urban,recharge_facility,2688,adwr and cap
+2021,urban,recharge_incidental,6298,adwr
+2021,urban,recharge_mountain_front,11084,held at 2010
+2021,urban,underflow_in,60,held at 2010
+2022,,pumping,70635,adwr
+2022,,recharge_facility,3815,adwr and cap
+2022,,recharge_incidental,16972,adwr
+2022,,recharge_mountain_front,9437,held at 2010
+2022,,underflow_in,0,held at 2010
+2022,recharge,pumping,87553,adwr
+2022,recharge,recharge_channel,10369,prism submodel
+2022,recharge,recharge_facility,92357,adwr and cap
+2022,recharge,recharge_incidental,10038,adwr
+2022,recharge,recharge_mountain_front,2856,held at 2010
+2022,recharge,underflow_in,9930,held at 2010
+2022,river,pumping,38782,adwr
+2022,river,recharge_channel,8957,prism submodel
+2022,river,recharge_effluent_reach,50603,gage submodel
+2022,river,recharge_facility,48888,adwr and cap
+2022,river,recharge_incidental,10592,adwr
+2022,river,recharge_mountain_front,449,held at 2010
+2022,river,underflow_in,0,held at 2010
+2022,urban,pumping,58499,adwr
+2022,urban,recharge_channel,33096,prism submodel
+2022,urban,recharge_facility,2688,adwr and cap
+2022,urban,recharge_incidental,6751,adwr
+2022,urban,recharge_mountain_front,11084,held at 2010
+2022,urban,underflow_in,60,held at 2010
+2023,,pumping,78612,adwr
+2023,,recharge_facility,3815,adwr and cap
+2023,,recharge_incidental,17560,adwr
+2023,,recharge_mountain_front,9437,held at 2010
+2023,,underflow_in,0,held at 2010
+2023,recharge,pumping,86868,adwr
+2023,recharge,recharge_channel,9860,prism submodel
+2023,recharge,recharge_facility,71420,adwr and cap
+2023,recharge,recharge_incidental,10230,adwr
+2023,recharge,recharge_mountain_front,2856,held at 2010
+2023,recharge,underflow_in,9930,held at 2010
+2023,river,pumping,40181,adwr
+2023,river,recharge_channel,11914,prism submodel
+2023,river,recharge_effluent_reach,42392,gage submodel
+2023,river,recharge_facility,41515,adwr and cap
+2023,river,recharge_incidental,10914,adwr
+2023,river,recharge_mountain_front,449,held at 2010
+2023,river,underflow_in,0,held at 2010
+2023,urban,pumping,58731,adwr
+2023,urban,recharge_channel,16314,prism submodel
+2023,urban,recharge_facility,2688,adwr and cap
+2023,urban,recharge_incidental,7059,adwr
+2023,urban,recharge_mountain_front,11084,held at 2010
+2023,urban,underflow_in,60,held at 2010
+2024,,pumping,62951,adwr
+2024,,recharge_facility,3815,adwr and cap
+2024,,recharge_incidental,14178,adwr
+2024,,recharge_mountain_front,9437,held at 2010
+2024,,underflow_in,0,held at 2010
+2024,recharge,pumping,84774,adwr
+2024,recharge,recharge_channel,11038,prism submodel
+2024,recharge,recharge_facility,111327,adwr and cap
+2024,recharge,recharge_incidental,8367,adwr
+2024,recharge,recharge_mountain_front,2856,held at 2010
+2024,recharge,underflow_in,9930,held at 2010
+2024,river,pumping,37940,adwr
+2024,river,recharge_channel,19272,prism submodel
+2024,river,recharge_effluent_reach,40341,gage submodel
+2024,river,recharge_facility,40701,adwr and cap
+2024,river,recharge_incidental,8870,adwr
+2024,river,recharge_mountain_front,449,held at 2010
+2024,river,underflow_in,0,held at 2010
+2024,urban,pumping,60183,adwr
+2024,urban,recharge_channel,24709,prism submodel
+2024,urban,recharge_facility,2688,adwr and cap
+2024,urban,recharge_incidental,6255,adwr
+2024,urban,recharge_mountain_front,11084,held at 2010
+2024,urban,underflow_in,60,held at 2010

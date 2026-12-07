@@ -1,0 +1,179 @@
+"""Ticket 07 outputs: the held out test on 2011 to 2024.
+
+Run with  python -m pipeline.validation_report
+(after test_years_report, gravity_report and budget_report's inputs exist)
+Writes into publication/generated: budget_inputs_2011_2024.csv,
+validation_persistence.csv, validation_direction.csv, validation_gravity.csv,
+validation_gravity_river.csv, validation_levers.csv, validation_levels.csv and
+validation_numbers.tex, and publication/figures/validation_levels.pdf and
+validation_gravity.pdf.
+"""
+
+from __future__ import annotations
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+
+from pipeline import budget as B, budget_inputs as bi, budget_report as br, fetch  # noqa: E402
+from pipeline import recharge as r, validation as V  # noqa: E402
+from pipeline.paths import FIGURES, GENERATED  # noqa: E402
+
+TEXT, TEXT2 = "#191919", "#666666"
+OBS, SIM = "#191919", "#257de0"
+LABELS = {"recharge": "Recharge zone (Avra Valley)", "urban": "Urban zone", "river": "River zone"}
+
+
+def build():
+    b = br.build()
+    st03 = pd.read_csv(GENERATED / "stresses_2011_2024.csv", keep_default_na=False)
+    dash = r.load_dashboard(fetch.recharge_dashboard())
+    deliv = pd.concat([r.cap_facility_deliveries(fetch.cap_monthly_reports()),
+                       r.cap_facility_reports(fetch.cap_facility_reports(), range(2019, 2025))])
+    phys = r.extend(r.physical_storage(dash), deliv.groupby("year").af.sum())
+    fz = r.facility_zones(fetch.recharge_facilities())
+    fac = bi.facility_recharge_test(phys, b["cap_shares"], r.effluent_constructed_shares(fz))
+    clim = pd.read_csv(GENERATED / "climate_seasonal_by_zone.csv")
+    test_inputs = bi.assemble_test(st03, fac, bi.predict_natural(b["nat_fit"], clim),
+                                   bi.predict_effluent(b["eff_fit"], b["gages"]), b["inputs"])
+    inputs = pd.concat([b["inputs"], test_inputs], ignore_index=True)
+    grav = pd.read_csv(GENERATED / "gravity_zone_intervals.csv")
+    return b, test_inputs, inputs, grav
+
+
+def score(b, inputs, grav):
+    s, p, levels = b["s"], b["p"], b["levels"]
+    run = V.simulate(s, p, inputs)
+    c1, ok1 = V.criterion_persistence(s, run, levels)
+    c2, ok2 = V.criterion_direction(s, run, levels)
+    c3, ok3, stat, cut = V.criterion_gravity(s, run, grav)
+    diag = V.gravity_diagnostic(s, run, grav)
+    c4, ok4 = V.criterion_levers(s, p, inputs)
+    return run, dict(c1=c1, ok1=ok1, c2=c2, ok2=ok2, c3=c3, ok3=ok3, stat=stat, cut=cut,
+                     diag=diag, c4=c4, ok4=ok4)
+
+
+def levels_table(s, run, levels):
+    sim = pd.DataFrame(B.observed_equivalent(s, run["dH"]), index=run["years"], columns=B.ZONES)
+    obs = V._observed(levels)
+    rows = []
+    for y in range(B.CAL[0], V.TEST[1] + 1):
+        for z in B.ZONES:
+            o = obs.loc[y, z] if y in obs.index else np.nan
+            rows.append({"year": y, "zone": z, "observed_ft": o, "budget_ft": sim.loc[y, z],
+                         "period": "test" if y >= V.TEST[0] else "calibration"})
+    return pd.DataFrame(rows)
+
+
+def numbers_tex(res, test_inputs) -> str:
+    def macro(name, value):
+        return f"\\newcommand{{\\{name}}}{{{value}}}\n"
+
+    pf = lambda ok: "PASS" if ok else "FAIL"  # noqa: E731
+    tag = {"recharge": "Recharge", "urban": "Urban", "river": "River"}
+    out = "% Written by pipeline/validation_report.py. Do not edit.\n"
+    for i in range(1, 5):
+        out += macro(f"Criterion{['One', 'Two', 'Three', 'Four'][i - 1]}", pf(res[f"ok{i}"]))
+    out += macro("TestPasses", pf(all(res[f"ok{i}"] for i in range(1, 5))))
+    c1 = res["c1"].set_index("zone")
+    c2 = res["c2"].set_index("zone")
+    for z, t in tag.items():
+        out += macro(f"TestRmse{t}", f"{c1.loc[z, 'rmse_budget']:.2f}")
+        out += macro(f"TestRmsePersist{t}", f"{c1.loc[z, 'rmse_persistence']:.2f}")
+        out += macro(f"TestNse{t}", f"{c1.loc[z, 'nse']:.2f}")
+        out += macro(f"TestR{t}", f"{c1.loc[z, 'r']:.2f}")
+        out += macro(f"TestObsTotal{t}", f"{c2.loc[z, 'observed_total_ft']:+.1f}")
+        out += macro(f"TestSimTotal{t}", f"{c2.loc[z, 'budget_total_ft']:+.1f}")
+    c3 = res["c3"]
+    out += macro("GravChiSq", f"{res['stat']:.1f}")
+    out += macro("GravChiCut", f"{res['cut']:.2f}")
+    out += macro("GravInside", int(c3.inside_95.sum()))
+    out += macro("GravCount", len(c3))
+    worst = c3.loc[c3.z.abs().idxmax()]
+    out += macro("GravWorstZone", worst.zone)
+    out += macro("GravWorstInterval", f"{int(worst.start)} to {int(worst.end)}")
+    out += macro("GravWorstBudget", f"{worst.budget_ft:+.1f}")
+    out += macro("GravWorstObs", f"{worst.mean_ft:+.1f}")
+    d = res["diag"]
+    out += macro("GravRiverDiagInside", int(d.inside_95.sum()))
+    out += macro("GravRiverDiagCount", len(d))
+    c4 = res["c4"]
+    out += macro("LeverRuns", len(c4))
+    out += macro("LeverCorrect", int(c4.correct.sum()))
+    eff = test_inputs[test_inputs.term == "recharge_effluent_reach"].af.mean()
+    out += macro("TestEffluentMean", f"{eff:,.0f}")
+    return out
+
+
+def _style(ax):
+    ax.grid(axis="y", color="#e0e0e0", lw=0.6)
+    ax.set_axisbelow(True)
+    for sp in ("top", "right"):
+        ax.spines[sp].set_visible(False)
+    ax.tick_params(colors=TEXT2, labelsize=8)
+
+
+def figure_levels(lt, path):
+    fig, axes = plt.subplots(1, 3, figsize=(10, 3.4))
+    for ax, z in zip(axes, B.ZONES):
+        t = lt[lt.zone == z].sort_values("year")
+        ax.axvspan(V.TEST[0] - 0.5, V.TEST[1] + 0.5, color="#ececec", lw=0)
+        ax.plot(t.year, t.observed_ft.fillna(0).cumsum(), color=OBS, lw=2, label="Measured (median well)")
+        ax.plot(t.year, t.budget_ft.cumsum(), color=SIM, lw=2, ls=(0, (4, 2)), label="Budget")
+        ax.set_title(LABELS[z], fontsize=9, color=TEXT, loc="left")
+        _style(ax)
+    axes[0].set_ylabel("Water level change since 1984 (ft)", color=TEXT, fontsize=9)
+    axes[0].text(V.TEST[0], axes[0].get_ylim()[1], " test", va="top", fontsize=8, color=TEXT2)
+    h, lab = axes[0].get_legend_handles_labels()
+    fig.legend(h, lab, loc="lower center", ncol=2, frameon=False, fontsize=8)
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
+    fig.savefig(path)
+    plt.close(fig)
+
+
+def figure_gravity(c3, path):
+    labels = [f"{a} to {b}" for a, b in c3[["start", "end"]].drop_duplicates().itertuples(index=False)]
+    fig, axes = plt.subplots(1, 3, figsize=(10, 3.2), sharey=True)
+    for ax, z in zip(axes, B.ZONES):
+        t = c3[c3.zone == z].sort_values("start")
+        x = np.arange(len(t))
+        ax.errorbar(x - 0.08, t.mean_ft, yerr=1.96 * t.se_ft, fmt="o", ms=6, color=OBS, lw=1.5,
+                    capsize=3, label="Gravity (95 percent interval)")
+        ax.plot(x + 0.08, t.budget_ft, "s", ms=7, color=SIM, label="Budget")
+        ax.axhline(0, color=TEXT2, lw=0.8)
+        ax.set_xticks(x, labels)
+        ax.set_title(LABELS[z], fontsize=9, color=TEXT, loc="left")
+        _style(ax)
+    axes[0].set_ylabel("Storage change (ft of water)", color=TEXT, fontsize=9)
+    h, lab = axes[0].get_legend_handles_labels()
+    fig.legend(h, lab, loc="lower center", ncol=2, frameon=False, fontsize=8)
+    fig.tight_layout(rect=(0, 0.08, 1, 1))
+    fig.savefig(path)
+    plt.close(fig)
+
+
+def main():
+    b, test_inputs, inputs, grav = build()
+    run, res = score(b, inputs, grav)
+    lt = levels_table(b["s"], run, b["levels"])
+    test_inputs.to_csv(GENERATED / "budget_inputs_2011_2024.csv", index=False, float_format="%.0f")
+    res["c1"].to_csv(GENERATED / "validation_persistence.csv", index=False, float_format="%.3f")
+    res["c2"].to_csv(GENERATED / "validation_direction.csv", index=False, float_format="%.3f")
+    res["c3"].to_csv(GENERATED / "validation_gravity.csv", index=False, float_format="%.3f")
+    res["diag"].to_csv(GENERATED / "validation_gravity_river.csv", index=False, float_format="%.3f")
+    res["c4"].to_csv(GENERATED / "validation_levers.csv", index=False, float_format="%.4f")
+    lt.to_csv(GENERATED / "validation_levels.csv", index=False, float_format="%.3f")
+    (GENERATED / "validation_numbers.tex").write_text(numbers_tex(res, test_inputs))
+    figure_levels(lt, FIGURES / "validation_levels.pdf")
+    figure_gravity(res["c3"], FIGURES / "validation_gravity.pdf")
+    pd.set_option("display.width", 200)
+    for k in ("c1", "c2", "c3", "diag", "c4"):
+        print(res[k].round(3).to_string(), "\n")
+    print((GENERATED / "validation_numbers.tex").read_text())
+
+
+if __name__ == "__main__":
+    main()

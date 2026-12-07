@@ -7,6 +7,35 @@
 
 The groundwater validation test of Section~\ref{sec:validation} will be the first result reported here. Until it runs, this section records what the data showed as it was pulled and any decision that changed because of it, each with its date.
 
+\subsection{Held out test}
+\label{sec:testresult}
+
+The budget fails the held out test. Criteria two and four pass and criteria one and three fail, scored as fixed before the run (Section~\ref{sec:datanotes}), and the test was run once.
+
+\paragraph{Criterion one, \CriterionOne{}.} Over 2011 to 2024 the root mean square error of the budget's yearly change is \TestRmseRecharge{} feet in the recharge zone against \TestRmsePersistRecharge{} for the forecast ``same as last year'', and \TestRmseUrban{} feet in the urban zone against \TestRmsePersistUrban{}. The river zone, which the criterion does not judge, does better than that forecast, \TestRmseRiver{} against \TestRmsePersistRiver{}. The budget's yearly changes correlate with the measured ones at \TestRRecharge{} in the recharge zone, \TestRUrban{} in the urban zone and \TestRRiver{} in the river zone, so it does not track the year to year swings in any zone.
+
+\paragraph{Criterion two, \CriterionTwo{}.} All three zones rose over the test years and the budget rises in all three. The recharge zone rose \TestObsTotalRecharge{} feet against \TestSimTotalRecharge{} in the budget, the urban zone \TestObsTotalUrban{} against \TestSimTotalUrban{}, and the river zone \TestObsTotalRiver{} against \TestSimTotalRiver{}. The direction is right but the recharge zone rises more than three times too far. Its flows to the other zones and to the rest of the basin were fitted with no response to water level, so recharge stored in Avra Valley never drains away as the water table climbs, which seems to be why it overshoots once recharge stays high for fourteen years.
+
+\paragraph{Criterion three, \CriterionThree{}.} The sum of squared standardized differences over the nine comparisons with the basin wide gravity network is \GravChiSq{}, against a limit of \GravChiCut{}. Seven of the nine comparisons fall inside their own 95 percent interval. Nearly all of the sum comes from the river zone from \GravWorstInterval{}, where gravity shows a loss of \GravWorstObs{} feet of water and the budget a gain of \GravWorstBudget{}, and that comparison rests on only four stations. The recharge zone in 2019 to 2021 is the other miss. As a diagnostic, the budget falls inside \GravRiverDiagInside{} of the \GravRiverDiagCount{} yearly intervals of the river network along the downtown reach.
+
+\paragraph{Criterion four, \CriterionFour{}.} All \LeverCorrect{} of the \LeverRuns{} lever runs move the water levels in the physically correct direction. Changes in the recharge zone do not reach the other zones, because the fitted flows between them do not respond to water level, while pumping or recharge in the urban or river zone moves both of those zones.
+
+Figures~\ref{fig:testlevels} and~\ref{fig:testgravity} show the test. Under the rule fixed before the run, this result stands as the test of the budget. Any later revision of the budget has seen the test years and will be reported as such, not as a pass of this test.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{figures/validation_levels.pdf}
+\caption{Water level change since 1984 in each zone, measured at the median well and simulated by the budget. The shaded years, 2011 to 2024, were not used to fit the budget.}
+\label{fig:testlevels}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{figures/validation_gravity.pdf}
+\caption{Storage change from the basin wide gravity network and from the budget over the same intervals.}
+\label{fig:testgravity}
+\end{figure}
+
 \subsection{Notes from the data}
 \label{sec:datanotes}
 
