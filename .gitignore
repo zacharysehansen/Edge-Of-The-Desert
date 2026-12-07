@@ -66,6 +66,8 @@ publication/**/*.fdb_latexmk
 publication/**/*.fls
 publication/**/*.synctex.gz
 publication/**/*.pdf
+!publication/figures/
+!publication/figures/*.pdf
 
 # Research notes and generated reports stay local
 research_notes/

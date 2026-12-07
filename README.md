@@ -30,7 +30,7 @@ One choice from v4 is still open. v4 compared each scenario against business as 
 
 ### Validation
 
-The budget must pass a test that was fixed before any data was pulled. It is calibrated on 1985 to 2010, uses 1940 to 1984 only to set starting storage, and is tested on 2011 to 2024, which it never sees during calibration. It passes only if all four of these hold on the test years. It beats the forecast "same as last year" on yearly water level change in both the urban and the recharge zone. It reproduces opposite directions in the two zones, with the recharge zone rising and the urban zone falling or flat. Its storage change falls inside the uncertainty of the USGS gravity surveys where they overlap. Every lever moves the outputs in the physically correct direction. Fit statistics such as the Nash and Sutcliffe efficiency are also reported so the model can be compared with published annual budgets, but they do not decide the test. The result is reported in the publication whether the model passes or fails.
+The budget must pass a test that was fixed before any data was pulled. It is calibrated on 1985 to 2010, uses 1940 to 1984 only to set starting storage, and is tested on 2011 to 2024, which it never sees during calibration. It passes only if all four of these hold on the test years. It beats the forecast "same as last year" on yearly water level change in both the urban and the recharge zone. It reproduces the observed direction of water level change in each zone. That criterion first required the urban zone to fall or stay flat, and was amended on December 6, 2026 after the measured levels showed the city's water table rising since about 2005, before any model was fitted. Its storage change falls inside the uncertainty of the USGS gravity surveys where they overlap. Every lever moves the outputs in the physically correct direction. Fit statistics such as the Nash and Sutcliffe efficiency are also reported so the model can be compared with published annual budgets, but they do not decide the test. The result is reported in the publication whether the model passes or fails.
 
 ### What visitors see
 
@@ -42,7 +42,7 @@ The work goes in this order. First the old pipeline is removed (done in commit e
 
 ### Reproducibility
 
-`requirements.txt` pins exact versions, and every package is added pinned in the same commit as the code that first needs it. Every number and figure in the publication's results is written by a script into `publication/generated/`, so rerunning the pipeline updates the paper.
+`requirements.txt` pins exact versions, and every package is added pinned in the same commit as the code that first needs it. Every number and table in the publication's results is written by a script into `publication/generated/`, and every figure into `publication/figures/`, so rerunning the pipeline updates the paper. `python -m pipeline.fetch` downloads the raw data into `data/raw/v5/`, which is not tracked, and `python -m pipeline.levels_report` rebuilds the water level series and figure.
 
 ## Repository
 
@@ -57,7 +57,10 @@ frontend/          the scenarios page (scenarios.html, .css, .js)
 config/            test tile settings for the printed terrain
 scripts/phase4/    parsers for official population projections and
                    Colorado River depletion schedules
-publication/       LaTeX write up: methodology, results, references
+pipeline/          data downloads, zone outlines (zones.geojson) and the
+                   series the budget is calibrated and tested on
+publication/       LaTeX write up: methodology, results, references;
+                   figures/ and generated/ are written by pipeline scripts
 EoD_Scenarios.xlsx the team's scenario table
 ```
 

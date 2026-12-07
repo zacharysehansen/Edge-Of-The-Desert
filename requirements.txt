@@ -13,6 +13,7 @@ scipy==1.16.3
 scikit-learn==1.8.0
 openpyxl==3.1.5
 requests==2.33.1
+shapely==2.2.0
 
 # Figures for the publication
 matplotlib==3.10.8

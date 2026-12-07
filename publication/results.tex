@@ -1,8 +1,24 @@
 \section{Results}
 \label{sec:results}
 
-% Every number and figure in this section is written by a script into
-% generated/ and pulled in with \input or \includegraphics. Nothing here is
-% typed by hand.
+% Every number in this section is written by a script into generated/ and
+% every figure into figures/, pulled in with \input or \includegraphics.
+% Nothing here is typed by hand.
 
-No results yet. The first result reported here will be the groundwater validation test of Section~\ref{sec:validation}.
+The groundwater validation test of Section~\ref{sec:validation} will be the first result reported here. Until it runs, this section records what the data showed as it was pulled and any decision that changed because of it, each with its date.
+
+\subsection{Notes from the data}
+\label{sec:datanotes}
+
+\paragraph{Measured water levels by zone (December 6, 2026).} Water levels come from ADWR's Groundwater Site Inventory, the July 2026 release, and from USGS field measurements, with a measurement found in both kept once. Measurements taken while a well or a nearby well was pumping, and values that were estimated or reported rather than measured, are dropped. Each well gets one value per year, the median depth to water, and contributes a yearly change only when it was measured in two consecutive years. A zone's change in a year is the median of those changes, and a year with fewer than \MinWells{} contributing wells is flagged and left out. From 1940 to 2024 the series use \LevelMeasurements{} measurements at \WellsUsed{} wells. Flagged years number \FlaggedYearsRecharge{} in the recharge zone, \FlaggedYearsUrban{} in the urban zone and \FlaggedYearsRiver{} in the river zone, all before the calibration period. Figure~\ref{fig:levels} shows the result.
+
+From 1940 to 2005 water levels fell in every zone, by \LevelRiseRechargeToTwoThousandFive{} feet in the recharge zone, \LevelRiseUrbanToTwoThousandFive{} feet in the urban zone and \LevelRiseRiverToTwoThousandFive{} feet in the river zone (negative numbers are declines). Over the test years, from 2010 to 2024, the median water level rose in all three, by \LevelRiseRechargeTestYears{} feet in the recharge zone, \LevelRiseUrbanTestYears{} feet in the urban zone and \LevelRiseRiverTestYears{} feet in the river zone. The rise under the city followed Tucson Water's move away from pumping its central wells toward recovering Colorado River water stored in Avra Valley. Wells south of Pima Mine Road, where mines and pecan orchards pump, kept falling, which is why that area is outside the urban zone.
+
+\paragraph{Amendment to validation criterion two (December 6, 2026).} The second criterion as first written required the recharge zone to rise and the urban zone to fall or stay flat over the test years. The measured levels contradict it, since both rose. A budget that matched the measurements would have failed the criterion, so it was amended, before any model was fitted, to require the observed direction of change in each zone. The amendment keeps the intent, that each zone moves with the right sign for the right reason, and the rise under the city after pumping was cut still supports the premise that urban water levels follow pumping and recharge.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{figures/levels_by_zone.pdf}
+\caption{Median water level change in each zone since 1940, built from yearly changes in individual wells (top), and the number of wells contributing each year (bottom). The dashed line marks the minimum of \MinWells{} wells. Shading marks the calibration years (1985 to 2010) and the test years (2011 to 2024).}
+\label{fig:levels}
+\end{figure}
