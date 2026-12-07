@@ -1,0 +1,5 @@
+network,start,end,zone,n,mean_ft,sd_between_ft,se_ft,low95_ft,high95_ft,level_rise_ft,implied_sy,model_ft,inside_95
+river,2020,2021,river,53,1.208,0.424,0.058,1.094,1.322,,,0.851,False
+river,2021,2022,river,56,-0.631,0.835,0.112,-0.849,-0.412,,,-0.014,False
+river,2022,2023,river,52,0.160,0.632,0.088,-0.012,0.332,,,-0.008,True
+river,2023,2024,river,54,-1.166,0.702,0.096,-1.353,-0.979,,,0.119,False

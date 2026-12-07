@@ -1,0 +1,13 @@
+zone,lever,factor,dH2024_recharge,dH2024_urban,dH2024_river,smallest_wrong_way_ft,correct
+recharge,pumping,1.1000,-4.3304,-0.0116,-0.5095,0.0000,True
+recharge,pumping,0.9000,4.3207,0.0117,0.5112,0.0000,True
+recharge,recharge,1.1000,6.7569,0.0071,0.2909,0.0000,True
+recharge,recharge,0.9000,-6.7426,-0.0071,-0.2881,0.0000,True
+urban,pumping,1.1000,-0.0062,-1.9885,-1.0008,0.0000,True
+urban,pumping,0.9000,0.0063,1.9298,1.0076,0.0000,True
+urban,recharge,1.1000,0.0000,0.2903,0.0572,0.0000,True
+urban,recharge,0.9000,-0.0000,-0.3942,-0.0573,0.0000,True
+river,pumping,1.1000,-0.2905,-0.5192,-2.1089,0.0000,True
+river,pumping,0.9000,0.2892,0.5598,2.2154,0.0000,True
+river,recharge,1.1000,1.7812,0.8226,3.8838,0.0000,True
+river,recharge,0.9000,-1.7850,-0.8091,-3.8780,0.0000,True

@@ -58,7 +58,8 @@ def well_table():
         grid = np.zeros(len(df), bool)
         grid[ok] = active[r[ok], c[ok]]
         mi = np.min(np.hypot(x[:, None] - fx[None], y[:, None] - fy[None]), axis=1) / 5280
-        return df.assign(in_grid=grid, mi_to_cap=mi, block=(r // BLOCK) * 1000 + c // BLOCK)
+        return df.assign(in_grid=grid, mi_to_cap=mi, block=(r // BLOCK) * 1000 + c // BLOCK,
+                         row=r, col=c)
 
     return place(ch), place(wy)
 
