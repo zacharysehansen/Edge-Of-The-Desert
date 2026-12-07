@@ -1,0 +1,272 @@
+{
+ "calibration_years": [
+  1985,
+  2010
+ ],
+ "parameters": [
+  {
+   "name": "sy_recharge",
+   "value": 0.14032038389757684,
+   "low95": 0.08,
+   "high95": 0.27,
+   "bound_low": 0.08,
+   "bound_high": 0.27,
+   "on_bound": false
+  },
+  {
+   "name": "sy_urban",
+   "value": 0.09000000000000001,
+   "low95": 0.09,
+   "high95": 0.15976679769844104,
+   "bound_low": 0.09,
+   "bound_high": 0.27,
+   "on_bound": true
+  },
+  {
+   "name": "sy_river",
+   "value": 0.15752081907085613,
+   "low95": 0.12,
+   "high95": 0.27,
+   "bound_low": 0.12,
+   "bound_high": 0.27,
+   "on_bound": false
+  },
+  {
+   "name": "k_recharge_urban",
+   "value": 2.1593737253087364e-20,
+   "low95": 0.0,
+   "high95": 4999.602754864501,
+   "bound_low": 0.0,
+   "bound_high": 10510.08,
+   "on_bound": true
+  },
+  {
+   "name": "k_recharge_river",
+   "value": 3.732033209776082e-21,
+   "low95": 0.0,
+   "high95": 5038.443758669753,
+   "bound_low": 0.0,
+   "bound_high": 5749.59227586207,
+   "on_bound": true
+  },
+  {
+   "name": "k_urban_river",
+   "value": 6027.132091603053,
+   "low95": 0.0,
+   "high95": 6027.132091603054,
+   "bound_low": 0.0,
+   "bound_high": 6027.132091603054,
+   "on_bound": true
+  },
+  {
+   "name": "k_recharge_rest",
+   "value": 6.797141599513435e-22,
+   "low95": 0.0,
+   "high95": 12401.212337032719,
+   "bound_low": 0.0,
+   "bound_high": 19388.16,
+   "on_bound": true
+  },
+  {
+   "name": "k_urban_rest",
+   "value": 1.8168495381024063e-09,
+   "low95": 0.0,
+   "high95": 7733.811169075994,
+   "bound_low": 0.0,
+   "bound_high": 22952.16,
+   "on_bound": true
+  },
+  {
+   "name": "k_river_rest",
+   "value": 3.8198092122149236e-14,
+   "low95": 0.0,
+   "high95": 8173.4400000000005,
+   "bound_low": 0.0,
+   "bound_high": 8173.4400000000005,
+   "on_bound": true
+  },
+  {
+   "name": "n_recharge",
+   "value": 10687.076913598954,
+   "low95": -60000.0,
+   "high95": 60000.0,
+   "bound_low": -60000.0,
+   "bound_high": 60000.0,
+   "on_bound": false
+  },
+  {
+   "name": "n_urban",
+   "value": -12234.480391322868,
+   "low95": -60000.0,
+   "high95": 60000.0,
+   "bound_low": -60000.0,
+   "bound_high": 60000.0,
+   "on_bound": false
+  },
+  {
+   "name": "n_river",
+   "value": 12888.972620876611,
+   "low95": -60000.0,
+   "high95": 60000.0,
+   "bound_low": -60000.0,
+   "bound_high": 60000.0,
+   "on_bound": false
+  }
+ ],
+ "link_anchors": {
+  "recharge->urban": {
+   "mean_flow_af": -3018.227508110312,
+   "mean_head_difference_ft": -25.010064473747587
+  },
+  "recharge->river": {
+   "mean_flow_af": -26253.040383552758,
+   "mean_head_difference_ft": 9.983948237505123
+  },
+  "urban->river": {
+   "mean_flow_af": -26.051991530793202,
+   "mean_head_difference_ft": 34.99401271125271
+  },
+  "recharge->rest": {
+   "mean_flow_af": 13306.20412918911,
+   "mean_head_difference_ft": -80.10065359477123
+  },
+  "urban->rest": {
+   "mean_flow_af": -2390.860281673242,
+   "mean_head_difference_ft": -55.09058912102364
+  },
+  "river->rest": {
+   "mean_flow_af": 9949.637657098801,
+   "mean_head_difference_ft": -90.08460183227635
+  }
+ },
+ "area_acres": {
+  "recharge": 269280.0,
+  "urban": 283360.0,
+  "river": 75680.0
+ },
+ "measurement_weights": {
+  "recharge": [
+   0.3914925180598555,
+   0.5759674922600619,
+   0.03253998968008256
+  ],
+  "urban": [
+   0.43948263784649255,
+   0.5243045131592114,
+   0.036212848994296006
+  ],
+  "river": [
+   0.40508985721319546,
+   0.5668513047759725,
+   0.0280588380108321
+  ]
+ },
+ "natural_recharge": {
+  "recharge": {
+   "form": "threshold w>83 s>240",
+   "coef": [
+    8438.618368329311,
+    24.313739797290822,
+    94.90484566111435
+   ],
+   "loo_rmse": 7634.128339070376,
+   "extra": {
+    "w0": 83.08000000000001,
+    "s0": 239.515
+   },
+   "scores": {
+    "linear": 7727.6355285541,
+    "threshold w>83 s>164": 7737.915072978711,
+    "threshold w>83 s>208": 7675.347741522063,
+    "threshold w>83 s>240": 7634.128339070376,
+    "threshold w>119 s>164": 7792.8668326913685,
+    "threshold w>119 s>208": 7730.480991837104,
+    "threshold w>119 s>240": 7670.02480042684,
+    "threshold w>166 s>164": 7803.904516497699,
+    "threshold w>166 s>208": 7736.493479786635,
+    "threshold w>166 s>240": 7664.908548781031
+   },
+   "r2": 0.13990629108777608,
+   "n": 71
+  },
+  "urban": {
+   "form": "threshold w>200 s>259",
+   "coef": [
+    16313.772153770758,
+    200.1272345426829,
+    391.24190860123593
+   ],
+   "loo_rmse": 16381.86297291288,
+   "extra": {
+    "w0": 200.38,
+    "s0": 258.885
+   },
+   "scores": {
+    "linear": 17625.85468072898,
+    "threshold w>111 s>176": 16791.425606560035,
+    "threshold w>111 s>220": 16499.50232604203,
+    "threshold w>111 s>259": 16610.75420848007,
+    "threshold w>149 s>176": 16742.678043833937,
+    "threshold w>149 s>220": 16487.11240826838,
+    "threshold w>149 s>259": 16475.445018694467,
+    "threshold w>200 s>176": 16793.707207526382,
+    "threshold w>200 s>220": 16498.234561135043,
+    "threshold w>200 s>259": 16381.86297291288
+   },
+   "r2": 0.4270705592792192,
+   "n": 71
+  },
+  "river": {
+   "form": "threshold w>101 s>187",
+   "coef": [
+    8956.713816033322,
+    125.77559956801858,
+    202.41481708785096
+   ],
+   "loo_rmse": 10257.221370354577,
+   "extra": {
+    "w0": 100.55,
+    "s0": 186.53
+   },
+   "scores": {
+    "linear": 10420.034392203657,
+    "threshold w>65 s>117": 10297.205115206647,
+    "threshold w>65 s>151": 10466.521221114337,
+    "threshold w>65 s>187": 10379.824306335027,
+    "threshold w>101 s>117": 10295.759627228465,
+    "threshold w>101 s>151": 10416.828411825629,
+    "threshold w>101 s>187": 10257.221370354577,
+    "threshold w>153 s>117": 10448.234621254504,
+    "threshold w>153 s>151": 10535.926580078518,
+    "threshold w>153 s>187": 10320.585537501807
+   },
+   "r2": 0.328063974265401,
+   "n": 71
+  }
+ },
+ "effluent_reach": {
+  "form": "cortaro and trico",
+  "coef": [
+   25861.326734567127,
+   0.07251196087267542,
+   0.658036239443571
+  ],
+  "loo_rmse": 7013.816122258977,
+  "extra": {},
+  "scores": {
+   "cortaro": 12601.853769336134,
+   "cortaro and trico": 7013.816122258977,
+   "loss cortaro to trico": 29021.367049891902
+  },
+  "r2": 0.8418965290002568,
+  "years": [
+   1991,
+   2010
+  ]
+ },
+ "fit": {
+  "n_obs": 78,
+  "cost": 24.148690876207258,
+  "status": 2
+ }
+}

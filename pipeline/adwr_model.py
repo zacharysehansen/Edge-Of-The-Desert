@@ -200,3 +200,113 @@ def appendix_d(txt_file: Path) -> pd.DataFrame:
     cols = ["year", "recharge", "pumpage_in", "chd_in", "total_in", "chd_out", "pumpage_out",
             "et", "total_out", "storage_change", "cumulative_storage_change"]
     return pd.DataFrame(rows, columns=cols)
+
+
+# --- Ticket 06: simulated heads, flows between zones, facility cells ---------
+
+HEAD_FILE = "gmres_4010.hds"  # formatted (20f7.1), every fifth year 1940 to 2010
+AF_PER_FT3_DAY = 365.25 / FT3_PER_AF  # ft3/day to acre feet per year
+ZONES_AND_OUTSIDE = list(zones.ZONES) + [""]
+
+
+def read_formatted_heads(path: Path) -> dict[int, np.ndarray]:
+    """Heads by model year, shape (layers, rows, cols); inactive cells are 0 or -999."""
+    lines = Path(path).read_text().split("\n")
+    out: dict[int, list] = {}
+    i = 0
+    while i < len(lines):
+        p = lines[i].split()
+        if "HEAD" in p:
+            kper, lay = int(p[1]), int(p[7])
+            vals: list[float] = []
+            i += 1
+            while len(vals) < NROW * NCOL:
+                s = lines[i].rstrip()
+                vals += [float(s[k:k + 7]) for k in range(0, len(s), 7)]
+                i += 1
+            out.setdefault(FIRST_YEAR + kper - 1, {})[lay] = np.array(vals).reshape(NROW, NCOL)
+        else:
+            i += 1
+    return {y: np.stack([d[k] for k in sorted(d)]) for y, d in out.items()}
+
+
+def _wet(h, ibound, botm):
+    return (ibound > 0) & (h > -900) & (h != 0) & (h > botm)
+
+
+def zone_heads(heads: dict, zone: np.ndarray, ibound, botm) -> pd.DataFrame:
+    """Mean head of the uppermost wet layer per zone ('' = rest of the model)."""
+    rows = []
+    for y, h in heads.items():
+        wet = _wet(h, ibound, botm)
+        top = np.take_along_axis(h, np.argmax(wet, axis=0)[None], 0)[0]
+        for z in ZONES_AND_OUTSIDE:
+            m = wet.any(axis=0) & (zone == z)
+            rows.append({"year": y, "zone": z, "head_ft": top[m].mean()})
+    return pd.DataFrame(rows)
+
+
+def interzone_flows(heads: dict, zone: np.ndarray, ibound, top, botm, hk) -> pd.DataFrame:
+    """Darcy flow between zones from simulated heads, acre feet per year.
+
+    For each pair of side by side cells in different zones and the same layer,
+    flow = harmonic mean transmissivity x head difference (cells are square,
+    so width over length is 1). Transmissivity = horizontal K x saturated
+    thickness. The model ships no cell by cell flow file, so this rebuilds the
+    flows from heads; it ignores the upstream weighting MODFLOW-NWT applies to
+    convertible layers. Rows are ordered so that from < to ('' last), and a
+    positive value is flow from 'from' to 'to'.
+    """
+    tops = np.concatenate([top[None], botm[:-1]])
+    order = {z: i for i, z in enumerate(ZONES_AND_OUTSIDE)}
+    rows = []
+    for y, h in heads.items():
+        tot: dict = {}
+        for k in range(h.shape[0]):
+            wet = _wet(h[k], ibound[k], botm[k])
+            sat = np.clip(np.minimum(h[k], tops[k]) - botm[k], 0, None)
+            T = np.where(wet, hk[k] * sat, 0.0)
+            for a, b in (((slice(None, -1), slice(None)), (slice(1, None), slice(None))),
+                         ((slice(None), slice(None, -1)), (slice(None), slice(1, None)))):
+                Ta, Tb = T[a], T[b]
+                ok = (Ta > 0) & (Tb > 0) & (zone[a] != zone[b])
+                th = 2 * Ta[ok] * Tb[ok] / (Ta[ok] + Tb[ok])
+                q = th * (h[k][a][ok] - h[k][b][ok]) * AF_PER_FT3_DAY
+                for za, zb, v in zip(zone[a][ok], zone[b][ok], q):
+                    if order[za] > order[zb]:
+                        za, zb, v = zb, za, -v
+                    tot[(za, zb)] = tot.get((za, zb), 0.0) + v
+        rows += [{"year": y, "from": a, "to": b, "af": v} for (a, b), v in tot.items()]
+    return pd.DataFrame(rows).sort_values(["from", "to", "year"]).reset_index(drop=True)
+
+
+def facility_cells(features: list, managed_words=("MANAGED", "HERITAGE")) -> pd.DataFrame:
+    """Model cells that overlap a recharge facility outline.
+
+    Recharge basins are often smaller than a half mile cell, so a cell counts
+    when its square overlaps the outline at all. Returns row, col, facility
+    name and whether it is a constructed facility (basins or wells). Managed
+    facilities, where effluent soaks into the river channel itself, are flagged
+    so they can stay in the channel terms.
+    """
+    import pyproj
+    import shapely
+    from shapely.geometry import box, shape
+
+    tr = pyproj.Transformer.from_crs("EPSG:4326", UTM_FT, always_xy=True)
+    rows = []
+    for f in features:
+        name = f["properties"]["NAME"]
+        g = shapely.transform(shape(f["geometry"]),
+                              lambda xy: np.column_stack(tr.transform(xy[:, 0], xy[:, 1])))
+        x0, y0, x1, y1 = g.bounds
+        c0, c1 = int((x0 - X0_FT) // CELL_FT), int((x1 - X0_FT) // CELL_FT)
+        r0, r1 = NROW - 1 - int((y1 - Y0_FT) // CELL_FT), NROW - 1 - int((y0 - Y0_FT) // CELL_FT)
+        for r in range(max(r0, 0), min(r1, NROW - 1) + 1):
+            for c in range(max(c0, 0), min(c1, NCOL - 1) + 1):
+                cx0 = X0_FT + c * CELL_FT
+                cy0 = Y0_FT + (NROW - 1 - r) * CELL_FT
+                if g.intersects(box(cx0, cy0, cx0 + CELL_FT, cy0 + CELL_FT)):
+                    rows.append({"row": r, "col": c, "name": name,
+                                 "constructed": not any(w in name.upper() for w in managed_words)})
+    return pd.DataFrame(rows).drop_duplicates(["row", "col"])

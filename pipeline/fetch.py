@@ -287,6 +287,22 @@ GRAVITY_FILES = {
 }
 
 
+STREAM_GAGES = {"09486500": "Santa Cruz River at Cortaro",
+                "09486520": "Santa Cruz River at Trico Road near Marana"}
+
+
+def usgs_streamflow() -> Path:
+    """Daily mean discharge (cubic feet per second) at the Santa Cruz gages below
+    the Tucson treatment plant outfalls, 1940 to 2025, USGS NWIS daily values."""
+    p = RAW / "usgs_streamflow" / "dv.rdb"
+    if not p.exists():
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(_get("https://waterservices.usgs.gov/nwis/dv/", params={
+            "format": "rdb", "sites": ",".join(STREAM_GAGES), "parameterCd": "00060",
+            "statCd": "00003", "startDT": "1940-01-01", "endDT": "2025-12-31"}).content)
+    return p
+
+
 def usgs_gravity() -> Path:
     """USGS repeat gravity station tables and the two storage change reports."""
     import subprocess
@@ -372,5 +388,5 @@ if __name__ == "__main__":
     for fn in (gwsi, subbasins, rivers, washes, usgs_levels, adwr_tucson_model,
                ama_supply_demand, recharge_facilities,
                recharge_dashboard, cap_monthly_reports,
-               ghcn_station, prism_station, prism_zones, usgs_gravity):
+               ghcn_station, prism_station, prism_zones, usgs_gravity, usgs_streamflow):
         print(fn.__name__, fn())
