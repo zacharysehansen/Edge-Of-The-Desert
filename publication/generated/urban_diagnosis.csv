@@ -1,0 +1,4 @@
+,rmse,r,mean_error,total
+tested budget,1.336,-0.172,-0.451,12.549
+"budget, flat urban channel recharge",1.041,0.268,-0.449,12.573
+ADWR model,1.163,0.204,-0.559,11.037
