@@ -274,6 +274,34 @@ def ghcn_station() -> Path:
     return path
 
 
+SB_FILE = "https://www.sciencebase.gov/catalog/file/get/"
+GRAVITY_FILES = {
+    "g2016_2019.csv": SB_FILE + "5d2e0d7ae4b038fabe22db38?f=__disk__db%2F34%2F09%2F"
+                      "db3409bbf69153832872c41590dd9d3d0b6c59f3",
+    "g2021.csv": SB_FILE + "60c7aadbd34e86b9389b2436?f=__disk__79%2F88%2F22%2F"
+                 "798822672a4efb476f68dc2baeda2525a86e4d9b",
+    "heritage_2019_2024.csv": SB_FILE + "62a3804bd34ec53d2770bd9b?f=__disk__07%2Fc5%2F73%2F"
+                              "07c5736ae5e09522ee70c67661dbfab5f30113ad",
+    "sir20185154.pdf": "https://pubs.usgs.gov/sir/2018/5154/sir20185154.pdf",
+    "sir20075275.pdf": "https://pubs.usgs.gov/sir/2007/5275/sir2007-5275.pdf",
+}
+
+
+def usgs_gravity() -> Path:
+    """USGS repeat gravity station tables and the two storage change reports."""
+    import subprocess
+
+    d = RAW / "usgs_gravity"
+    d.mkdir(parents=True, exist_ok=True)
+    for name, url in GRAVITY_FILES.items():
+        if not (d / name).exists():
+            (d / name).write_bytes(_get(url).content)
+    for pdf, txt in (("sir20185154.pdf", "sir2018.txt"), ("sir20075275.pdf", "sir2007.txt")):
+        if not (d / txt).exists():
+            subprocess.run(["pdftotext", "-layout", str(d / pdf), str(d / txt)], check=True)
+    return d
+
+
 AMA_SUPPLY_DEMAND_QUERY = ("https://app.azwater.gov/querycenter/query.aspx"
                            "?qrysessionid=8CF17C8B1CB88E14E0534C64850A39FA")
 
@@ -344,5 +372,5 @@ if __name__ == "__main__":
     for fn in (gwsi, subbasins, rivers, washes, usgs_levels, adwr_tucson_model,
                ama_supply_demand, recharge_facilities,
                recharge_dashboard, cap_monthly_reports,
-               ghcn_station, prism_station, prism_zones):
+               ghcn_station, prism_station, prism_zones, usgs_gravity):
         print(fn.__name__, fn())

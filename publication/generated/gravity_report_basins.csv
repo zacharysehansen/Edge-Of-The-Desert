@@ -1,0 +1,11 @@
+basin,start,end,storage_change_af
+Avra Valley,2003,2006,
+Avra Valley,2006,2008,71000.0
+Avra Valley,2008,2011,14000.0
+Avra Valley,2011,2014,
+Avra Valley,2014,2016,100000.0
+Tucson Basin,2003,2006,0.0
+Tucson Basin,2006,2008,50000.0
+Tucson Basin,2008,2011,-178000.0
+Tucson Basin,2011,2014,-200000.0
+Tucson Basin,2014,2016,167000.0
