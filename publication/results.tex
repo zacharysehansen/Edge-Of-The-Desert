@@ -129,6 +129,11 @@ Two more diagnostics follow, with nothing refit. MODFLOW's cell by cell flows gi
 \label{fig:flowbudget}
 \end{figure}
 
+\subsection{Benchmark against ADWR's model, added after the test (December 7, 2026)}
+\label{sec:benchmark}
+
+The rule of the benchmark was fixed in the methodology before it was computed, after both test results were known (Section~\ref{sec:validation}). By that rule the budget \BenchSimilar{} the definition of performing similarly to ADWR's model. On the shared well series over 2011 to 2024, its root mean square error of yearly change is \BenchRechargeBudget{} feet against ADWR's \BenchRechargeAdwr{} in the recharge zone (\BenchRechargeRatio{} percent), \BenchUrbanBudget{} against \BenchUrbanAdwr{} in the urban zone (\BenchUrbanRatio{} percent) and \BenchRiverBudget{} against \BenchRiverAdwr{} in the river zone (\BenchRiverRatio{} percent). The urban zone is the one outside the 10 percent allowed. Both have the same pass or fail on the other criteria. Criterion two is \BenchCTwoBudget{} for the budget and \BenchCTwoAdwr{} for ADWR's model on the shared series, criterion three \BenchCThreeBudget{} and \BenchCThreeAdwr{}, and criterion four \BenchCFourBudget{} and \BenchCFourAdwr{}. The gravity statistics are \BenchGravBudget{} and \BenchGravAdwr{}, \BenchGravDiffPct{} percent apart, inside the 10 percent allowed. Over the test years the measured wells rose \BenchRechargeObs{} feet in the recharge zone, against \BenchRechargeBudgetTotal{} in the budget and \BenchRechargeAdwrTotal{} in ADWR's model, \BenchUrbanObs{} in the urban zone against \BenchUrbanBudgetTotal{} and \BenchUrbanAdwrTotal{}, and \BenchRiverObs{} in the river zone against \BenchRiverBudgetTotal{} and \BenchRiverAdwrTotal{}. The budget does better than ADWR's model in two zones and worse in the urban zone, where both rise less than the wells. It misses the rule as written.
+
 \subsection{Notes from the data}
 \label{sec:datanotes}
 
