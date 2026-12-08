@@ -23,6 +23,11 @@ earthengine-api==1.7.55
 rasterio==1.5.2
 GDAL==3.12.4
 
+# LOCA2 climate futures (pipeline/loca2.py)
+xarray==2026.12.0
+netCDF4==1.7.5.1.post1
+cftime==1.6.6.1
+
 # Figures for the publication
 matplotlib==3.10.8
 
