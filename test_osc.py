@@ -110,3 +110,23 @@ class TestOscEmitter:
         OscEmitter(host="127.0.0.1", port=port, prefix="/custom/prefix").send_tick(_outputs())
         time.sleep(0.1)
         assert any(a.startswith("/custom/prefix/") for a, _ in cap.messages)
+
+
+def test_full_run_ticks_go_out_over_osc():
+    from engine import groundwater as G
+
+    port = 9417
+    cap = OscCapture(port)
+    cap.start()
+    try:
+        emitter = OscEmitter(port=port)
+        for tick in G.ticks(G.run(["W-3"], "middle", False))[:3]:
+            emitter.send_tick(tick)
+        deadline = time.time() + 2
+        while len(cap.messages) < 6 and time.time() < deadline:
+            time.sleep(0.02)
+    finally:
+        cap.stop()
+    addresses = {a for a, _ in cap.messages}
+    assert {"/eotd/urban_groundwater", "/eotd/recharge_groundwater"} <= addresses
+    assert any(args[-1] == 2026.0 for _, args in cap.messages)

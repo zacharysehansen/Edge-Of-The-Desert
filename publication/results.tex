@@ -213,6 +213,18 @@ The rule follows the methodology, fixed before building. The town's CAP allocati
 \label{fig:supply}
 \end{figure}
 
+\subsection{First full run (December 9, 2026)}
+\label{sec:fullrun}
+
+The run follows the methodology and its amendments and is computed from the stand in, so it carries the stand in's labels (Sections~\ref{sec:proceed} and \ref{sec:limits}). In business as usual the water table under the city starts \RunUrbanStart{} feet below land surface in 2026 and ends 2100 at \RunUrbanDry{}, \RunUrbanMiddle{} and \RunUrbanWet{} feet in the dry, middle and wet futures, and the recharge zone's at \RunRechargeDry{}, \RunRechargeMiddle{} and \RunRechargeWet{} feet from \RunRechargeStart{} (Figure~\ref{fig:fullrun}). The futures differ mostly through CAP water. In the dry and middle futures the town receives too little to recover much in the recharge zone, so recharge and recovery there both fall and the town's own wells pump the rest of its demand. In the wet future the town's CAP water exceeds its demand, its wells pump almost nothing, and \RunCreditsWet{} acre feet of credits build up by 2100. Banking half the CAP water (the first water policy scenario) leaves the recharge zone \RunWOneRechargeDry{}, \RunWOneRechargeMiddle{} and \RunWOneRechargeWet{} feet higher than business as usual in 2100 and the city \RunWOneUrbanDry{}, \RunWOneUrbanMiddle{} and \RunWOneUrbanWet{} feet lower, because the town pumps the banked share at home. Holding the city's pumping to its safe yield (the third) leaves the city \RunWThreeUrbanDry{}, \RunWThreeUrbanMiddle{} and \RunWThreeUrbanWet{} feet higher. In the dry and middle futures the town has no credits to recover in their place, so \RunWThreeUnmetDry{} acre feet a year of demand goes unmet by 2100, and in the wet future the city already pumps less than its safe yield. The first policy leaves the recharge zone higher in \RunWOnePass{} of \RunSettings{} climate settings and the third leaves the city no lower in \RunWThreePass{} of \RunSettings{}, so the full run passes the test fixed in the methodology. Demand is held at its 2020 to 2024 level until it is modeled, so these runs show how the supply rule and the policies move water among the zones and not how growth changes it.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{figures/full_run.pdf}
+\caption{Depth to water under the city and in the recharge zone, 2026 to 2100, in business as usual and the two water policy scenarios, with the drought switch off. Shallower is up. The gray band is the range of business as usual over the future's five climate runs.}
+\label{fig:fullrun}
+\end{figure}
+
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\linewidth]{figures/levels_by_zone.pdf}

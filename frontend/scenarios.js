@@ -1,24 +1,16 @@
-// Scenarios page: one click runs scenario tokens through the stock-and-flow
-// engine (POST /api/scenarios/run) and shows each output in 2075 against
-// business as usual under a steady climate. Explanations live in hover
-// tooltips so the page itself stays uncluttered.
+// Scenarios page: one click runs scenario tokens through the engine
+// (POST /api/scenarios/run) and shows each output in 2100 against business as
+// usual under the same climate run. Explanations live in hover tooltips so the
+// page itself stays uncluttered.
 
 const DECIMALS = {
-  groundwater: 1,
-  surface_water: 0,
-  ndvi: 3,
-  wildfire: 3,
-  wildlife: 3,
-  grace: 3,
+  urban_groundwater: 0,
+  recharge_groundwater: 0,
 };
 // Short unit labels for the cards; the full unit is in each card's tooltip.
 const UNITS = {
-  groundwater: "ft deep",
-  surface_water: "cfs",
-  ndvi: "",
-  wildfire: "",
-  wildlife: "",
-  grace: "cm",
+  urban_groundwater: "ft deep",
+  recharge_groundwater: "ft deep",
 };
 const GROUP_LABELS = { "Population growth": "Population", "Economic growth": "Economy" };
 
@@ -27,8 +19,8 @@ const readoutsEl = document.getElementById("readouts");
 const statusEl = document.getElementById("status");
 const climateEl = document.getElementById("climate");
 const legendEl = document.getElementById("legend");
+const droughtEl = document.getElementById("drought");
 
-const ENSEMBLE_N = 20;
 const SVG_NS = "http://www.w3.org/2000/svg";
 const W = 240, H = 72, PAD = 4;
 
@@ -51,17 +43,18 @@ function showStatus(text) {
   statusEl.hidden = !text;
 }
 
-// 50-year lines for the scenario and business as usual, with the 10th–90th
-// percentile band across the climate ensemble around the scenario. The server
-// decides each year's colour (scenarios.py): green where the scenario is
-// better than business as usual, red where worse, neutral where the two are
-// indistinguishable or the gain is only treated wastewater.
+// Lines from 2026 to 2100 for the scenario and business as usual, with the
+// range over the climate future's runs around the scenario. The server decides
+// each year's colour (engine/groundwater.py): green where the scenario is
+// better than business as usual, red where worse, neutral within one foot.
 function sparkline(out, years) {
   const series = [out.scenario, out.bau, out.band_low ?? [], out.band_high ?? []].flat();
   let lo = Math.min(...series), hi = Math.max(...series);
   if (hi - lo < 1e-12) { lo -= 1; hi += 1; }
   const x = (i) => PAD + (i / (years.length - 1)) * (W - 2 * PAD);
-  const y = (v) => H - PAD - ((v - lo) / (hi - lo)) * (H - 2 * PAD);
+  // depth below land surface: a shallower water table is drawn higher
+  const up = out.better === "lower" ? -1 : 1;
+  const y = (v) => H / 2 - up * ((v - (lo + hi) / 2) / (hi - lo)) * (H - 2 * PAD);
   const path = (arr) => arr.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
 
   const svg = document.createElementNS(SVG_NS, "svg");
@@ -143,7 +136,7 @@ async function run() {
       body: JSON.stringify({
         codes: chosen.map((s) => s.code),
         climate_future: climateEl.value,
-        ensemble_n: ENSEMBLE_N,
+        megadrought: droughtEl.checked,
       }),
     });
     const result = await resp.json();
@@ -202,4 +195,5 @@ async function init() {
 }
 
 climateEl.addEventListener("change", run);
+droughtEl.addEventListener("change", run);
 init();

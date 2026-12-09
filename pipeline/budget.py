@@ -108,13 +108,16 @@ def _adwr_anchor(flows: pd.DataFrame, heads: pd.DataFrame) -> dict:
     return anchor
 
 
-def run(s: Setup, p: Params, net: np.ndarray | None = None, years: np.ndarray | None = None):
-    """Step the budget. Returns H at year ends (years, 3), dH, dS and the flows."""
+def run(s: Setup, p: Params, net: np.ndarray | None = None, years: np.ndarray | None = None,
+        h0: np.ndarray | None = None):
+    """Step the budget. Returns H at year ends (years, 3), dH, dS and the flows.
+
+    h0 is H at the start of the first year (zero, the 1940 level, by default)."""
     net = s.net if net is None else net
     years = s.years if years is None else years
     zi = {z: i for i, z in enumerate(ZONES)}
     n_y = len(years)
-    H = np.zeros(3)
+    H = np.zeros(3) if h0 is None else np.asarray(h0, float).copy()
     out_H, out_dH, out_dS = np.zeros((n_y, 3)), np.zeros((n_y, 3)), np.zeros((n_y, 3))
     out_Q = np.zeros((n_y, len(LINKS)))
     store = p.sy * s.area_acres

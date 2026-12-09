@@ -6,9 +6,9 @@ names its family: P (population growth), E (economic growth) or W (water
 policy). A visitor may combine at most one scenario from each family.
 
 Levers ramp in linearly over ``ramp_years`` and then hold. This module works
-in the levers' own physical units (people, acres, million gallons a day). The
-annual water budget that turns them into water levels is not built yet, so
-there is no ``run`` here; the README's build order says what comes first.
+in the levers' own physical units (people, acres, million gallons a day, a
+share of CAP water banked, a safe yield switch). engine.groundwater turns them
+into recharge and pumping per zone and runs the budget.
 
     from engine import scenarios
     scenarios.check_combination(["P-1", "E-5"])
@@ -25,12 +25,13 @@ from typing import Any, Callable
 
 SCENARIOS_PATH = Path(__file__).with_name("scenarios.json")
 FAMILIES = {"P": "Population growth", "E": "Economic growth", "W": "Water policy"}
-# The climate dial (README, "Climate"): three LOCA2 ensemble percentiles, each with
-# or without a replayed 1950s-style megadrought decade.
-CLIMATE_FUTURES = {"cooler_wetter": 10, "middle": 50, "hotter_drier": 90}
+# The climate dial (README, "Climate"): the LOCA2 runs at the 10th, 50th and 90th
+# percentile of 2050 to 2100 precipitation (ticket 09), each with or without the
+# replayed drought decade.
+CLIMATE_FUTURES = {"dry": 10, "middle": 50, "wet": 90}
 LEVERS = (
     "population", "impervious_acres", "irrigation_mgd", "municipal_mgd", "recharge_mgd",
-    "hold_population",
+    "hold_population", "cap_bank_share", "urban_safe_yield",
 )
 
 

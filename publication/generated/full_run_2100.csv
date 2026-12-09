@@ -1,0 +1,19 @@
+future,drought,scenario,urban_ft,urban_bau_ft,recharge_ft,recharge_bau_ft,unmet_af_2100,credits_af_2100
+dry,False,business as usual,285.1,285.1,319.1,319.1,0.0,0.0
+dry,False,W-1,303.5,285.1,293.4,319.1,0.0,0.0
+dry,False,W-3,231.4,285.1,319.1,319.1,49021.6,0.0
+dry,True,business as usual,291.9,291.9,319.3,319.3,0.0,0.0
+dry,True,W-1,308.6,291.9,296.0,319.3,0.0,0.0
+dry,True,W-3,235.5,291.9,319.3,319.3,49021.6,0.0
+middle,False,business as usual,265.5,265.5,315.2,315.2,0.0,0.0
+middle,False,W-1,283.9,265.5,289.5,315.2,0.0,0.0
+middle,False,W-3,219.2,265.5,315.2,315.2,49021.6,0.0
+middle,True,business as usual,277.6,277.6,316.5,316.5,0.0,0.0
+middle,True,W-1,294.3,277.6,293.2,316.5,0.0,0.0
+middle,True,W-3,228.0,277.6,316.5,316.5,49021.6,0.0
+wet,False,business as usual,106.4,106.4,278.8,278.8,0.0,1250879.2
+wet,False,W-1,147.8,106.4,157.5,278.8,0.0,2420428.8
+wet,False,W-3,106.4,106.4,278.8,278.8,0.0,1250879.2
+wet,True,business as usual,138.5,138.5,284.4,284.4,0.0,917311.5
+wet,True,W-1,179.1,138.5,172.9,284.4,0.0,1855511.6
+wet,True,W-3,131.6,138.5,285.6,284.4,0.0,917311.5

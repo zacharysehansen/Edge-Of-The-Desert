@@ -1,0 +1,181 @@
+"""The first full run: groundwater in the urban and recharge zones, 2026 to 2100 (ticket 11).
+
+Rules are in the methodology ("First full run, fixed before building"). In
+short:
+
+- The budget is the stand in (seventh revision), restarted from its state at
+  the end of 2024; 2025 runs on the 2020 to 2024 mean inputs.
+- Business as usual keeps each zone's 2020 to 2024 mean inputs, with channel
+  recharge from the rain submodel for the climate run, and the supply rule's
+  results applied as differences from its result under 2020 to 2024
+  conditions.
+- Levers change inputs only, never the budget's parameters, so a later budget
+  takes the same inputs.
+
+Data: ``groundwater_data.json`` (pipeline/engine_data_report.py) and
+``supply_data.json`` (pipeline/supply_report.py).
+"""
+
+from __future__ import annotations
+
+import json
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+
+from engine import scenarios, supply
+from engine.contract import OUTPUT_META, output_record
+from pipeline import budget as B
+
+DATA_PATH = Path(__file__).with_name("groundwater_data.json")
+OUTPUTS = {"urban_groundwater": "urban", "recharge_groundwater": "recharge"}
+START = 2026
+NOTE = ("From a groundwater budget that failed its held out test, used as a stand in. "
+        "Read the direction and relative size, not the feet.")
+ZI = {z: i for i, z in enumerate(B.ZONES)}
+
+
+@lru_cache(maxsize=1)
+def load() -> dict:
+    return json.loads(DATA_PATH.read_text())
+
+
+@lru_cache(maxsize=1)
+def _model():
+    d = load()
+    p = B.Params(np.array(d["params"]["sy"]), np.array(d["params"]["k"]), np.array(d["params"]["n"]))
+    s = B.Setup(years=np.array([0]), net=np.zeros((1, 3)), area_acres=np.array(d["area_acres"]),
+                q_anchor={tuple(l): (0.0, 0.0) for l in d["links"]},
+                sy_bounds=np.zeros((3, 2)), weights=np.zeros((3, 3)))
+    return s, p
+
+
+def _key(future: str, drought: bool) -> str:
+    return f"{future}|{'on' if drought else 'off'}"
+
+
+def inputs(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
+    """Recharge and pumping per zone and year for one climate run, and the town's accounts."""
+    d = load()
+    if future not in supply.FUTURES:
+        raise ValueError(f"unknown climate future {future!r}")
+    sched = scenarios.make_schedule(codes)
+    channel = np.array(d["channel_af"][_key(future, drought)][run_id])
+    years = np.array([START - 1] + d["years"])
+    base = {t: np.array(v) for t, v in d["base_terms_af"].items()}
+    base_in = sum(v for t, v in base.items() if t != "pumping")
+    town = d["town"]
+    s0 = supply.Supply(town["demand_af"], town["cap_delivered_af"], town["cap_used_af"],
+                       town["reclaimed_af"], town["groundwater_af"])  # actual, 2020 to 2024
+    share = np.array([0.0, town["well_share"]["urban"], town["well_share"]["river"]])
+    ag = np.array(d["ag_share"])
+    cut = supply.load()["cut_to_aquifer"]
+    credits = 0.0
+    recharge, pumping = np.zeros((len(years), 3)), np.zeros((len(years), 3))
+    acct = {k: np.zeros(len(years)) for k in ("demand", "cap_delivered", "cap_used", "cap_stored",
+                                              "groundwater", "credits", "moved", "unmet")}
+    for t, year in enumerate(years):
+        ch = np.array(d["base_channel_af"]) if year < START else channel[t - 1]
+        rch = base_in + ch
+        pmp = base["pumping"] + np.array(d["recovery_moved_af"])
+        if year >= START:
+            i = year - START
+            lv = sched(i)
+            demand = max(town["demand_af"] + lv["population"] * d["af_per_person"]
+                         + lv["municipal_mgd"] * d["af_per_mgd"], 0.0)
+            cap = supply.cap_delivery(future, drought, int(year))
+            bank = lv["cap_bank_share"]
+            sp = supply.allocate(demand, cap * (1 - bank), town["reclaimed_af"])
+            cap_used = sp.cap_used
+            stored = cap - cap_used
+            rch[ZI["recharge"]] += min(cap, d["avra_permitted_af"]) - s0.cap_delivered
+            pmp[ZI["recharge"]] += cap_used - s0.cap_used
+            # a cut in the town's wells cannot remove more municipal pumping than a zone has
+            wells = np.array([0.0, town["wells_af"]["urban"], town["wells_af"]["river"]])
+            pmp += np.maximum((sp.groundwater - s0.groundwater) * share, -wells)
+            pmp += np.maximum(lv["irrigation_mgd"] * d["af_per_mgd"] * ag, -np.array(d["irrigation_af"]))
+            rch[ZI["urban"]] += lv["recharge_mgd"] * d["af_per_mgd"]
+            credits += stored * (1 - cut)
+            moved = unmet = 0.0
+            if lv["urban_safe_yield"] > 0:
+                # the switch ramps in: the share of pumping above the cap that is removed
+                u = ZI["urban"]
+                cap_u = ch[u] + base["recharge_mountain_front"][u] + base["recharge_incidental"][u]
+                over = max(pmp[u] - cap_u, 0.0) * lv["urban_safe_yield"]
+                moved = min(credits, over)
+                unmet = over - moved
+                credits -= moved
+                pmp[u] -= over
+                pmp[ZI["recharge"]] += moved
+            # town wells beyond CAP and reclaimed water draw credits on paper
+            credits = max(credits - (sp.groundwater - unmet - moved), 0.0)
+            for k, v in (("demand", demand), ("cap_delivered", cap), ("cap_used", cap_used),
+                         ("cap_stored", stored), ("groundwater", sp.groundwater), ("credits", credits),
+                         ("moved", moved), ("unmet", unmet)):
+                acct[k][t] = v
+        if (pmp < -1e-6).any():
+            raise ValueError(f"{year}: the inputs ask for negative pumping {pmp.round()}")
+        recharge[t], pumping[t] = rch, np.maximum(pmp, 0.0)
+    return {"years": years, "recharge": recharge, "pumping": pumping, "accounts": acct}
+
+
+def levels(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
+    """Depth to water (ft below land surface) per zone and year, with the inputs."""
+    d = load()
+    s, p = _model()
+    x = inputs(codes, future, drought, run_id)
+    r = B.run(s, p, net=x["recharge"] - x["pumping"], years=x["years"], h0=np.array(d["h_end_2024"]))
+    depth = np.array(d["dtw_ref_ft"]) - (r["H"] - np.array(d["h_ref"]))
+    keep = x["years"] >= START
+    return {"years": x["years"][keep], "depth": depth[keep],
+            "accounts": {k: v[keep] for k, v in x["accounts"].items()}}
+
+
+def _verdict(diff: float, better: str, same: float) -> str:
+    if abs(diff) < same:
+        return "same"
+    return "better" if (diff < 0) == (better == "lower") else "worse"
+
+
+def run(codes: list[str], future: str = "middle", drought: bool = False) -> dict:
+    """Scenario against business as usual under the same climate runs."""
+    scenarios.check_combination(codes)
+    d = load()
+    runs = list(d["channel_af"][_key(future, drought)])
+    rep = d["representative_run"][future]
+    scen = {r: levels(codes, future, drought, r) for r in runs}
+    bau = {r: levels([], future, drought, r) for r in runs}
+    years = scen[rep]["years"]
+    outputs = {}
+    for key, zone in OUTPUTS.items():
+        meta = OUTPUT_META[key]
+        i = ZI[zone]
+        line, base = scen[rep]["depth"][:, i], bau[rep]["depth"][:, i]
+        allr = np.array([scen[r]["depth"][:, i] for r in runs])
+        lo, hi = allr.min(axis=0), allr.max(axis=0)
+        span = (float(min(lo.min(), base.min())), float(max(hi.max(), base.max())))
+        verdicts = [_verdict(a - b, meta["better"], d["same_ft"]) for a, b in zip(line, base)]
+        records = [dict(output_record(key, float(v), display_min=span[0], display_max=span[1],
+                                      band_low=float(l), band_high=float(h)), year=int(y))
+                   for y, v, l, h in zip(years, line, lo, hi)]
+        outputs[key] = {
+            "label": meta["label"], "unit": meta["unit"], "better": meta["better"],
+            "scenario": line.tolist(), "bau": base.tolist(),
+            "band_low": lo.tolist(), "band_high": hi.tolist(), "verdicts": verdicts,
+            "final": {"scenario": float(line[-1]), "bau": float(base[-1]),
+                      "diff": float(line[-1] - base[-1]), "verdict": verdicts[-1]},
+            "note": NOTE, "records": records,
+        }
+    acct = scen[rep]["accounts"]
+    return {"years": years.tolist(), "climate_future": future, "megadrought": drought,
+            "codes": codes, "representative_run": rep, "outputs": outputs,
+            "accounts": {k: v.tolist() for k, v in acct.items()}}
+
+
+def ticks(result: dict) -> list[dict]:
+    """One dict of output records per year, for OSC."""
+    out = []
+    for t, y in enumerate(result["years"]):
+        out.append({k: o["records"][t] for k, o in result["outputs"].items()} | {"year": y})
+    return out
