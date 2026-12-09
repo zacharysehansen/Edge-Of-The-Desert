@@ -14,6 +14,9 @@ revision5_report). Fixed before fitting in the publication (results,
   within 10 percent of the fifth's; recharge calibration error is within 10
   percent of the fifth's; criteria two and four pass.
 
+No output of ADWR's model is used: the steady part of each flow is zero
+(December 9, 2026); the fifth revision is refit both ways for comparison.
+
 Writes publication/generated/revision7_levels.csv, revision7_benchmark.csv,
 budget_params_revised7.json and revision7_numbers.tex, and
 publication/figures/revision7_levels.pdf.
@@ -51,20 +54,26 @@ def main():
     lv7 = pd.concat([lv5[lv5.zone != "river"], riv], ignore_index=True)
 
     sy0 = b["sy"].set_index("zone").loc[B.ZONES, "median"].values
-    s = B.setup_from_inputs(full[full.year <= B.CAL[1]], b["area_km2"], b["flows"], b["zh"],
-                            b["sy"], b["weights"])
-    p5, info5 = B.calibrate(s, lv5, sy0)
+    cal = full[full.year <= B.CAL[1]]
+    # the fifth revision as published, with steady flows from ADWR's model
+    s5 = B.setup_from_inputs(cal, b["area_km2"], b["flows"], b["zh"], b["sy"], b["weights"])
+    p5, info5 = B.calibrate(s5, lv5, sy0)
     want5 = json.loads((GENERATED / "budget_params_revised5.json").read_text())["fit"]["cost"]
     assert np.isclose(info5["cost"], want5, rtol=1e-6), "fifth revision should refit identically"
+    # from the seventh revision on no output of ADWR's model is used
+    s = B.setup_from_inputs(cal, b["area_km2"], None, None, b["sy"], b["weights"])
     p7, info7 = B.calibrate(s, lv7, sy0)
+    # the fifth revision in the same form, for constants and flows only
+    p5z, info5z = B.calibrate(s, lv5, sy0)
+    assert np.isclose(info5z["cost"], info5["cost"], rtol=1e-4), "steady flows should not matter"
 
     # both scored against the new targets (lv7) for the rule, and the fifth also
     # against its own targets for the record
     R = {}
-    for tag, p in (("5", p5), ("7", p7)):
-        run, res = vr.score(dict(s=s, p=p, levels=lv7), full, grav, levels=lv7)
-        fit, _ = brep.fit_stats(s, p, lv7)
-        _, q_test, q_cal = r6.flows(s, p, full)
+    for tag, p, ss, pz in (("5", p5, s5, p5z), ("7", p7, s, p7)):
+        run, res = vr.score(dict(s=ss, p=p, levels=lv7), full, grav, levels=lv7)
+        fit, _ = brep.fit_stats(ss, p, lv7)
+        _, q_test, q_cal = r6.flows(s, pz, full)
         R[tag] = dict(run=run, res=res, fit=fit.set_index("zone"), q_test=q_test, q_cal=q_cal,
                       c1=res["c1"].set_index("zone"), c2=res["c2"].set_index("zone"))
     a, f5 = R["7"], R["5"]
@@ -91,8 +100,9 @@ def main():
     names = B.names()
     o = "% Written by pipeline/revision7_report.py. Do not edit.\n"
     o += mac("Cost", f"{info7['cost']:.2f}")
+    o += mac("NMax", f"{B.N_MAX:,.0f}")
     o += mac("K", f"{info7['x'][names.index('k_urban_river')]:,.0f}")
-    o += mac("KFive", f"{info5['x'][names.index('k_urban_river')]:,.0f}")
+    o += mac("KFive", f"{info5z['x'][names.index('k_urban_river')]:,.0f}")
     o += mac("OnBound", int(sum(np.isclose(v, lo) or np.isclose(v, hi)
                                 for v, lo, hi in zip(info7["x"], info7["lo"], info7["hi"]))))
     for i, z in enumerate(B.ZONES):
@@ -100,7 +110,7 @@ def main():
         o += mac(f"Sy{t}", f"{info7['x'][i]:.2f}")
         o += mac(f"SyFive{t}", f"{info5['x'][i]:.2f}")
         o += mac(f"N{t}", f"{info7['x'][names.index('n_' + z)]:,.0f}")
-        o += mac(f"NFive{t}", f"{info5['x'][names.index('n_' + z)]:,.0f}")
+        o += mac(f"NFive{t}", f"{info5z['x'][names.index('n_' + z)]:,.0f}")
         for tag, d in (("", a), ("Five", f5)):
             o += mac(f"CalRmse{tag}{t}", f"{d['fit'].loc[z, 'rmse']:.2f}")
             o += mac(f"CalSim{tag}{t}", f"{d['fit'].loc[z, 'sim_total']:+.1f}")

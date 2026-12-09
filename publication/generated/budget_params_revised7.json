@@ -6,7 +6,7 @@
  "parameters": [
   {
    "name": "sy_recharge",
-   "value": 0.14032038369066302,
+   "value": 0.1403203834117255,
    "low95": 0.08,
    "high95": 0.27,
    "bound_low": 0.08,
@@ -15,9 +15,9 @@
   },
   {
    "name": "sy_urban",
-   "value": 0.11529214606756884,
+   "value": 0.11529256043473048,
    "low95": 0.09,
-   "high95": 0.1996048661574335,
+   "high95": 0.19959706511749656,
    "bound_low": 0.09,
    "bound_high": 0.27,
    "on_bound": false
@@ -33,16 +33,16 @@
   },
   {
    "name": "k_recharge_urban",
-   "value": 2.1693350714150113e-29,
+   "value": 1.1810770154196006e-14,
    "low95": 0.0,
-   "high95": 6624.572733170972,
+   "high95": 6624.12011437255,
    "bound_low": 0.0,
    "bound_high": 10510.08,
    "on_bound": true
   },
   {
    "name": "k_recharge_river",
-   "value": 1.8654619868139094e-22,
+   "value": 1.1458493978988244e-14,
    "low95": 0.0,
    "high95": 5749.59227586207,
    "bound_low": 0.0,
@@ -51,7 +51,7 @@
   },
   {
    "name": "k_urban_river",
-   "value": 5422.764489021388,
+   "value": 5422.538254095515,
    "low95": 0.0,
    "high95": 6027.132091603054,
    "bound_low": 0.0,
@@ -60,34 +60,34 @@
   },
   {
    "name": "k_recharge_rest",
-   "value": 1.5553315849388559e-15,
+   "value": 5.230930245987755e-25,
    "low95": 0.0,
-   "high95": 14808.820953971232,
+   "high95": 14808.49631227932,
    "bound_low": 0.0,
    "bound_high": 19388.16,
    "on_bound": true
   },
   {
    "name": "k_urban_rest",
-   "value": 1.7175781821031743e-18,
+   "value": 1.9283803877298046e-08,
    "low95": 0.0,
-   "high95": 10275.858560731991,
+   "high95": 10274.859117954105,
    "bound_low": 0.0,
    "bound_high": 22952.16,
-   "on_bound": true
+   "on_bound": false
   },
   {
    "name": "k_river_rest",
-   "value": 1.1446915693736016e-16,
+   "value": 1.720304820002224e-08,
    "low95": 0.0,
    "high95": 8173.4400000000005,
    "bound_low": 0.0,
    "bound_high": 8173.4400000000005,
-   "on_bound": true
+   "on_bound": false
   },
   {
    "name": "n_recharge",
-   "value": 10687.076845728625,
+   "value": 26652.140508000735,
    "low95": -60000.0,
    "high95": 60000.0,
    "bound_low": -60000.0,
@@ -96,7 +96,7 @@
   },
   {
    "name": "n_urban",
-   "value": 14860.26490865542,
+   "value": -17495.605983612088,
    "low95": -60000.0,
    "high95": 60000.0,
    "bound_low": -60000.0,
@@ -105,7 +105,7 @@
   },
   {
    "name": "n_river",
-   "value": -16446.320909632992,
+   "value": -20920.40625106607,
    "low95": -60000.0,
    "high95": 60000.0,
    "bound_low": -60000.0,
@@ -115,28 +115,28 @@
  ],
  "link_anchors": {
   "recharge->urban": {
-   "mean_flow_af": -3018.227508110312,
-   "mean_head_difference_ft": -25.010064473747587
+   "mean_flow_af": 0.0,
+   "mean_head_difference_ft": 0.0
   },
   "recharge->river": {
-   "mean_flow_af": -26253.040383552758,
-   "mean_head_difference_ft": 9.983948237505123
+   "mean_flow_af": 0.0,
+   "mean_head_difference_ft": 0.0
   },
   "urban->river": {
-   "mean_flow_af": -26.051991530793202,
-   "mean_head_difference_ft": 34.99401271125271
+   "mean_flow_af": 0.0,
+   "mean_head_difference_ft": 0.0
   },
   "recharge->rest": {
-   "mean_flow_af": 13306.20412918911,
-   "mean_head_difference_ft": -80.10065359477123
+   "mean_flow_af": 0.0,
+   "mean_head_difference_ft": 0.0
   },
   "urban->rest": {
-   "mean_flow_af": -2390.860281673242,
-   "mean_head_difference_ft": -55.09058912102364
+   "mean_flow_af": 0.0,
+   "mean_head_difference_ft": 0.0
   },
   "river->rest": {
-   "mean_flow_af": 9949.637657098801,
-   "mean_head_difference_ft": -90.08460183227635
+   "mean_flow_af": 0.0,
+   "mean_head_difference_ft": 0.0
   }
  },
  "area_acres": {
@@ -265,7 +265,7 @@
  },
  "fit": {
   "n_obs": 78,
-  "cost": 26.859770015276744,
+  "cost": 26.859770017230343,
   "status": 2
  }
 }

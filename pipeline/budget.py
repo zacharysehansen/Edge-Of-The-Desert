@@ -12,9 +12,13 @@ of the model area, which is held at its 1940 level:
 
     Q_ij = q_ij + k_ij * (H_i - H_j)          (H of the rest = 0)
 
-The ADWR model fixes where each flow sits: q_ij is set so that at the ADWR
-model's mean 1985 to 2010 head difference the flow equals its mean 1985 to 2010
-flow. Calibration fits k_ij >= 0 (how strongly a flow answers to the head
+Revisions 1 to 6 set q_ij from the ADWR model: at that model's mean 1985 to
+2010 head difference the flow equals its mean 1985 to 2010 simulated flow. From
+the seventh revision on q_ij = 0 (setup_from_inputs with flows=None), so the
+budget uses no output of ADWR's model: a steady flow adds a fixed amount to one
+zone and takes it from another, which the constants n_z carry. The two give
+the same fit unless a constant reaches +-N_MAX (checked December 8, 2026; it
+did in revisions 1, 2 and 6). Calibration fits k_ij >= 0 (how strongly a flow answers to the head
 difference), the specific yield Sy_z within its bounds, and a constant n_z per
 zone for terms the budget does not carry. Flows are explicit in H at the start
 of the year, so mass balance holds exactly: the sum of the terms equals dS.
@@ -69,13 +73,28 @@ class Params:
         return Params(np.asarray(v[:3]), np.asarray(v[3:9]), np.asarray(v[9:12]))
 
 
-def setup_from_inputs(inputs: pd.DataFrame, area_km2: dict, flows: pd.DataFrame,
-                      heads: pd.DataFrame, sy_table: pd.DataFrame, weights: dict) -> Setup:
-    """inputs: year, zone, term, af. flows/heads: from adwr_model. sy_table: ticket 02."""
+def setup_from_inputs(inputs: pd.DataFrame, area_km2: dict, flows: pd.DataFrame | None,
+                      heads: pd.DataFrame | None, sy_table: pd.DataFrame, weights: dict) -> Setup:
+    """inputs: year, zone, term, af. sy_table: ticket 02.
+
+    flows/heads: ADWR model output setting the steady part of each flow, as in
+    revisions 1 to 6; None for zero (seventh revision on)."""
     x = inputs[inputs.zone.isin(ZONES)]
     sign = np.where(x.term == "pumping", -1.0, 1.0)
     net = (x.assign(v=x.af * sign).pivot_table(index="year", columns="zone", values="v",
                                                aggfunc="sum").reindex(columns=ZONES).fillna(0.0))
+    if flows is None:
+        anchor = {link: (0.0, 0.0) for link in LINKS}
+    else:
+        anchor = _adwr_anchor(flows, heads)
+    syb = np.array([[sy_table.set_index("zone").loc[z, "p10"], SY_MAX] for z in ZONES])
+    w = np.array([weights[z] for z in ZONES])
+    return Setup(years=net.index.values, net=net.values,
+                 area_acres=np.array([area_km2[z] * ACRES_PER_KM2 for z in ZONES]),
+                 q_anchor=anchor, sy_bounds=syb, weights=w, terms=inputs)
+
+
+def _adwr_anchor(flows: pd.DataFrame, heads: pd.DataFrame) -> dict:
     h = heads.pivot(index="year", columns="zone", values="head_ft")
     dh = h - h.loc[h.index.min()]
     in_cal = (dh.index >= CAL[0]) & (dh.index <= CAL[1])
@@ -86,11 +105,7 @@ def setup_from_inputs(inputs: pd.DataFrame, area_km2: dict, flows: pd.DataFrame,
         # so links to it use the zone's own change
         d = dh[a] - dh[b] if b else dh[a]
         anchor[(a, b)] = (float(f[f.index.isin(dh.index[in_cal])].mean()), float(d[in_cal].mean()))
-    syb = np.array([[sy_table.set_index("zone").loc[z, "p10"], SY_MAX] for z in ZONES])
-    w = np.array([weights[z] for z in ZONES])
-    return Setup(years=net.index.values, net=net.values,
-                 area_acres=np.array([area_km2[z] * ACRES_PER_KM2 for z in ZONES]),
-                 q_anchor=anchor, sy_bounds=syb, weights=w, terms=inputs)
+    return anchor
 
 
 def run(s: Setup, p: Params, net: np.ndarray | None = None, years: np.ndarray | None = None):
