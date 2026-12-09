@@ -405,3 +405,15 @@ if __name__ == "__main__":
                recharge_dashboard, cap_monthly_reports, cap_facility_reports,
                ghcn_station, prism_station, prism_zones, usgs_gravity, usgs_streamflow):
         print(fn.__name__, fn())
+
+
+ADWR_EFFLUENT_XLS = RAW / "adwr_effluent" / "Effluent 1989-2008.xls"
+
+
+def adwr_effluent() -> Path:
+    """Daily effluent discharge at the Ina Road and Roger Road plants, 1989 to
+    2008, sent by ADWR on December 8, 2026. Not downloadable: place the file
+    ADWR sent at this path."""
+    if not ADWR_EFFLUENT_XLS.exists():
+        raise FileNotFoundError(f"put ADWR's effluent workbook at {ADWR_EFFLUENT_XLS}")
+    return ADWR_EFFLUENT_XLS

@@ -28,6 +28,9 @@ xarray==2026.12.0
 netCDF4==1.7.5.1.post1
 cftime==1.6.6.1
 
+# ADWR's effluent workbook, an old .xls (pipeline/effluent.py)
+xlrd==2.0.1
+
 # Figures for the publication
 matplotlib==3.10.8
 

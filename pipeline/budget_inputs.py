@@ -171,6 +171,52 @@ def predict_effluent(fit: dict, gages: pd.DataFrame) -> pd.Series:
     return pd.Series(np.clip(v, 0, None), index=g.index, name="af")
 
 
+# --- revision 4: facility recharge counted twice in the effluent reach ----------
+
+LSCRP = "LOWER SANTA CRUZ REPLENISHMENT PROJECT USF"
+
+
+def double_counted_cells(rch, cls, fac: pd.DataFrame, active, facility=LSCRP,
+                         years=(ADWR_FIRST_YEAR, 2010), r_min=0.99) -> list:
+    """Effluent reach cells outside every constructed facility outline whose
+    recharge over `years` follows the cells of `facility` (correlation above
+    r_min). ADWR spread the Lower Santa Cruz Replenishment Project, which stores
+    CAP water beside the channel near Marana, over a block of four cells, two
+    of them outside its outline, so from 1993 those two carry facility water
+    that ADWR's accounting already counts (revision 4, December 8, 2026)."""
+    i0, i1 = years[0] - am.FIRST_YEAR, years[1] - am.FIRST_YEAR + 1
+    con = set(zip(fac[fac.constructed].row, fac[fac.constructed].col))
+    f = fac[fac.name == facility]
+    refs = [rch[i0:i1, r_, c_] for r_, c_ in zip(f.row, f.col)]
+    reach = (cls == "effluent_reach") & active
+    out = []
+    for r_, c_ in zip(*np.where(reach)):
+        s = rch[i0:i1, r_, c_]
+        if (r_, c_) in con or s.std() == 0:
+            continue
+        if any(np.corrcoef(s, x)[0, 1] > r_min for x in refs if x.std() > 0):
+            out.append((int(r_), int(c_)))
+    return out
+
+
+def double_counted_af(rch, cells: list) -> pd.Series:
+    """Recharge in the double counted cells per model year, zero before 1993."""
+    years = am.FIRST_YEAR + np.arange(rch.shape[0])
+    v = sum(rch[:, r_, c_] for r_, c_ in cells) if cells else np.zeros(len(years))
+    out = pd.Series(np.asarray(v, float), index=years, name="af")
+    out[out.index < ADWR_FIRST_YEAR] = 0.0
+    return out
+
+
+def remove_double_count(st: pd.DataFrame, dbl: pd.Series) -> pd.DataFrame:
+    """The stress table with the double counted recharge taken out of the river
+    zone's effluent reach term."""
+    out = st.copy()
+    m = (out.term == "recharge_effluent_reach") & (out.zone == "river")
+    out.loc[m, "af"] = out.loc[m, "af"].values - dbl.reindex(out.loc[m, "year"]).fillna(0).values
+    return out
+
+
 # --- assembly -----------------------------------------------------------------
 
 def assemble(st_adj: pd.DataFrame, fac_rch: pd.DataFrame, nat: pd.DataFrame,

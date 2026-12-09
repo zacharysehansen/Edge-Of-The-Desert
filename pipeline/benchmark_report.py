@@ -29,10 +29,12 @@ RMSE_RATIO = 1.10
 GRAV_TOL = 0.10
 
 
-def compare(bud: pd.DataFrame, gb: pd.DataFrame, lb: pd.DataFrame):
+def compare(bud: pd.DataFrame, gb: pd.DataFrame, lb: pd.DataFrame, prefix: str = "adwr_model"):
     """Apply the benchmark rule. bud: zone, year, budget_ft (yearly change as
-    scored); gb: budget gravity table with z; lb: budget lever table with correct."""
-    adwr = pd.read_csv(GENERATED / "adwr_model_levels.csv")
+    scored); gb: budget gravity table with z; lb: budget lever table with correct.
+    prefix names the ADWR run's tables (adwr_revised4 for the run without the
+    double count)."""
+    adwr = pd.read_csv(GENERATED / f"{prefix}_levels.csv")
     a = adwr[adwr.year.between(*V.TEST)]
     b = bud[bud.year.between(*V.TEST)][["zone", "year", "budget_ft"]]
     t = a.merge(b, on=["zone", "year"])
@@ -52,14 +54,14 @@ def compare(bud: pd.DataFrame, gb: pd.DataFrame, lb: pd.DataFrame):
     c2_b = bool((sign(lv.budget_total_ft) == sign(lv.observed_total_ft)).all())
     c2_a = bool((sign(lv.adwr_total_ft) == sign(lv.observed_total_ft)).all())
 
-    ga = pd.read_csv(GENERATED / "adwr_model_gravity.csv")
+    ga = pd.read_csv(GENERATED / f"{prefix}_gravity.csv")
     gb, ga = gb[gb.network == "tucson"], ga[ga.network == "tucson"]
     stat_b, stat_a = float((gb.z ** 2).sum()), float((ga.z ** 2).sum())
     cut = float(chi2.ppf(V.CHI2_LEVEL, len(ga)))
     c3_b, c3_a = stat_b <= cut, stat_a <= cut
     grav_ok = abs(stat_b - stat_a) <= GRAV_TOL * stat_a
 
-    la = pd.read_csv(GENERATED / "adwr_model_levers.csv")
+    la = pd.read_csv(GENERATED / f"{prefix}_levers.csv")
     c4_b, c4_a = bool(lb.correct.all()), bool(la.correct.all())
 
     same = (c2_b == c2_a) and (c3_b == c3_a) and (c4_b == c4_a)
