@@ -172,14 +172,21 @@ def k_max(s: Setup) -> np.ndarray:
                      for a, b in LINKS])
 
 
-def calibrate(s: Setup, levels: pd.DataFrame, sy0: np.ndarray, k_fixed: np.ndarray | None = None):
-    """Fit Sy, k and n; with k_fixed (revised budget) k is held and only Sy and n are fitted."""
+def calibrate(s: Setup, levels: pd.DataFrame, sy0: np.ndarray, k_fixed: np.ndarray | None = None,
+              hold: dict | None = None):
+    """Fit Sy, k and n; with k_fixed (revised budget) k is held and only Sy and n are fitted.
+
+    hold maps a parameter name from names() to a value it is held at while the
+    others are fitted (sixth revision: k_urban_river)."""
     if k_fixed is not None:
         return _calibrate_fixed_k(s, levels, sy0, np.asarray(k_fixed, float))
     obs, mask, scale = calibration_targets(s, levels)
     x0 = np.r_[np.clip(sy0, s.sy_bounds[:, 0], s.sy_bounds[:, 1]), np.full(6, 100.0), np.zeros(3)]
     lo = np.r_[s.sy_bounds[:, 0], np.zeros(6), np.full(3, -N_MAX)]
     hi = np.r_[s.sy_bounds[:, 1], k_max(s), np.full(3, N_MAX)]
+    for name, v in (hold or {}).items():
+        i = names().index(name)
+        lo[i], hi[i], x0[i] = v, v + max(abs(v), 1.0) * 1e-9, v
     fit = least_squares(residuals, x0, bounds=(lo, hi), args=(s, obs, mask, scale),
                         x_scale=np.r_[np.full(3, 0.05), np.full(6, 500.0), np.full(3, 5000.0)])
     p = Params.from_vector(fit.x)
