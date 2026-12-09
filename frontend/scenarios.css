@@ -124,6 +124,7 @@ h1 {
 .readout .diff.better { color: var(--better); }
 .readout .diff.worse { color: var(--worse); }
 .readout .note { margin: 3px 0 0; font-size: 0.78rem; color: var(--muted); font-style: italic; }
+.readout .wells { margin: 4px 0 0; font-size: 0.85rem; }
 
 .spark { display: block; width: 100%; flex: 1; min-height: 40px; margin-top: 8px; }
 .spark .band { fill: var(--text); opacity: 0.1; }

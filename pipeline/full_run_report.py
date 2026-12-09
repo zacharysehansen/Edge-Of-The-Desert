@@ -61,6 +61,22 @@ def main():
     o += mac("WOnePass", int((w1.recharge_ft_x < w1.recharge_ft_y).sum()))
     o += mac("WThreePass", int((w3.urban_ft_x <= w3.urban_ft_y + 1e-6).sum()))
     o += mac("Settings", len(w1))
+    # wells at risk (ticket 13)
+    def share(r, key, which):
+        return 100 * r["outputs"][key]["wells"][f"{which}_share"][-1]
+
+    for f in FUTURES:
+        b = res[(f, False, "")]
+        o += mac(f"WellsUrban{TAG[f]}", f"{share(b, 'urban_groundwater', 'bau'):.0f}")
+        o += mac(f"WellsRecharge{TAG[f]}", f"{share(b, 'recharge_groundwater', 'bau'):.0f}")
+        o += mac(f"WellsWOneUrban{TAG[f]}", f"{share(res[(f, False, 'WOne')], 'urban_groundwater', 'scenario'):.0f}")
+        p1 = G.run(["P-1"], f, False)["outputs"]["urban_groundwater"]["wells"]
+        o += mac(f"WellsPOneUrban{TAG[f]}", f"{100 * p1['scenario_share'][-1]:.0f}")
+        o += mac(f"WellsPOneYear{TAG[f]}", p1["first_past"]["scenario"] or "never")
+    worst = max(max(r["outputs"][k]["wells"]["bau_share"]) for r in
+                (res[(f, d, "")] for f in FUTURES for d in (False, True))
+                for k in ("urban_groundwater", "recharge_groundwater"))
+    o += mac("WellsBauMax", f"{100 * worst:.0f}")
     (GENERATED / "full_run_numbers.tex").write_text(o)
     figure(res, FIGURES / "full_run.pdf")
     print(t.round(1).to_string())

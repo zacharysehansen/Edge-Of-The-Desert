@@ -24,7 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
-from engine import scenarios, supply
+from engine import scenarios, wells, supply
 from engine.contract import OUTPUT_META, output_record
 from pipeline import budget as B
 
@@ -138,6 +138,17 @@ def _verdict(diff: float, better: str, same: float) -> str:
     return "better" if (diff < 0) == (better == "lower") else "worse"
 
 
+def _wells(zone, years, line, base, d) -> dict:
+    """Registered wells at risk under the scenario and business as usual."""
+    ref = d["dtw_ref_ft"][ZI[zone]]
+    sc, bu = wells.at_risk(zone, years, line, ref), wells.at_risk(zone, years, base, ref)
+    head = wells.load()["share_headline"]
+    return {"counted": sc["counted"][-1], "scenario": sc["at_risk"], "bau": bu["at_risk"],
+            "scenario_share": sc["share"], "bau_share": bu["share"], "threshold": head,
+            "first_past": {"scenario": wells.first_year_past(years, sc["share"], head),
+                           "bau": wells.first_year_past(years, bu["share"], head)}}
+
+
 def run(codes: list[str], future: str = "middle", drought: bool = False) -> dict:
     """Scenario against business as usual under the same climate runs."""
     scenarios.check_combination(codes)
@@ -166,6 +177,7 @@ def run(codes: list[str], future: str = "middle", drought: bool = False) -> dict
             "final": {"scenario": float(line[-1]), "bau": float(base[-1]),
                       "diff": float(line[-1] - base[-1]), "verdict": verdicts[-1]},
             "note": NOTE, "records": records,
+            "wells": _wells(zone, years, line, base, d),
         }
     acct = scen[rep]["accounts"]
     return {"years": years.tolist(), "climate_future": future, "megadrought": drought,

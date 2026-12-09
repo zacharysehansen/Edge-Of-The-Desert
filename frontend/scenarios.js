@@ -107,6 +107,20 @@ function renderReadouts(result) {
     diffEl.classList.add(out.final.verdict);
     let tip = `${last}, ${out.unit}. Business as usual: ${fmt(key, out.final.bau)}.`;
     card.title = tip;
+    if (out.wells) {
+      // registered wells whose reported depth the water table reaches (engine/wells.py)
+      const w = out.wells;
+      const pct = (v) => `${Math.round(100 * v)}%`;
+      const last = w.scenario_share.length - 1;
+      const p = document.createElement("p");
+      p.className = "wells";
+      const past = w.first_past.scenario ? `, past ${pct(w.threshold)} in ${w.first_past.scenario}` : "";
+      p.textContent = `Wells at risk in 2100: ${pct(w.scenario_share[last])} of ${w.counted.toLocaleString()} ` +
+        `(business as usual ${pct(w.bau_share[last])})${past}`;
+      p.title = "Registered pumping wells whose reported depth the projected water table reaches, " +
+        "from ADWR's well registry. Depths are reported by owners and drillers and are not checked.";
+      card.append(p);
+    }
     if (out.note) {
       const note = document.createElement("p");
       note.className = "note";
