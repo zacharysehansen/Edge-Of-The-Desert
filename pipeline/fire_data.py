@@ -166,3 +166,24 @@ if __name__ == "__main__":
     print(len(fires()), "fires")
     print(json.dumps(housing(), indent=1))
     pull()
+
+
+ERC_CSV = RAW / "erc.csv"
+
+
+def pull_erc() -> None:
+    """gridMET mean daily Energy Release Component, April to July, over each fire area, 1992 to 2024."""
+    import ee
+    ee.Initialize(project="edge-of-the-dessert")
+    gm = ee.ImageCollection("IDAHO_EPSCOR/GRIDMET").select("erc")
+    rows = []
+    for city, (g, _) in areas().items():
+        geom = _ee_geom(g)
+        for year in YEARS:
+            r = gm.filterDate(f"{year}-04-01", f"{year}-08-01").mean().reduceRegion(
+                ee.Reducer.mean(), geom, 4000, maxPixels=1e9).getInfo()
+            rows.append({"city": city, "year": year, "erc": r["erc"]})
+    with open(ERC_CSV, "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=["city", "year", "erc"])
+        w.writeheader()
+        w.writerows(rows)
