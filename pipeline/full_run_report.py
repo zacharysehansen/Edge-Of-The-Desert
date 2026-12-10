@@ -1,4 +1,4 @@
-"""First full run results for the publication (ticket 11).
+"""First full run results for the publication (tickets 11, 12 and 13).
 
 Run with  python -m pipeline.full_run_report  (after engine_data_report).
 Writes publication/generated/full_run_2100.csv and full_run_numbers.tex, and
@@ -77,6 +77,22 @@ def main():
                 (res[(f, d, "")] for f in FUTURES for d in (False, True))
                 for k in ("urban_groundwater", "recharge_groundwater"))
     o += mac("WellsBauMax", f"{100 * worst:.0f}")
+    # demand (ticket 12): business as usual's demand and the demand scenarios against it
+    for f in FUTURES:
+        b = res[(f, False, "")]
+        acc = b["accounts"]
+        o += mac(f"DemandFirst{TAG[f]}", f"{acc['demand'][0]:,.0f}")
+        o += mac(f"DemandLast{TAG[f]}", f"{acc['demand'][-1]:,.0f}")
+        o += mac(f"GpcdLast{TAG[f]}", f"{acc['gpcd'][-1]:.0f}")
+        o += mac(f"GroundwaterLast{TAG[f]}", f"{acc['groundwater'][-1]:,.0f}")
+        base = b["outputs"]["urban_groundwater"]["final"]["scenario"]
+        for code, key in (("P-1", "POne"), ("P-2", "PTwo"), ("P-5", "PFive"), ("W-4", "WFour")):
+            r = G.run([code], f, False)
+            o += mac(f"{key}Urban{TAG[f]}", f"{abs(r['outputs']['urban_groundwater']['final']['scenario'] - base):.0f}")
+            o += mac(f"{key}Demand{TAG[f]}", f"{abs(r['accounts']['demand'][-1] - acc['demand'][-1]):,.0f}")
+    o += mac("PeopleFirst", f"{acc['people'][0]:,.0f}")
+    o += mac("PeopleLast", f"{acc['people'][-1]:,.0f}")
+    o += mac("PeoplePeak", f"{max(acc['people']):,.0f}")
     (GENERATED / "full_run_numbers.tex").write_text(o)
     figure(res, FIGURES / "full_run.pdf")
     print(t.round(1).to_string())

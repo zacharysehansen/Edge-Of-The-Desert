@@ -1,5 +1,5 @@
 {
- "_doc": "Scenario tokens from EoD_Scenarios.xlsx, translated into the stock-and-flow engine's levers. Values are at full strength; the engine ramps them in linearly over ramp_years, then holds. Every value is measured against business-as-usual. Levers: population (people), impervious_acres (acres of new paved land), irrigation_mgd (farm/turf withdrawal change), municipal_mgd (municipal groundwater pumping change), hold_population (1 = cancel business-as-usual growth each year), recharge_mgd (water put back underground; entered as negative municipal pumping so it does not touch the irrigated-greenness lever). cap_bank_share (share of the town's delivered CAP water left stored in Avra Valley each year instead of recovered; W-1), urban_safe_yield (1 = urban zone groundwater pumping held to that zone's channel, mountain front and incidental recharge; W-3).",
+ "_doc": "Scenario tokens from EoD_Scenarios.xlsx, translated into the stock-and-flow engine's levers. Values are at full strength; the engine ramps them in linearly over ramp_years, then holds. Every value is measured against business-as-usual. Levers: population_core and population_suburb (people added in apartments or in single family homes; demand per person by density class, methodology 'Demand'), gsi_outdoor_share (share of the added residents' outdoor use that harvested rain replaces), price_change (real price of water, as a share of today's; W-4), impervious_acres (acres of new paved land), irrigation_mgd (farm/turf withdrawal change), municipal_mgd (municipal groundwater pumping change), hold_population (1 = cancel business-as-usual growth, population held at its 2020-2024 level), recharge_mgd (water put back underground; entered as negative municipal pumping so it does not touch the irrigated-greenness lever). cap_bank_share (share of the town's delivered CAP water left stored in Avra Valley each year instead of recovered; W-1), urban_safe_yield (1 = urban zone groundwater pumping held to that zone's channel, mountain front and incidental recharge; W-3).",
  "ramp_years": 25,
  "horizon_years": 50,
  "scenarios": [
@@ -10,11 +10,11 @@
    "title": "500K people, sprawl",
    "description": "500,000 more people in low-density single-family homes, with no green stormwater infrastructure.",
    "levers": {
-    "population": 500000,
+    "population_suburb": 500000,
     "impervious_acres": 23333
    },
    "basis": {
-    "population": "Row: add 500K people.",
+    "population_suburb": "Row: add 500K people, in single family homes (suburban class).",
     "impervious_acres": "500,000 / 7.5 people per developed acre x 0.35 paved (engine subdivision token; NLCD low intensity, 20-49% impervious)."
    }
   },
@@ -25,14 +25,12 @@
    "title": "500K people, compact",
    "description": "500,000 more people housed compactly. Apartments and townhomes use about 45% less water per home than single-family houses.",
    "levers": {
-    "population": 500000,
-    "impervious_acres": 9333,
-    "municipal_mgd": -29.065
+    "population_core": 500000,
+    "impervious_acres": 9333
    },
    "basis": {
-    "population": "Row: add 500K people.",
-    "impervious_acres": "500,000 / 37.5 people per developed acre x 0.70 paved (engine dense-infill token; NLCD medium intensity, 50-79% impervious).",
-    "municipal_mgd": "Compact homes use 45% less water per home than single-family (331 vs 182 gal/day, Arizona comparison via Pew/Planetizen 2023; Phoenix 2024: 289 vs 162). Sprawl stays at the engine's 129.1 gal/person/day; compact = 71.0. Entered as reduced municipal pumping (decision L1, 2026-11-24)."
+    "population_core": "Row: add 500K people, in apartments and townhomes (core class). Demand per person by density class (methodology, Demand, 2026-12-09) replaces the municipal_mgd reduction entered before demand was modeled (decision L1, 2026-11-24).",
+    "impervious_acres": "500,000 / 37.5 people per developed acre x 0.70 paved (engine dense-infill token; NLCD medium intensity, 50-79% impervious)."
    }
   },
   {
@@ -42,15 +40,16 @@
    "title": "500K people, compact with GSI",
    "description": "500,000 more people housed compactly, with green stormwater infrastructure. Harvested rain waters half of the landscaping, and storm runoff soaks into the ground.",
    "levers": {
-    "population": 500000,
+    "population_core": 500000,
     "impervious_acres": 5600,
     "recharge_mgd": 2.635,
-    "municipal_mgd": -40.425
+    "gsi_outdoor_share": 0.5
    },
    "basis": {
+    "population_core": "Row: add 500K people, in apartments and townhomes (core class). Demand per person by density class (methodology, Demand, 2026-12-09) replaces the municipal_mgd reduction entered before demand was modeled (decision L1, 2026-11-24).",
     "impervious_acres": "P-2's paved land less the 40% that GSI disconnects (design choice, approved 2026-11-24).",
     "recharge_mgd": "Disconnected acres x 0.85 runoff coefficient x 0.7765 mm/day rain (engine constants) = 0.790 AF per acre per year, recharged.",
-    "municipal_mgd": "Compact homes use 45% less water per home than single-family (331 vs 182 gal/day, Arizona comparison via Pew/Planetizen 2023; Phoenix 2024: 289 vs 162). Sprawl stays at the engine's 129.1 gal/person/day; compact = 71.0. Entered as reduced municipal pumping (decision L1, 2026-11-24). GSI harvested rain replaces 50% of outdoor potable water (Tucson's commercial rainwater-harvesting target), on a 64% outdoor share of household use (Arizona smart-meter study): 22.7 gal/person/day less. Applied to homes as an assumption, not a measured result (decision L2)."
+    "gsi_outdoor_share": "GSI harvested rain replaces 50% of the added residents' outdoor potable water (Tucson's commercial rainwater-harvesting target); outdoor use is the class's residential use less the indoor floor. Applied to homes as an assumption, not a measured result (decision L2)."
    }
   },
   {
@@ -60,16 +59,16 @@
    "title": "250K people, compact with GSI",
    "description": "250,000 more people housed compactly, with green stormwater infrastructure. Harvested rain waters half of the landscaping, and storm runoff soaks into the ground.",
    "levers": {
-    "population": 250000,
+    "population_core": 250000,
     "impervious_acres": 2800,
     "recharge_mgd": 1.317,
-    "municipal_mgd": -20.213
+    "gsi_outdoor_share": 0.5
    },
    "basis": {
-    "population": "Row: add 250K people.",
+    "population_core": "Row: add 250K people, in apartments and townhomes (core class). Demand per person by density class (methodology, Demand, 2026-12-09) replaces the municipal_mgd reduction entered before demand was modeled (decision L1, 2026-11-24).",
     "impervious_acres": "As P-3 at half the people.",
     "recharge_mgd": "As P-3 at half the people.",
-    "municipal_mgd": "Compact homes use 45% less water per home than single-family (331 vs 182 gal/day, Arizona comparison via Pew/Planetizen 2023; Phoenix 2024: 289 vs 162). Sprawl stays at the engine's 129.1 gal/person/day; compact = 71.0. Entered as reduced municipal pumping (decision L1, 2026-11-24). GSI harvested rain replaces 50% of outdoor potable water (Tucson's commercial rainwater-harvesting target), on a 64% outdoor share of household use (Arizona smart-meter study): 22.7 gal/person/day less. Applied to homes as an assumption, not a measured result (decision L2)."
+    "gsi_outdoor_share": "GSI harvested rain replaces 50% of the added residents' outdoor potable water (Tucson's commercial rainwater-harvesting target); outdoor use is the class's residential use less the indoor floor. Applied to homes as an assumption, not a measured result (decision L2)."
    }
   },
   {
@@ -83,7 +82,7 @@
     "impervious_acres": -2000
    },
    "basis": {
-    "hold_population": "Cancels the business-as-usual growth (OEO medium series) year by year; not ramped.",
+    "hold_population": "Cancels the business-as-usual growth (OEO medium series): population stays at its 2020-2024 level; not ramped.",
     "impervious_acres": "2,000 acres depaved to rain-fed green space (design choice, approved 2026-11-24). No recharge is added."
    }
   },
@@ -124,14 +123,14 @@
    "title": "Water-efficient commercial growth",
    "description": "Efficient offices and shops for 25 years of job growth (about 49,000 jobs), and the roughly 136,000 people who move in to fill them.",
    "levers": {
+    "population_suburb": 135800.0,
     "municipal_mgd": 0.245,
-    "impervious_acres": 6937,
-    "population": 135800.0
+    "impervious_acres": 6937
    },
    "basis": {
+    "population_suburb": "49,000 jobs x 2.77 residents per job (Pima County 2025 population 1,093,761 / about 394,600 jobs implied by OEO's +3,946 jobs at 0.5 %/yr). Decision 2026-11-24: E-3 brings its workers, housed in single family homes (suburban class).",
     "municipal_mgd": "49,000 jobs = Pima County's projected 0.5 %/yr job growth (AZ OEO 2024-26: +3,946 jobs/2 yr) held 25 years; x 200 sq ft per job (state office space standards 150-220); x 25 gal per 1,000 sq ft per day (efficient end of the published office range).",
-    "impervious_acres": "9.8 million sq ft at 0.3 floor-area ratio = 750 acres x 0.80 paved. Plus housing for the residents at single-family density (7.5 people and 0.35 paved per developed acre, as P-1): 6,337 acres.",
-    "population": "49,000 jobs x 2.77 residents per job (Pima County 2025 population 1,093,761 / about 394,600 jobs implied by OEO's +3,946 jobs at 0.5 %/yr). Decision 2026-11-24: E-3 brings its workers."
+    "impervious_acres": "9.8 million sq ft at 0.3 floor-area ratio = 750 acres x 0.80 paved. Plus housing for the residents at single-family density (7.5 people and 0.35 paved per developed acre, as P-1): 6,337 acres."
    }
   },
   {
@@ -189,11 +188,25 @@
    "basis": {
     "urban_safe_yield": "ADWR's Tucson AMA management goal of safe yield, groundwater pumping no greater than natural and artificial recharge (Fifth Management Plan, azwater.gov/ama/tucson), applied to the urban zone alone with its channel, mountain front and incidental recharge in each year. Ramps in over 25 years like every lever."
    }
+  },
+  {
+   "code": "W-4",
+   "type": "Water policy",
+   "vibe": "Good",
+   "title": "Conservation pricing",
+   "description": "The real price of water rises by half over 25 years, and households and businesses use less in response.",
+   "levers": {
+    "price_change": 0.5
+   },
+   "basis": {
+    "price_change": "A 50 percent real rise is a design choice (methodology, Demand, 2026-12-09). Use per person responds at the fitted or published price elasticity; Circle of Blue's survey shows Tucson's real bill at 100 gallons a day rising 44 percent over 2010 to 2014."
+   }
   }
  ],
  "leaves_out": [
-  "Who supplies new homes' water: every new resident draws groundwater at the same regional mix, though Tucson Water's supply is mostly Colorado River water.",
+  "Who supplies new homes' water: every new resident draws on the town's supply at the same mix, though Tucson Water's supply is mostly Colorado River water.",
   "Water used by power plants for data centers, which are mostly outside the basin.",
-  "Residents brought by data centers' jobs, which are a few hundred people."
+  "Residents brought by data centers' jobs, which are a few hundred people.",
+  "A conservation trend after 2024: use per person changes only with density class, temperature and price."
  ]
 }

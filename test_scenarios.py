@@ -47,11 +47,11 @@ def test_unknown_code_is_rejected():
 def test_ramp_is_linear_then_holds():
     ramp = scenarios.load()["ramp_years"]
     sched = scenarios.make_schedule(["P-1"])
-    full = sched(ramp)["population"]
+    full = sched(ramp)["population_suburb"]
     assert full == pytest.approx(500000)
-    assert sched(0)["population"] == 0
-    assert sched(1)["population"] == pytest.approx(full / ramp)
-    assert sched(ramp + 10)["population"] == pytest.approx(full)
+    assert sched(0)["population_suburb"] == 0
+    assert sched(1)["population_suburb"] == pytest.approx(full / ramp)
+    assert sched(ramp + 10)["population_suburb"] == pytest.approx(full)
 
 
 def test_hold_population_is_a_switch_not_ramped():

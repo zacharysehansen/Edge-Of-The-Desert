@@ -32,7 +32,6 @@ from pipeline.paths import GENERATED, ROOT
 
 BASE_YEARS = (2020, 2024)
 ENGINE_DATA = ROOT / "engine" / "groundwater_data.json"
-GPCD = 129.1                      # scenarios.json: the engine's gallons per person per day
 AF_PER_MGD = 1e6 * 365.25 / 325851.43
 PERMITTED_AVRA = {"CAVSARP FULL SCALE USF": None, "SOUTHERN AVRA VALLEY STORAGE AND RECOVERY (SAVSRP)": None}
 SAME_FT = 1.0
@@ -126,7 +125,6 @@ def main():
                  "wells_af": {"urban": float(town.urban), "river": float(town.river)}},
         "ag_share": (ag / ag.sum()).tolist(),
         "irrigation_af": ag.tolist(),
-        "af_per_person": GPCD * 365.25 / 325851.43,
         "af_per_mgd": AF_PER_MGD,
         "avra_permitted_af": permitted_avra(),
         "same_ft": SAME_FT,

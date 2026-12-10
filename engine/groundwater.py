@@ -24,7 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
-from engine import scenarios, wells, supply
+from engine import demand as dem, scenarios, wells, supply
 from engine.contract import OUTPUT_META, output_record
 from pipeline import budget as B
 
@@ -74,7 +74,8 @@ def inputs(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
     credits = 0.0
     recharge, pumping = np.zeros((len(years), 3)), np.zeros((len(years), 3))
     acct = {k: np.zeros(len(years)) for k in ("demand", "cap_delivered", "cap_used", "cap_stored",
-                                              "groundwater", "credits", "moved", "unmet")}
+                                              "groundwater", "credits", "moved", "unmet", "people", "gpcd")}
+    clim = dem.climate(future, drought, run_id)
     for t, year in enumerate(years):
         ch = np.array(d["base_channel_af"]) if year < START else channel[t - 1]
         rch = base_in + ch
@@ -82,8 +83,8 @@ def inputs(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
         if year >= START:
             i = year - START
             lv = sched(i)
-            demand = max(town["demand_af"] + lv["population"] * d["af_per_person"]
-                         + lv["municipal_mgd"] * d["af_per_mgd"], 0.0)
+            tw = dem.town(int(year), lv, clim["dtemp_f"][i], clim["drain_in"][i])
+            demand = max(town["demand_af"] * tw["ratio"] + lv["municipal_mgd"] * d["af_per_mgd"], 0.0)
             cap = supply.cap_delivery(future, drought, int(year))
             bank = lv["cap_bank_share"]
             sp = supply.allocate(demand, cap * (1 - bank), town["reclaimed_af"])
@@ -112,7 +113,7 @@ def inputs(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
             credits = max(credits - (sp.groundwater - unmet - moved), 0.0)
             for k, v in (("demand", demand), ("cap_delivered", cap), ("cap_used", cap_used),
                          ("cap_stored", stored), ("groundwater", sp.groundwater), ("credits", credits),
-                         ("moved", moved), ("unmet", unmet)):
+                         ("moved", moved), ("unmet", unmet), ("people", tw["people"]), ("gpcd", tw["gpcd"])):
                 acct[k][t] = v
         if (pmp < -1e-6).any():
             raise ValueError(f"{year}: the inputs ask for negative pumping {pmp.round()}")
