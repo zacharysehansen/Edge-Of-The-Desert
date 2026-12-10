@@ -26,7 +26,8 @@ from pipeline import demand_data as D
 from pipeline import fire_data as F
 from pipeline.paths import FIGURES, GENERATED, ROOT
 
-ENGINE_DATA = ROOT / "engine" / "fire_data.json"
+# the trees failed their test; the engine runs from the revision (pipeline/fire_revision_report.py)
+ENGINE_DATA = ROOT / "engine" / "fire_trees_data.json"
 FEATURES = ["housing", "vpd_kpa", "rain_winter_in"]
 MONOTONE = [1, 1, 1]
 BASE_YEARS = (2020, 2024)
@@ -127,11 +128,11 @@ def es_kpa(t_c: float) -> float:
     return 0.6108 * math.exp(17.27 * t_c / (t_c + 237.3))
 
 
-def figure(t: pd.DataFrame, r: pd.DataFrame, hist: pd.DataFrame, cuts: list[float]) -> None:
+def figure(t: pd.DataFrame, r: pd.DataFrame, hist: pd.DataFrame, cuts: list[float], name: str = "wildfire") -> None:
     cols = {"Tucson": "#c2410c", "Phoenix": "#7c3aed", "El Paso": "#0f766e", "Albuquerque": "#1d4ed8",
             "Las Vegas": "#6b7280", "Las Cruces": "#a16207"}
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(8, 3.4), gridspec_kw={"width_ratios": [1.4, 1]})
-    for city in CITY_ORDER:
+    for city in [c for c in CITY_ORDER if c in set(t.city)]:
         g = t[t.city == city]
         a1.plot(g.year, g.rate, color=cols[city], lw=1.4, label=city)
         p = r[r.city == city]
@@ -151,7 +152,7 @@ def figure(t: pd.DataFrame, r: pd.DataFrame, hist: pd.DataFrame, cuts: list[floa
     a2.legend(frameon=False, fontsize=7, ncol=2, loc="upper center", bbox_to_anchor=(0.5, -0.12))
     fig.tight_layout()
     FIGURES.mkdir(parents=True, exist_ok=True)
-    fig.savefig(FIGURES / "wildfire.pdf")
+    fig.savefig(FIGURES / f"{name}.pdf")
     plt.close(fig)
 
 
