@@ -1,0 +1,19 @@
+uace,name,census_name,pop,group,excluded,outside_us
+69184,Phoenix,"Phoenix--Mesa--Scottsdale, AZ",3976313,design,,0.0
+47995,Las Vegas,"Las Vegas--Henderson--Paradise, NV",2196623,design,,0.0
+88732,Tucson,"Tucson, AZ",875441,design,,0.0
+27253,El Paso,"El Paso, TX--NM",854584,excluded,outside the United States,0.1785
+01171,Albuquerque,"Albuquerque, NM",769837,design,,0.0
+69192,"Phoenix West--Goodyear--Avondale, AZ","Phoenix West--Goodyear--Avondale, AZ",419946,excluded,"overlaps Phoenix--Mesa--Scottsdale, AZ",0.0
+41347,"Indio--Palm Desert--Palm Springs, CA","Indio--Palm Desert--Palm Springs, CA",361075,development,,0.0
+67140,"Palmdale--Lancaster, CA","Palmdale--Lancaster, CA",359559,development,,0.0
+90541,"Victorville--Hesperia--Apple Valley, CA","Victorville--Hesperia--Apple Valley, CA",355816,sealed,,0.0
+47935,Las Cruces,"Las Cruces, NM",139338,design,,0.0
+98020,"Yuma, AZ--CA","Yuma, AZ--CA",135717,excluded,outside the United States,0.0315
+77446,"St. George, UT","St. George, UT",134109,development,,0.0
+26405,"El Centro, CA","El Centro, CA",74376,excluded,outside the United States,0.0471
+46747,"Lake Havasu City, AZ","Lake Havasu City, AZ",59017,development,,0.0
+54477,"Maricopa, AZ","Maricopa, AZ",57771,excluded,"overlaps Phoenix--Mesa--Scottsdale, AZ",0.0
+11431,"Bullhead City, AZ--NV","Bullhead City, AZ--NV",54396,sealed,,0.0
+81901,"Sierra Vista, AZ","Sierra Vista, AZ",54274,sealed,,0.0002
+14401,"Casa Grande, AZ","Casa Grande, AZ",50981,sealed,,0.0
