@@ -1,5 +1,5 @@
 {
- "_doc": "Scenario tokens from EoD_Scenarios.xlsx, translated into the stock-and-flow engine's levers. Values are at full strength; the engine ramps them in linearly over ramp_years, then holds. Every value is measured against business-as-usual. Levers: population_core and population_suburb (people added in apartments or in single family homes; demand per person by density class, methodology 'Demand'), gsi_outdoor_share (share of the added residents' outdoor use that harvested rain replaces), gsi_existing_share (share of the 2020-2024 residents' outdoor use that harvested rain replaces; W-5), price_change (real price of water, as a share of today's; W-4), impervious_acres (acres of new paved land), irrigation_mgd (farm/turf withdrawal change), municipal_mgd (municipal groundwater pumping change), hold_population (1 = cancel business-as-usual growth, population held at its 2020-2024 level), recharge_mgd (water put back underground; entered as negative municipal pumping so it does not touch the irrigated-greenness lever). cap_bank_share (share of the town's delivered CAP water left stored in Avra Valley each year instead of recovered; W-1), urban_safe_yield (1 = urban zone groundwater pumping held to that zone's channel, mountain front and incidental recharge; W-3).",
+ "_doc": "Scenario tokens from EoD_Scenarios.xlsx, translated into the stock-and-flow engine's levers. Values are at full strength; the engine ramps them in linearly over ramp_years, then holds. Every value is measured against business-as-usual. Levers: population_core and population_suburb (people added in apartments or in single family homes; demand per person by density class, methodology 'Demand'), gsi_outdoor_share (share of the added residents' outdoor use that harvested rain replaces), gsi_existing_share (share of the 2020-2024 residents' outdoor use that harvested rain replaces; W-5), heritage_release_mgd (reclaimed water released at the Heritage outfall, taken from the town's reclaimed supply; W-2), price_change (real price of water, as a share of today's; W-4), impervious_acres (acres of new paved land), irrigation_mgd (farm/turf withdrawal change), municipal_mgd (municipal groundwater pumping change), hold_population (1 = cancel business-as-usual growth, population held at its 2020-2024 level), recharge_mgd (water put back underground; entered as negative municipal pumping so it does not touch the irrigated-greenness lever). cap_bank_share (share of the town's delivered CAP water left stored in Avra Valley each year instead of recovered; W-1), urban_safe_yield (1 = urban zone groundwater pumping held to that zone's channel, mountain front and incidental recharge; W-3).",
  "ramp_years": 25,
  "horizon_years": 50,
  "scenarios": [
@@ -174,6 +174,19 @@
    },
    "basis": {
     "cap_bank_share": "Half of delivered CAP water is a design choice (methodology, First full run, 2026-12-09). Recharge in Avra Valley stays below the 190,000 AF/yr permitted at CAVSARP (75,000) and SAVSARP (115,000), ADWR underground storage facility data. Stored water earns long term storage credits less the 5 percent cut to the aquifer (A.R.S. 45-852.01, ADWR Credits and Accounting)."
+   }
+  },
+  {
+   "code": "W-2",
+   "type": "Water policy",
+   "vibe": "Good",
+   "title": "More treated wastewater to the Santa Cruz",
+   "description": "Tucson Water releases 4,000 gallons a minute of reclaimed water at the Heritage outfall downtown, so the river flows farther and recharges the aquifer, and the town pumps more groundwater in place of that reclaimed water.",
+   "levers": {
+    "heritage_release_mgd": 5.76
+   },
+   "basis": {
+    "heritage_release_mgd": "4,000 gallons a minute (5.76 MGD, about 6,450 acre feet a year), the highest monthly rate in the Heritage reach in the Living River record, which carried flow past Grant Road (Living River 2024, p. 11). Taken from the town's reclaimed water (methodology, River and native fish, 2026-12-09)."
    }
   },
   {

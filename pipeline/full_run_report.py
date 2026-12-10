@@ -101,6 +101,16 @@ def main():
             gi = G.run([c], f, False)["outputs"]["greenness"]
             biggest = max(biggest, max(abs(a - b) for a, b in zip(gi["index"], gi["bau_index"])))
     o += mac("GreenScenarioMax", f"{biggest:.1f}")
+    # river and fish (ticket 16)
+    for f in FUTURES:
+        b = res[(f, False, "")]
+        o += mac(f"RiverLast{TAG[f]}", f"{b['outputs']['river']['bau'][-1]:.1f}")
+        for code, key in (("W-2", "WTwo"), ("P-5", "PFive"), ("P-1", "POne")):
+            r = G.run([code], f, False)
+            o += mac(f"{key}River{TAG[f]}", f"{abs(r['outputs']['river']['final']['diff']):.1f}")
+        w2 = G.run(["W-2"], f, False)["outputs"]["urban_groundwater"]["final"]
+        o += mac(f"WTwoUrban{TAG[f]}", f"{abs(w2['diff']):.1f}")
+        o += mac(f"WTwoUrbanWay{TAG[f]}", "deeper" if w2["diff"] > 0 else "shallower")
     o += mac("PeopleFirst", f"{acc['people'][0]:,.0f}")
     o += mac("PeopleLast", f"{acc['people'][-1]:,.0f}")
     o += mac("PeoplePeak", f"{max(acc['people']):,.0f}")

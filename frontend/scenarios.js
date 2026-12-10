@@ -6,11 +6,17 @@
 const DECIMALS = {
   urban_groundwater: 0,
   recharge_groundwater: 0,
+  greenness: 3,
+  river: 1,
+  fish: 1,
 };
 // Short unit labels for the cards; the full unit is in each card's tooltip.
 const UNITS = {
   urban_groundwater: "ft deep",
   recharge_groundwater: "ft deep",
+  greenness: "NDVI",
+  river: "miles in June",
+  fish: "miles all year",
 };
 const GROUP_LABELS = { "Population growth": "Population", "Economic growth": "Economy" };
 
@@ -46,7 +52,8 @@ function showStatus(text) {
 // Lines from 2026 to 2100 for the scenario and business as usual, with the
 // range over the climate future's runs around the scenario. The server decides
 // each year's colour (engine/groundwater.py): green where the scenario is
-// better than business as usual, red where worse, neutral within one foot.
+// better than business as usual, red where worse, neutral within the output's
+// no change band (one foot, one greenness index point, a tenth of a mile).
 function sparkline(out, years) {
   const series = [out.scenario, out.bau, out.band_low ?? [], out.band_high ?? []].flat();
   let lo = Math.min(...series), hi = Math.max(...series);

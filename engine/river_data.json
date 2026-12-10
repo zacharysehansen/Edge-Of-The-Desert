@@ -1,0 +1,21 @@
+{
+ "_doc": "River and fish (pipeline/river_report.py). Miles flowing in mid June per reach; releases in acre feet a year.",
+ "reaches": {
+  "heritage": {
+   "miles0": 0.744,
+   "release0_af": 1120.0,
+   "length_miles": 6.0
+  },
+  "northwest": {
+   "miles0": 22.42,
+   "release0_af": 39800.0,
+   "length_miles": 23.0
+  }
+ },
+ "rest_class": {
+  "heritage": "dry",
+  "northwest": "wet"
+ },
+ "recharge_per_af_cortaro": 0.4865287500184657,
+ "w2_release_af": 6452.020173733778
+}

@@ -24,7 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
-from engine import demand as dem, greenness as green, scenarios, wells, supply
+from engine import demand as dem, greenness as green, river as riv, scenarios, wells, supply
 from engine.contract import OUTPUT_META, output_record
 from pipeline import budget as B
 
@@ -35,6 +35,11 @@ NOTE = ("From a groundwater budget that failed its held out test, used as a stan
         "Read the direction and relative size, not the feet.")
 GREEN_NOTE = ("Mean summer NDVI over the town, from a model fitted on six desert cities. "
               "Water use, paving and climate move it; tree canopy is held at today's.")
+RIVER_NOTE = ("Miles of the Santa Cruz flowing in mid June below the Heritage and Agua Nueva outfalls, "
+              "in proportion to the treated water released (Living River 2020 to 2024 as today).")
+FISH_NOTE = ("Miles flowing all year, where Gila topminnow and longfin dace have returned. "
+             "A reach that flows in June flows all year, so this equals the June flowing miles.")
+RIVER_SAME_MILES = 0.1
 ZI = {z: i for i, z in enumerate(B.ZONES)}
 
 
@@ -76,7 +81,8 @@ def inputs(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
     credits = 0.0
     recharge, pumping = np.zeros((len(years), 3)), np.zeros((len(years), 3))
     acct = {k: np.zeros(len(years)) for k in ("demand", "cap_delivered", "cap_used", "cap_stored",
-                                              "groundwater", "credits", "moved", "unmet", "people", "gpcd", "ndvi")}
+                                              "groundwater", "credits", "moved", "unmet", "people", "gpcd", "ndvi",
+                                              "river_miles", "fish_miles", "heritage_release")}
     clim = dem.climate(future, drought, run_id)
     gclim = green.climate(future, drought, run_id)
     for t, year in enumerate(years):
@@ -90,7 +96,10 @@ def inputs(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
             demand = max(town["demand_af"] * tw["ratio"] + lv["municipal_mgd"] * d["af_per_mgd"], 0.0)
             cap = supply.cap_delivery(future, drought, int(year))
             bank = lv["cap_bank_share"]
-            sp = supply.allocate(demand, cap * (1 - bank), town["reclaimed_af"])
+            # W-2 releases reclaimed water at the Heritage outfall; the town has that much less to use
+            heritage = min(lv["heritage_release_mgd"] * d["af_per_mgd"], town["reclaimed_af"])
+            rv = riv.town(tw["people"] / dem.load()["population0"], heritage)
+            sp = supply.allocate(demand, cap * (1 - bank), town["reclaimed_af"] - heritage)
             cap_used = sp.cap_used
             stored = cap - cap_used
             rch[ZI["recharge"]] += min(cap, d["avra_permitted_af"]) - s0.cap_delivered
@@ -100,6 +109,7 @@ def inputs(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
             pmp += np.maximum((sp.groundwater - s0.groundwater) * share, -wells)
             pmp += np.maximum(lv["irrigation_mgd"] * d["af_per_mgd"] * ag, -np.array(d["irrigation_af"]))
             rch[ZI["urban"]] += lv["recharge_mgd"] * d["af_per_mgd"]
+            rch[ZI["river"]] += rv["recharge_change_af"]
             credits += stored * (1 - cut)
             moved = unmet = 0.0
             if lv["urban_safe_yield"] > 0:
@@ -118,7 +128,9 @@ def inputs(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
                                            gclim["summer_rain_ratio"][i], gclim["winter_rain_ratio"][i]))
             for k, v in (("demand", demand), ("cap_delivered", cap), ("cap_used", cap_used),
                          ("cap_stored", stored), ("groundwater", sp.groundwater), ("credits", credits),
-                         ("moved", moved), ("unmet", unmet), ("people", tw["people"]), ("gpcd", tw["gpcd"]), ("ndvi", ndvi)):
+                         ("moved", moved), ("unmet", unmet), ("people", tw["people"]), ("gpcd", tw["gpcd"]), ("ndvi", ndvi),
+                         ("river_miles", rv["miles"]), ("fish_miles", rv["fish_miles"]),
+                         ("heritage_release", heritage)):
                 acct[k][t] = v
         if (pmp < -1e-6).any():
             raise ValueError(f"{year}: the inputs ask for negative pumping {pmp.round()}")
@@ -155,25 +167,31 @@ def _wells(zone, years, line, base, d) -> dict:
                            "bau": wells.first_year_past(years, bu["share"], head)}}
 
 
-def _greenness(scen, bau, runs, rep, years) -> dict:
-    """Urban greenness (NDVI) under the scenario and business as usual; under one index point is no change."""
-    meta = OUTPUT_META["greenness"]
-    line, base = scen[rep]["accounts"]["ndvi"], bau[rep]["accounts"]["ndvi"]
-    allr = np.array([scen[r]["accounts"]["ndvi"] for r in runs])
+def _series(key, acct_key, scen, bau, runs, rep, years, same, note) -> dict:
+    """An output kept in the accounts (higher is better), scenario against business as usual."""
+    meta = OUTPUT_META[key]
+    line, base = scen[rep]["accounts"][acct_key], bau[rep]["accounts"][acct_key]
+    allr = np.array([scen[r]["accounts"][acct_key] for r in runs])
     lo, hi = allr.min(axis=0), allr.max(axis=0)
     span = (float(min(lo.min(), base.min())), float(max(hi.max(), base.max())))
-    same = green.load()["ndvi0"] / 100.0
     verdicts = [_verdict(-(a - b), "lower", same) for a, b in zip(line, base)]
-    records = [dict(output_record("greenness", float(v), display_min=span[0], display_max=span[1],
+    records = [dict(output_record(key, float(v), display_min=span[0], display_max=span[1],
                                   band_low=float(l), band_high=float(h)), year=int(y))
                for y, v, l, h in zip(years, line, lo, hi)]
     return {"label": meta["label"], "unit": meta["unit"], "better": meta["better"],
             "scenario": line.tolist(), "bau": base.tolist(), "band_low": lo.tolist(), "band_high": hi.tolist(),
-            "index": [green.index(v) for v in line], "bau_index": [green.index(v) for v in base],
             "verdicts": verdicts,
             "final": {"scenario": float(line[-1]), "bau": float(base[-1]), "diff": float(line[-1] - base[-1]),
                       "verdict": verdicts[-1]},
-            "note": GREEN_NOTE, "records": records}
+            "note": note, "records": records}
+
+
+def _greenness(scen, bau, runs, rep, years) -> dict:
+    """Urban greenness (NDVI); under one index point is no change."""
+    out = _series("greenness", "ndvi", scen, bau, runs, rep, years, green.load()["ndvi0"] / 100.0, GREEN_NOTE)
+    out["index"] = [green.index(v) for v in out["scenario"]]
+    out["bau_index"] = [green.index(v) for v in out["bau"]]
+    return out
 
 
 def run(codes: list[str], future: str = "middle", drought: bool = False) -> dict:
@@ -207,6 +225,8 @@ def run(codes: list[str], future: str = "middle", drought: bool = False) -> dict
             "wells": _wells(zone, years, line, base, d),
         }
     outputs["greenness"] = _greenness(scen, bau, runs, rep, years)
+    outputs["river"] = _series("river", "river_miles", scen, bau, runs, rep, years, RIVER_SAME_MILES, RIVER_NOTE)
+    outputs["fish"] = _series("fish", "fish_miles", scen, bau, runs, rep, years, RIVER_SAME_MILES, FISH_NOTE)
     acct = scen[rep]["accounts"]
     return {"years": years.tolist(), "climate_future": future, "megadrought": drought,
             "codes": codes, "representative_run": rep, "outputs": outputs,
