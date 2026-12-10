@@ -53,10 +53,15 @@ def town(year: int, levers: dict, dtemp_f: float = 0.0, drain_in: float = 0.0) -
         raise ValueError("a class cannot have fewer than zero people")
     per = {k: d["business_gpcd"] + d["res_gpcd"][k] for k in CLASSES}
     gallons = sum(people[k] * per[k] for k in CLASSES)
-    # green stormwater infrastructure replaces part of the outdoor use of the residents it serves
-    gsi = levers.get("gsi_outdoor_share", 0.0)
-    gallons -= sum(gsi * added[k] * (d["res_gpcd"][k] - d["floor_gpcd"]) for k in CLASSES)
+    # green stormwater infrastructure replaces part of the outdoor use of the residents it serves:
+    # gsi_outdoor_share for added residents, gsi_existing_share for those of 2020 to 2024 (W-5)
+    outdoor = {k: d["res_gpcd"][k] - d["floor_gpcd"] for k in CLASSES}
+    gsi_new, gsi_old = levers.get("gsi_outdoor_share", 0.0), levers.get("gsi_existing_share", 0.0)
+    harvested = sum((gsi_new * added[k] + gsi_old * n0 * d["mix"][k]) * outdoor[k] for k in CLASSES)
+    gallons -= harvested
     total = sum(people.values())
-    gallons = max(gallons * factor(dtemp_f, drain_in, levers.get("price_change", 0.0)),
-                  total * (d["business_gpcd"] + d["floor_gpcd"]))
-    return {"people": total, "gpcd": gallons / total, "ratio": gallons / (n0 * d["gpcd0"])}
+    f = factor(dtemp_f, drain_in, levers.get("price_change", 0.0))
+    gallons = max(gallons * f, total * (d["business_gpcd"] + d["floor_gpcd"]))
+    # harvested rain still waters landscape, so greenness sees it as water use (methodology, Greenness)
+    return {"people": total, "gpcd": gallons / total, "ratio": gallons / (n0 * d["gpcd0"]),
+            "green_gpcd": (gallons + harvested * f) / total}

@@ -1,5 +1,5 @@
 {
- "_doc": "Scenario tokens from EoD_Scenarios.xlsx, translated into the stock-and-flow engine's levers. Values are at full strength; the engine ramps them in linearly over ramp_years, then holds. Every value is measured against business-as-usual. Levers: population_core and population_suburb (people added in apartments or in single family homes; demand per person by density class, methodology 'Demand'), gsi_outdoor_share (share of the added residents' outdoor use that harvested rain replaces), price_change (real price of water, as a share of today's; W-4), impervious_acres (acres of new paved land), irrigation_mgd (farm/turf withdrawal change), municipal_mgd (municipal groundwater pumping change), hold_population (1 = cancel business-as-usual growth, population held at its 2020-2024 level), recharge_mgd (water put back underground; entered as negative municipal pumping so it does not touch the irrigated-greenness lever). cap_bank_share (share of the town's delivered CAP water left stored in Avra Valley each year instead of recovered; W-1), urban_safe_yield (1 = urban zone groundwater pumping held to that zone's channel, mountain front and incidental recharge; W-3).",
+ "_doc": "Scenario tokens from EoD_Scenarios.xlsx, translated into the stock-and-flow engine's levers. Values are at full strength; the engine ramps them in linearly over ramp_years, then holds. Every value is measured against business-as-usual. Levers: population_core and population_suburb (people added in apartments or in single family homes; demand per person by density class, methodology 'Demand'), gsi_outdoor_share (share of the added residents' outdoor use that harvested rain replaces), gsi_existing_share (share of the 2020-2024 residents' outdoor use that harvested rain replaces; W-5), price_change (real price of water, as a share of today's; W-4), impervious_acres (acres of new paved land), irrigation_mgd (farm/turf withdrawal change), municipal_mgd (municipal groundwater pumping change), hold_population (1 = cancel business-as-usual growth, population held at its 2020-2024 level), recharge_mgd (water put back underground; entered as negative municipal pumping so it does not touch the irrigated-greenness lever). cap_bank_share (share of the town's delivered CAP water left stored in Avra Valley each year instead of recovered; W-1), urban_safe_yield (1 = urban zone groundwater pumping held to that zone's channel, mountain front and incidental recharge; W-3).",
  "ramp_years": 25,
  "horizon_years": 50,
  "scenarios": [
@@ -200,6 +200,19 @@
    },
    "basis": {
     "price_change": "A 50 percent real rise is a design choice (methodology, Demand, 2026-12-09). Use per person responds at the fitted or published price elasticity; Circle of Blue's survey shows Tucson's real bill at 100 gallons a day rising 44 percent over 2010 to 2014."
+   }
+  },
+  {
+   "code": "W-5",
+   "type": "Water policy",
+   "vibe": "Good",
+   "title": "Rainwater harvesting and green stormwater infrastructure",
+   "description": "Homes that already exist add rain barrels, cisterns and street basins, so harvested rain waters half the yards of one in five residents.",
+   "levers": {
+    "gsi_existing_share": 0.1
+   },
+   "basis": {
+    "gsi_existing_share": "Half of the outdoor use of one in five residents of 2020 to 2024 (0.5 x 0.2). Half is the share used for new homes (P-3, P-4); one in five is a design choice (methodology, Greenness, 2026-12-09). Harvested rain still waters landscape, so greenness counts it as water use."
    }
   }
  ],

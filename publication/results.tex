@@ -246,6 +246,22 @@ In business as usual the town's demand rises from \RunDemandFirstMiddle{} acre f
 \label{fig:demand}
 \end{figure}
 
+\subsection{Greenness (December 9, 2026)}
+\label{sec:greenness}
+
+The fit follows the rule in the methodology. All \GrnRows{} city years from 1986 to 2024 had enough clear Landsat observations, so none was dropped (Figure~\ref{fig:greenness}). Tucson's mean summer NDVI was \GrnTucsonFirst{} in 1986 and \GrnTucsonLast{} in 2024, and \GrnTucsonNdvi{} on average over 2020 to 2024, when \GrnTucsonImpervious{} percent of its urban area was impervious and \GrnTucsonCanopy{} percent was under tree canopy. Greenness fell in El Paso from \GrnElPasoFirst{} to \GrnElPasoLast{}, in Las Cruces from \GrnLasCrucesFirst{} to \GrnLasCrucesLast{} and in Phoenix from \GrnPhoenixFirst{} to \GrnPhoenixLast{}, and held near \GrnLasVegasLast{} in Las Vegas, the least green of the six.
+
+Left out one city at a time, the model predicted yearly change in greenness with a root mean square error of \GrnAllModel{} over all \GrnChanges{} changes, against \GrnAllNoChange{} for a forecast of no change. It beat no change in \GrnCitiesBeaten{} of the six cities, Albuquerque (\GrnAlbuquerqueModel{} against \GrnAlbuquerqueNoChange{}), Las Cruces (\GrnLasCrucesModel{} against \GrnLasCrucesNoChange{}), Phoenix (\GrnPhoenixModel{} against \GrnPhoenixNoChange{}) and Tucson (\GrnTucsonModel{} against \GrnTucsonNoChange{}), and lost in El Paso (\GrnElPasoModel{} against \GrnElPasoNoChange{}) and Las Vegas (\GrnLasVegasModel{} against \GrnLasVegasNoChange{}). The model therefore \GrnPasses{} its test, by a small margin. Its skill comes from weather. At Tucson's 2020 to 2024 inputs, halving summer rain changes NDVI by \GrnProbeSummerRainHalf{}, halving winter rain by \GrnProbeWinterRainHalf{} and a summer 3 degrees Fahrenheit warmer by \GrnProbeWarmer{}. Water use per person 20 percent lower or higher changes it by \GrnProbeWaterLow{} and \GrnProbeWaterHigh{}, and 30 percent more impervious area or 50 percent more tree canopy changes it by \GrnProbePaving{} and \GrnProbeCanopy{}. Across the six cities water use, paving and canopy changed slowly and together with each city's growth, so the trees found little in them that weather did not already explain, and trees do not extend a trend past the values they were fitted on.
+
+In the engine, greenness in business as usual ends 2100 at an index of \RunGreenLastDry{} in the dry future, \RunGreenLastMiddle{} in the middle future and \RunGreenLastWet{} in the wet future, where 100 is the 2020 to 2024 mean, and moves from year to year with each run's rain. No scenario moves the index by more than \RunGreenScenarioMax{} points in any year, below the one point the exhibit shows as a change, so greenness on the table answers to the climate dial and not to the scenarios. Conservation pricing lowers it slightly, and rainwater harvesting leaves it unchanged by construction while cutting demand by \RunWFiveDemandMiddle{} acre feet a year by 2100 in the middle future and leaving the city \RunWFiveUrbanMiddle{} feet shallower than business as usual in the dry and middle futures. Turf on golf courses is counted by ADWR as industrial water and is not in water use per person, so retiring golf courses does not change greenness in the model.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\linewidth]{figures/greenness.pdf}
+\caption{Mean summer NDVI over each city's 2020 Census urban area, 1986 to 2024 (solid), and the model's prediction for each city when it was left out of the fit (dashed).}
+\label{fig:greenness}
+\end{figure}
+
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\linewidth]{figures/levels_by_zone.pdf}

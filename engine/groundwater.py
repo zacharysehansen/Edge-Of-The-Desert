@@ -24,7 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
-from engine import demand as dem, scenarios, wells, supply
+from engine import demand as dem, greenness as green, scenarios, wells, supply
 from engine.contract import OUTPUT_META, output_record
 from pipeline import budget as B
 
@@ -33,6 +33,8 @@ OUTPUTS = {"urban_groundwater": "urban", "recharge_groundwater": "recharge"}
 START = 2026
 NOTE = ("From a groundwater budget that failed its held out test, used as a stand in. "
         "Read the direction and relative size, not the feet.")
+GREEN_NOTE = ("Mean summer NDVI over the town, from a model fitted on six desert cities. "
+              "Water use, paving and climate move it; tree canopy is held at today's.")
 ZI = {z: i for i, z in enumerate(B.ZONES)}
 
 
@@ -74,8 +76,9 @@ def inputs(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
     credits = 0.0
     recharge, pumping = np.zeros((len(years), 3)), np.zeros((len(years), 3))
     acct = {k: np.zeros(len(years)) for k in ("demand", "cap_delivered", "cap_used", "cap_stored",
-                                              "groundwater", "credits", "moved", "unmet", "people", "gpcd")}
+                                              "groundwater", "credits", "moved", "unmet", "people", "gpcd", "ndvi")}
     clim = dem.climate(future, drought, run_id)
+    gclim = green.climate(future, drought, run_id)
     for t, year in enumerate(years):
         ch = np.array(d["base_channel_af"]) if year < START else channel[t - 1]
         rch = base_in + ch
@@ -111,9 +114,11 @@ def inputs(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
                 pmp[ZI["recharge"]] += moved
             # town wells beyond CAP and reclaimed water draw credits on paper
             credits = max(credits - (sp.groundwater - unmet - moved), 0.0)
+            ndvi = green.ndvi(green.inputs(lv, tw["green_gpcd"], gclim["dtemp_f"][i],
+                                           gclim["summer_rain_ratio"][i], gclim["winter_rain_ratio"][i]))
             for k, v in (("demand", demand), ("cap_delivered", cap), ("cap_used", cap_used),
                          ("cap_stored", stored), ("groundwater", sp.groundwater), ("credits", credits),
-                         ("moved", moved), ("unmet", unmet), ("people", tw["people"]), ("gpcd", tw["gpcd"])):
+                         ("moved", moved), ("unmet", unmet), ("people", tw["people"]), ("gpcd", tw["gpcd"]), ("ndvi", ndvi)):
                 acct[k][t] = v
         if (pmp < -1e-6).any():
             raise ValueError(f"{year}: the inputs ask for negative pumping {pmp.round()}")
@@ -150,6 +155,27 @@ def _wells(zone, years, line, base, d) -> dict:
                            "bau": wells.first_year_past(years, bu["share"], head)}}
 
 
+def _greenness(scen, bau, runs, rep, years) -> dict:
+    """Urban greenness (NDVI) under the scenario and business as usual; under one index point is no change."""
+    meta = OUTPUT_META["greenness"]
+    line, base = scen[rep]["accounts"]["ndvi"], bau[rep]["accounts"]["ndvi"]
+    allr = np.array([scen[r]["accounts"]["ndvi"] for r in runs])
+    lo, hi = allr.min(axis=0), allr.max(axis=0)
+    span = (float(min(lo.min(), base.min())), float(max(hi.max(), base.max())))
+    same = green.load()["ndvi0"] / 100.0
+    verdicts = [_verdict(-(a - b), "lower", same) for a, b in zip(line, base)]
+    records = [dict(output_record("greenness", float(v), display_min=span[0], display_max=span[1],
+                                  band_low=float(l), band_high=float(h)), year=int(y))
+               for y, v, l, h in zip(years, line, lo, hi)]
+    return {"label": meta["label"], "unit": meta["unit"], "better": meta["better"],
+            "scenario": line.tolist(), "bau": base.tolist(), "band_low": lo.tolist(), "band_high": hi.tolist(),
+            "index": [green.index(v) for v in line], "bau_index": [green.index(v) for v in base],
+            "verdicts": verdicts,
+            "final": {"scenario": float(line[-1]), "bau": float(base[-1]), "diff": float(line[-1] - base[-1]),
+                      "verdict": verdicts[-1]},
+            "note": GREEN_NOTE, "records": records}
+
+
 def run(codes: list[str], future: str = "middle", drought: bool = False) -> dict:
     """Scenario against business as usual under the same climate runs."""
     scenarios.check_combination(codes)
@@ -180,6 +206,7 @@ def run(codes: list[str], future: str = "middle", drought: bool = False) -> dict
             "note": NOTE, "records": records,
             "wells": _wells(zone, years, line, base, d),
         }
+    outputs["greenness"] = _greenness(scen, bau, runs, rep, years)
     acct = scen[rep]["accounts"]
     return {"years": years.tolist(), "climate_future": future, "megadrought": drought,
             "codes": codes, "representative_run": rep, "outputs": outputs,

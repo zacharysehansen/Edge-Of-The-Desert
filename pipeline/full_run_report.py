@@ -13,7 +13,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from engine import groundwater as G  # noqa: E402
+from engine import groundwater as G, scenarios  # noqa: E402
 from pipeline.paths import FIGURES, GENERATED  # noqa: E402
 
 FUTURES = ("dry", "middle", "wet")
@@ -86,10 +86,21 @@ def main():
         o += mac(f"GpcdLast{TAG[f]}", f"{acc['gpcd'][-1]:.0f}")
         o += mac(f"GroundwaterLast{TAG[f]}", f"{acc['groundwater'][-1]:,.0f}")
         base = b["outputs"]["urban_groundwater"]["final"]["scenario"]
-        for code, key in (("P-1", "POne"), ("P-2", "PTwo"), ("P-5", "PFive"), ("W-4", "WFour")):
+        for code, key in (("P-1", "POne"), ("P-2", "PTwo"), ("P-5", "PFive"), ("W-4", "WFour"), ("W-5", "WFive")):
             r = G.run([code], f, False)
             o += mac(f"{key}Urban{TAG[f]}", f"{abs(r['outputs']['urban_groundwater']['final']['scenario'] - base):.0f}")
             o += mac(f"{key}Demand{TAG[f]}", f"{abs(r['accounts']['demand'][-1] - acc['demand'][-1]):,.0f}")
+    # greenness (ticket 14): business as usual's index in 2100 and the largest scenario effect on it
+    codes = [sc["code"] for sc in scenarios.scenario_list()]
+    biggest = 0.0
+    for f in FUTURES:
+        g = res[(f, False, "")]["outputs"]["greenness"]
+        o += mac(f"GreenLast{TAG[f]}", f"{g['bau_index'][-1]:.0f}")
+        o += mac(f"GreenMin{TAG[f]}", f"{min(g['bau_index']):.0f}")
+        for c in codes:
+            gi = G.run([c], f, False)["outputs"]["greenness"]
+            biggest = max(biggest, max(abs(a - b) for a, b in zip(gi["index"], gi["bau_index"])))
+    o += mac("GreenScenarioMax", f"{biggest:.1f}")
     o += mac("PeopleFirst", f"{acc['people'][0]:,.0f}")
     o += mac("PeopleLast", f"{acc['people'][-1]:,.0f}")
     o += mac("PeoplePeak", f"{max(acc['people']):,.0f}")
