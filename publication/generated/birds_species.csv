@@ -1,0 +1,203 @@
+species,common,family,riparian
+Accipiter striatus,Sharp-shinned Hawk,Accipitridae,False
+Actitis macularius,Spotted Sandpiper,Scolopacidae,True
+Aechmophorus clarkii,Clark's Grebe,Podicipedidae,True
+Aechmophorus occidentalis,Western Grebe,Podicipedidae,True
+Aeronautes saxatalis,White-throated Swift,Apodidae,False
+Agelaius phoeniceus,Red-winged Blackbird,Icteridae,False
+Aimophila ruficeps,Rufous-crowned Sparrow,Passerellidae,False
+Aix sponsa,Wood Duck,Anatidae,True
+Amphispiza bilineata,Black-throated Sparrow,Passerellidae,False
+Anas acuta,Northern Pintail,Anatidae,True
+Anas crecca,Green-winged Teal,Anatidae,True
+Anas diazi,Mexican Duck,Anatidae,True
+Anas platyrhynchos,Mallard,Anatidae,True
+Anser caerulescens,Snow Goose,Anatidae,True
+Anthus rubescens,American Pipit,Motacillidae,False
+Aphelocoma woodhouseii,Woodhouse's Scrub-Jay,Corvidae,False
+Archilochus alexandri,Black-chinned Hummingbird,Trochilidae,False
+Ardea alba,Great Egret,Ardeidae,True
+Ardea herodias,Great Blue Heron,Ardeidae,True
+Ardea ibis,Western Cattle-Egret,Ardeidae,True
+Astur cooperii,Cooper's Hawk,Accipitridae,False
+Athene cunicularia,Burrowing Owl,Strigidae,False
+Auriparus flaviceps,Verdin,Remizidae,False
+Aythya affinis,Lesser Scaup,Anatidae,True
+Aythya americana,Redhead,Anatidae,True
+Aythya collaris,Ring-necked Duck,Anatidae,True
+Baeolophus ridgwayi,Juniper Titmouse,Paridae,False
+Bombycilla cedrorum,Cedar Waxwing,Bombycillidae,False
+Botaurus exilis,Least Bittern,Ardeidae,True
+Branta canadensis,Canada Goose,Anatidae,True
+Bubo virginianus,Great Horned Owl,Strigidae,False
+Bucephala albeola,Bufflehead,Anatidae,True
+Bucephala clangula,Common Goldeneye,Anatidae,True
+Buteo jamaicensis,Red-tailed Hawk,Accipitridae,False
+Buteo lineatus,Red-shouldered Hawk,Accipitridae,False
+Buteo plagiatus,Gray Hawk,Accipitridae,False
+Buteo swainsoni,Swainson's Hawk,Accipitridae,False
+Buteogallus anthracinus,Common Black Hawk,Accipitridae,False
+Butorides virescens,Green Heron,Ardeidae,True
+Calidris mauri,Western Sandpiper,Scolopacidae,True
+Calidris minutilla,Least Sandpiper,Scolopacidae,True
+Callipepla gambelii,Gambel's Quail,Odontophoridae,False
+Callipepla squamata,Scaled Quail,Odontophoridae,False
+Calypte anna,Anna's Hummingbird,Trochilidae,False
+Calypte costae,Costa's Hummingbird,Trochilidae,False
+Campylorhynchus brunneicapillus,Cactus Wren,Troglodytidae,False
+Cardellina pusilla,Wilson's Warbler,Parulidae,True
+Cardinalis cardinalis,Northern Cardinal,Cardinalidae,False
+Cardinalis sinuatus,Pyrrhuloxia,Cardinalidae,False
+Cathartes aura,Turkey Vulture,Cathartidae,False
+Catharus guttatus,Hermit Thrush,Turdidae,False
+Catherpes mexicanus,Canyon Wren,Troglodytidae,False
+Charadrius vociferus,Killdeer,Charadriidae,True
+Chlidonias niger,Black Tern,Laridae,False
+Chondestes grammacus,Lark Sparrow,Passerellidae,False
+Chordeiles acutipennis,Lesser Nighthawk,Caprimulgidae,False
+Circus hudsonius,Northern Harrier,Accipitridae,False
+Cistothorus paludicola,Western Marsh Wren,Troglodytidae,False
+Colaptes auratus,Northern Flicker,Picidae,False
+Colaptes chrysoides,Gilded Flicker,Picidae,False
+Columbina inca,Inca Dove,Columbidae,False
+Contopus cooperi,Olive-sided Flycatcher,Tyrannidae,False
+Contopus sordidulus,Western Wood-Pewee,Tyrannidae,False
+Coragyps atratus,Black Vulture,Cathartidae,False
+Corthylio calendula,Ruby-crowned Kinglet,Regulidae,False
+Corvus brachyrhynchos,American Crow,Corvidae,False
+Corvus corax,Common Raven,Corvidae,False
+Corvus cryptoleucus,Chihuahuan Raven,Corvidae,False
+Cynanthus latirostris,Broad-billed Hummingbird,Trochilidae,False
+Dryobates pubescens,Downy Woodpecker,Picidae,False
+Dryobates scalaris,Ladder-backed Woodpecker,Picidae,False
+Egretta thula,Snowy Egret,Ardeidae,True
+Empidonax difficilis,Western Flycatcher,Tyrannidae,False
+Empidonax hammondii,Hammond's Flycatcher,Tyrannidae,False
+Empidonax oberholseri,Dusky Flycatcher,Tyrannidae,False
+Empidonax traillii,Willow Flycatcher,Tyrannidae,False
+Empidonax wrightii,Gray Flycatcher,Tyrannidae,False
+Eremophila alpestris,Horned Lark,Alaudidae,False
+Euphagus cyanocephalus,Brewer's Blackbird,Icteridae,False
+Falco peregrinus,Peregrine Falcon,Falconidae,False
+Falco sparverius,American Kestrel,Falconidae,False
+Fulica americana,American Coot,Rallidae,True
+Gallinago delicata,Wilson's Snipe,Scolopacidae,True
+Gallinula galeata,Common Gallinule,Rallidae,True
+Geococcyx californianus,Greater Roadrunner,Cuculidae,False
+Geothlypis tolmiei,MacGillivray's Warbler,Parulidae,False
+Geothlypis trichas,Common Yellowthroat,Parulidae,True
+Haemorhous cassinii,Cassin's Finch,Fringillidae,False
+Haemorhous mexicanus,House Finch,Fringillidae,False
+Haliaeetus leucocephalus,Bald Eagle,Accipitridae,False
+Himantopus mexicanus,Black-necked Stilt,Recurvirostridae,True
+Hirundo rustica,Barn Swallow,Hirundinidae,False
+Icteria virens,Yellow-breasted Chat,Icteridae,False
+Icterus bullockii,Bullock's Oriole,Icteridae,False
+Icterus cucullatus,Hooded Oriole,Icteridae,False
+Icterus parisorum,Scott's Oriole,Icteridae,False
+Ictinia mississippiensis,Mississippi Kite,Accipitridae,False
+Junco hyemalis,Dark-eyed Junco,Passerellidae,False
+Larus delawarensis,Ring-billed Gull,Laridae,False
+Leiothlypis celata,Orange-crowned Warbler,Parulidae,False
+Leiothlypis luciae,Lucy's Warbler,Parulidae,False
+Leiothlypis virginiae,Virginia's Warbler,Parulidae,False
+Leuconotopicus villosus,Hairy Woodpecker,Picidae,False
+Limnodromus scolopaceus,Long-billed Dowitcher,Scolopacidae,True
+Loxia curvirostra,Red Crossbill,Fringillidae,False
+Mareca americana,American Wigeon,Anatidae,True
+Mareca strepera,Gadwall,Anatidae,True
+Megaceryle alcyon,Belted Kingfisher,Alcedinidae,True
+Melanerpes formicivorus,Acorn Woodpecker,Picidae,False
+Melanerpes uropygialis,Gila Woodpecker,Picidae,False
+Melospiza lincolnii,Lincoln's Sparrow,Passerellidae,False
+Melospiza melodia,Song Sparrow,Passerellidae,True
+Melozone aberti,Abert's Towhee,Passerellidae,False
+Melozone fusca,Canyon Towhee,Passerellidae,False
+Mimus polyglottos,Northern Mockingbird,Mimidae,False
+Molothrus aeneus,Bronzed Cowbird,Icteridae,False
+Molothrus ater,Brown-headed Cowbird,Icteridae,False
+Myiarchus cinerascens,Ash-throated Flycatcher,Tyrannidae,False
+Myiarchus tyrannulus,Brown-crested Flycatcher,Tyrannidae,False
+Nannopterum auritum,Double-crested Cormorant,Phalacrocoracidae,False
+Nannopterum brasilianum,Neotropic Cormorant,Phalacrocoracidae,False
+Nycticorax nycticorax,Black-crowned Night Heron,Ardeidae,True
+Oxyura jamaicensis,Ruddy Duck,Anatidae,True
+Pandion haliaetus,Osprey,Pandionidae,False
+Parabuteo unicinctus,Harris's Hawk,Accipitridae,False
+Passerculus sandwichensis,Savannah Sparrow,Passerellidae,False
+Passerina amoena,Lazuli Bunting,Cardinalidae,False
+Passerina caerulea,Blue Grosbeak,Cardinalidae,False
+Passerina ciris,Painted Bunting,Cardinalidae,False
+Passerina cyanea,Indigo Bunting,Cardinalidae,False
+Petrochelidon fulva,Cave Swallow,Hirundinidae,False
+Petrochelidon pyrrhonota,Cliff Swallow,Hirundinidae,False
+Peucaea carpalis,Rufous-winged Sparrow,Passerellidae,False
+Phainopepla nitens,Phainopepla,Ptiliogonatidae,False
+Phalaropus lobatus,Red-necked Phalarope,Scolopacidae,True
+Phalaropus tricolor,Wilson's Phalarope,Scolopacidae,True
+Pheucticus melanocephalus,Black-headed Grosbeak,Cardinalidae,False
+Pipilo chlorurus,Green-tailed Towhee,Passerellidae,False
+Pipilo maculatus,Spotted Towhee,Passerellidae,False
+Piranga ludoviciana,Western Tanager,Cardinalidae,False
+Piranga rubra,Summer Tanager,Cardinalidae,False
+Plegadis chihi,White-faced Ibis,Threskiornithidae,True
+Podiceps auritus,Horned Grebe,Podicipedidae,True
+Podiceps nigricollis,Eared Grebe,Podicipedidae,True
+Podilymbus podiceps,Pied-billed Grebe,Podicipedidae,True
+Poecile atricapillus,Black-capped Chickadee,Paridae,False
+Polioptila caerulea,Blue-gray Gnatcatcher,Polioptilidae,False
+Polioptila melanura,Black-tailed Gnatcatcher,Polioptilidae,False
+Pooecetes gramineus,Vesper Sparrow,Passerellidae,False
+Porzana carolina,Sora,Rallidae,True
+Progne subis,Purple Martin,Hirundinidae,False
+Psaltriparus minimus,Bushtit,Aegithalidae,False
+Pyrocephalus rubinus,Vermilion Flycatcher,Tyrannidae,False
+Quiscalus mexicanus,Great-tailed Grackle,Icteridae,False
+Rallus limicola,Virginia Rail,Rallidae,True
+Rallus obsoletus,Ridgway's Rail,Rallidae,True
+Recurvirostra americana,American Avocet,Recurvirostridae,True
+Riparia riparia,Bank Swallow,Hirundinidae,False
+Salpinctes obsoletus,Rock Wren,Troglodytidae,False
+Sayornis nigricans,Black Phoebe,Tyrannidae,False
+Sayornis saya,Say's Phoebe,Tyrannidae,False
+Selasphorus platycercus,Broad-tailed Hummingbird,Trochilidae,False
+Setophaga aestiva,Northern Yellow Warbler,Parulidae,False
+Setophaga coronata,Yellow-rumped Warbler,Parulidae,False
+Setophaga nigrescens,Black-throated Gray Warbler,Parulidae,False
+Setophaga townsendi,Townsend's Warbler,Parulidae,False
+Sialia mexicana,Western Bluebird,Turdidae,False
+Sialia sialis,Eastern Bluebird,Turdidae,False
+Sitta canadensis,Red-breasted Nuthatch,Sittidae,False
+Sitta carolinensis,White-breasted Nuthatch,Sittidae,False
+Spatula clypeata,Northern Shoveler,Anatidae,True
+Spatula cyanoptera,Cinnamon Teal,Anatidae,True
+Spatula discors,Blue-winged Teal,Anatidae,True
+Spinus pinus,Pine Siskin,Fringillidae,False
+Spinus psaltria,Lesser Goldfinch,Fringillidae,False
+Spinus tristis,American Goldfinch,Fringillidae,False
+Spizella atrogularis,Black-chinned Sparrow,Passerellidae,False
+Spizella breweri,Brewer's Sparrow,Passerellidae,False
+Spizella passerina,Chipping Sparrow,Passerellidae,False
+Stelgidopteryx serripennis,Northern Rough-winged Swallow,Hirundinidae,False
+Sturnella neglecta,Western Meadowlark,Icteridae,False
+Tachycineta bicolor,Tree Swallow,Hirundinidae,False
+Tachycineta thalassina,Violet-green Swallow,Hirundinidae,False
+Thryomanes bewickii,Bewick's Wren,Troglodytidae,False
+Toxostoma crissale,Crissal Thrasher,Mimidae,False
+Toxostoma curvirostre,Curve-billed Thrasher,Mimidae,False
+Tringa flavipes,Lesser Yellowlegs,Scolopacidae,True
+Tringa melanoleuca,Greater Yellowlegs,Scolopacidae,True
+Tringa solitaria,Solitary Sandpiper,Scolopacidae,True
+Troglodytes aedon,Northern House Wren,Troglodytidae,False
+Turdus migratorius,American Robin,Turdidae,False
+Tyrannus melancholicus,Tropical Kingbird,Tyrannidae,False
+Tyrannus verticalis,Western Kingbird,Tyrannidae,False
+Tyrannus vociferans,Cassin's Kingbird,Tyrannidae,False
+Vireo bellii,Bell's Vireo,Vireonidae,False
+Vireo cassinii,Cassin's Vireo,Vireonidae,False
+Vireo plumbeus,Plumbeous Vireo,Vireonidae,False
+Vireo swainsoni,Western Warbling Vireo,Vireonidae,False
+Xanthocephalus xanthocephalus,Yellow-headed Blackbird,Icteridae,False
+Zenaida asiatica,White-winged Dove,Columbidae,False
+Zenaida macroura,Mourning Dove,Columbidae,False
+Zonotrichia leucophrys,White-crowned Sparrow,Passerellidae,False

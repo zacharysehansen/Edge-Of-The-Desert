@@ -101,6 +101,13 @@ def main():
             gi = G.run([c], f, False)["outputs"]["greenness"]
             biggest = max(biggest, max(abs(a - b) for a, b in zip(gi["index"], gi["bau_index"])))
     o += mac("GreenScenarioMax", f"{biggest:.1f}")
+    # birds (ticket 17)
+    for f in FUTURES:
+        b = res[(f, False, "")]["outputs"]["birds"]
+        o += mac(f"BirdsLast{TAG[f]}", f"{b['bau'][-1]:.0f}")
+        o += mac(f"BirdsRipLast{TAG[f]}", f"{b['riparian_bau'][-1]:.0f}")
+        w2 = G.run(["W-2"], f, False)["outputs"]["birds"]
+        o += mac(f"WTwoRip{TAG[f]}", f"{w2['riparian'][-1] - w2['riparian_bau'][-1]:.1f}")
     # river and fish (ticket 16)
     for f in FUTURES:
         b = res[(f, False, "")]

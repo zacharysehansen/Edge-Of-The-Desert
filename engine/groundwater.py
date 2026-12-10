@@ -24,7 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
-from engine import demand as dem, greenness as green, river as riv, scenarios, wells, supply
+from engine import birds as bird, demand as dem, greenness as green, river as riv, scenarios, wells, supply
 from engine.contract import OUTPUT_META, output_record
 from pipeline import budget as B
 
@@ -40,6 +40,8 @@ RIVER_NOTE = ("Miles of the Santa Cruz flowing in mid June below the Heritage an
 FISH_NOTE = ("Miles flowing all year, where Gila topminnow and longfin dace have returned. "
              "A reach that flows in June flows all year, so this equals the June flowing miles.")
 RIVER_SAME_MILES = 0.1
+BIRDS_NOTE = ("Native birds on a standard morning checklist in the breeding season, from eBird checklists in six "
+              "desert cities (today = 100). Greenness, water near each checklist and summer heat move it.")
 ZI = {z: i for i, z in enumerate(B.ZONES)}
 
 
@@ -82,7 +84,8 @@ def inputs(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
     recharge, pumping = np.zeros((len(years), 3)), np.zeros((len(years), 3))
     acct = {k: np.zeros(len(years)) for k in ("demand", "cap_delivered", "cap_used", "cap_stored",
                                               "groundwater", "credits", "moved", "unmet", "people", "gpcd", "ndvi",
-                                              "river_miles", "fish_miles", "heritage_release")}
+                                              "river_miles", "fish_miles", "heritage_release",
+                                              "birds", "birds_riparian")}
     clim = dem.climate(future, drought, run_id)
     gclim = green.climate(future, drought, run_id)
     for t, year in enumerate(years):
@@ -124,13 +127,17 @@ def inputs(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
                 pmp[ZI["recharge"]] += moved
             # town wells beyond CAP and reclaimed water draw credits on paper
             credits = max(credits - (sp.groundwater - unmet - moved), 0.0)
+            # birds: temperature held at 2020 to 2024 (methodology, amendment after projecting, 2026-12-09)
             ndvi = green.ndvi(green.inputs(lv, tw["green_gpcd"], gclim["dtemp_f"][i],
                                            gclim["summer_rain_ratio"][i], gclim["winter_rain_ratio"][i]))
             for k, v in (("demand", demand), ("cap_delivered", cap), ("cap_used", cap_used),
                          ("cap_stored", stored), ("groundwater", sp.groundwater), ("credits", credits),
                          ("moved", moved), ("unmet", unmet), ("people", tw["people"]), ("gpcd", tw["gpcd"]), ("ndvi", ndvi),
                          ("river_miles", rv["miles"]), ("fish_miles", rv["fish_miles"]),
-                         ("heritage_release", heritage)):
+                         ("heritage_release", heritage),
+                         ("birds", bird.index("all", ndvi - green.load()["ndvi0"], 0.0, rv["reach_miles"])),
+                         ("birds_riparian", bird.index("riparian", ndvi - green.load()["ndvi0"], 0.0,
+                                                       rv["reach_miles"]))):
                 acct[k][t] = v
         if (pmp < -1e-6).any():
             raise ValueError(f"{year}: the inputs ask for negative pumping {pmp.round()}")
@@ -227,6 +234,9 @@ def run(codes: list[str], future: str = "middle", drought: bool = False) -> dict
     outputs["greenness"] = _greenness(scen, bau, runs, rep, years)
     outputs["river"] = _series("river", "river_miles", scen, bau, runs, rep, years, RIVER_SAME_MILES, RIVER_NOTE)
     outputs["fish"] = _series("fish", "fish_miles", scen, bau, runs, rep, years, RIVER_SAME_MILES, FISH_NOTE)
+    outputs["birds"] = _series("birds", "birds", scen, bau, runs, rep, years, 1.0, BIRDS_NOTE)
+    outputs["birds"]["riparian"] = scen[rep]["accounts"]["birds_riparian"].tolist()
+    outputs["birds"]["riparian_bau"] = bau[rep]["accounts"]["birds_riparian"].tolist()
     acct = scen[rep]["accounts"]
     return {"years": years.tolist(), "climate_future": future, "megadrought": drought,
             "codes": codes, "representative_run": rep, "outputs": outputs,

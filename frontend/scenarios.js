@@ -9,6 +9,7 @@ const DECIMALS = {
   greenness: 3,
   river: 1,
   fish: 1,
+  birds: 0,
 };
 // Short unit labels for the cards; the full unit is in each card's tooltip.
 const UNITS = {
@@ -17,6 +18,7 @@ const UNITS = {
   greenness: "NDVI",
   river: "miles in June",
   fish: "miles all year",
+  birds: "index",
 };
 const GROUP_LABELS = { "Population growth": "Population", "Economic growth": "Economy" };
 
