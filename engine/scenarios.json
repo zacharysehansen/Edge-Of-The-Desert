@@ -140,14 +140,16 @@
    "title": "Golf and farms to low-water industry",
    "description": "The Tucson area's 22 groundwater-irrigated golf courses and a third of the basin's farmland (10,000 acres) stop irrigating over 25 years and become low-water industry. Many Tucson golf courses already use reclaimed water; this retires only the 22 groundwater-irrigated ones.",
    "levers": {
-    "irrigation_mgd": -41.177,
+    "irrigation_mgd": -39.17,
     "municipal_mgd": 3.914,
-    "impervious_acres": 9584
+    "impervious_acres": 9584,
+    "golf_built_share": 0.5789
    },
    "basis": {
-    "irrigation_mgd": "22 groundwater-irrigated courses (of 38 in the Tucson AMA, Tucson Weekly) x 90 turf acres x 4.1 AF/acre (ADWR / UA WRRC) + 10,000 farm acres (one third of the basin's 30,008 irrigated acres) x 3.8 AF/acre (ADWR) = 46,118 AF/yr retired.",
+    "irrigation_mgd": "22 groundwater-irrigated courses (of 38 in the Tucson AMA, Tucson Weekly): ADWR's Tucson AMA golf course line, 2020-24 mean 5,906 AF/yr, replacing the earlier 22 x 90 turf acres x 4.1 AF/acre = 8,118 AF/yr (golf rule, 2026-12-10) + 10,000 farm acres (one third of the basin's 30,008 irrigated acres) x 3.8 AF/acre (ADWR) = 43,906 AF/yr retired.",
     "municipal_mgd": "11,980 acres at E-3's efficient commercial rate.",
-    "impervious_acres": "11,980 acres x 0.80 paved."
+    "impervious_acres": "11,980 acres x 0.80 paved.",
+    "golf_built_share": "22 of 38 courses retired, as the same share of the 4,550 acres of OpenStreetMap golf outlines in Tucson's urban area; that area takes the NDVI of developed medium and high intensity land (golf rule, 2026-12-10)."
    }
   },
   {
@@ -157,10 +159,12 @@
    "title": "Golf and farms to open space",
    "description": "The same 22 groundwater-irrigated golf courses and 10,000 farm acres stop irrigating over 25 years and return to open desert. Many Tucson golf courses already use reclaimed water; this retires only the 22 groundwater-irrigated ones.",
    "levers": {
-    "irrigation_mgd": -41.177
+    "irrigation_mgd": -39.17,
+    "golf_desert_share": 0.5789
    },
    "basis": {
-    "irrigation_mgd": "Same retirement as E-4, with nothing built."
+    "irrigation_mgd": "Same retirement as E-4, with nothing built.",
+    "golf_desert_share": "22 of 38 courses retired, as the same share of the 4,550 acres of OpenStreetMap golf outlines in Tucson's urban area; that area takes the NDVI of shrub and scrub (golf rule, 2026-12-10)."
    }
   },
   {

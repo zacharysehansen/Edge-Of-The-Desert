@@ -34,7 +34,7 @@ START = 2026
 NOTE = ("From a groundwater budget that failed its held out test, used as a stand in. "
         "Read the direction and relative size, not the feet.")
 GREEN_NOTE = ("Mean summer NDVI over the town, from a model fitted on six desert cities. "
-              "Water use, paving and climate move it; tree canopy is held at today's.")
+              "Water use, paving, retired golf courses and climate move it; tree canopy is held at today's.")
 RIVER_NOTE = ("Miles of the Santa Cruz flowing in mid June below the Heritage and Agua Nueva outfalls, "
               "in proportion to the treated water released (Living River 2020 to 2024 as today).")
 FISH_NOTE = ("Miles flowing all year, where Gila topminnow and longfin dace have returned. "
@@ -130,6 +130,7 @@ def inputs(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
             # birds: temperature held at 2020 to 2024 (methodology, amendment after projecting, 2026-12-09)
             ndvi = green.ndvi(green.inputs(lv, tw["green_gpcd"], gclim["dtemp_f"][i],
                                            gclim["summer_rain_ratio"][i], gclim["winter_rain_ratio"][i]))
+            ndvi += green.golf_change(lv)
             for k, v in (("demand", demand), ("cap_delivered", cap), ("cap_used", cap_used),
                          ("cap_stored", stored), ("groundwater", sp.groundwater), ("credits", credits),
                          ("moved", moved), ("unmet", unmet), ("people", tw["people"]), ("gpcd", tw["gpcd"]), ("ndvi", ndvi),

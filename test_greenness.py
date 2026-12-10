@@ -43,3 +43,21 @@ def test_levers_never_move_greenness_the_wrong_way(future, drought):
     assert (_ndvi(["W-4"], future, drought) <= bau + 1e-12).all()   # dearer water, less watering
     assert (_ndvi(["W-5"], future, drought) >= bau - 1e-12).all()   # harvested rain still waters
     assert (_ndvi(["E-1"], future, drought) <= bau + 1e-12).all()   # more paving
+
+
+def test_retired_golf_lowers_greenness_while_golf_is_greener():
+    g = greenness.golf()
+    assert g["golf_ndvi"] > g["desert_ndvi"] and g["golf_ndvi"] > g["built_ndvi"]
+    assert greenness.golf_change({"golf_desert_share": 0.5}) < 0
+    assert greenness.golf_change({"golf_built_share": 0.5}) < greenness.golf_change({"golf_desert_share": 0.5})
+    # the two scenarios together retire at most the whole golf area
+    both = greenness.golf_change({"golf_desert_share": 0.8, "golf_built_share": 0.8})
+    assert both >= greenness.golf_change({"golf_built_share": 1.0}) - 1e-12
+
+
+@pytest.mark.parametrize("future,drought", SETTINGS)
+def test_golf_scenarios_lower_greenness(future, drought):
+    bau = _ndvi([], future, drought)
+    assert (_ndvi(["E-5"], future, drought) <= bau + 1e-12).all()
+    assert (_ndvi(["E-4"], future, drought) <= bau + 1e-12).all()
+    assert _ndvi(["E-5"], future, drought)[-1] < bau[-1]

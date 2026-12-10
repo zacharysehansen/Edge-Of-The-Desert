@@ -93,14 +93,26 @@ def main():
     # greenness (ticket 14): business as usual's index in 2100 and the largest scenario effect on it
     codes = [sc["code"] for sc in scenarios.scenario_list()]
     biggest = 0.0
+    golf = {"E-4": "EFour", "E-5": "EFive"}   # the scenarios that retire golf courses (golf rule, 2026-12-10)
+    bird_golf = 0.0
     for f in FUTURES:
         g = res[(f, False, "")]["outputs"]["greenness"]
         o += mac(f"GreenLast{TAG[f]}", f"{g['bau_index'][-1]:.0f}")
         o += mac(f"GreenMin{TAG[f]}", f"{min(g['bau_index']):.0f}")
         for c in codes:
-            gi = G.run([c], f, False)["outputs"]["greenness"]
+            out = G.run([c], f, False)["outputs"]
+            gi = out["greenness"]
+            if c in golf:
+                if f == "middle":
+                    o += mac(f"{golf[c]}Green", f"{abs(gi['index'][-1] - gi['bau_index'][-1]):.1f}")
+                    b = out["birds"]
+                    o += mac(f"{golf[c]}Birds", f"{abs(b['scenario'][-1] - b['bau'][-1]):.1f}")
+                    o += mac(f"{golf[c]}Rip", f"{abs(b['riparian'][-1] - b['riparian_bau'][-1]):.1f}")
+                bird_golf = max(bird_golf, abs(out["birds"]["scenario"][-1] - out["birds"]["bau"][-1]))
+                continue
             biggest = max(biggest, max(abs(a - b) for a, b in zip(gi["index"], gi["bau_index"])))
     o += mac("GreenScenarioMax", f"{biggest:.1f}")
+    o += mac("GolfBirdsMax", f"{bird_golf:.1f}")
     # birds (ticket 17)
     for f in FUTURES:
         b = res[(f, False, "")]["outputs"]["birds"]

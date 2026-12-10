@@ -31,6 +31,7 @@ FAMILIES = {"P": "Population growth", "E": "Economic growth", "W": "Water policy
 CLIMATE_FUTURES = {"dry": 10, "middle": 50, "wet": 90}
 LEVERS = (
     "population_core", "population_suburb", "gsi_outdoor_share", "gsi_existing_share", "heritage_release_mgd", "impervious_acres", "irrigation_mgd",
+    "golf_desert_share", "golf_built_share",
     "municipal_mgd", "recharge_mgd", "hold_population", "cap_bank_share", "urban_safe_yield", "price_change",
 )
 
