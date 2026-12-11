@@ -1,0 +1,20 @@
+{
+ "_doc": "Desert mammal index inputs (pipeline/mammals_report.py). Declared, not fitted.",
+ "coef": {
+  "intercept": 6.78,
+  "effort": 0.004,
+  "impervious": -0.07,
+  "mean_effort_nights": 484.77
+ },
+ "impervious0": 34.01007723355557,
+ "urban_area_acres": 228689.44518944543,
+ "population0": 1105505.6,
+ "mix": {
+  "suburb": 0.8303022993104422,
+  "core": 0.16969770068955778
+ },
+ "paved_per_person": {
+  "suburb": 0.04666666666666666,
+  "core": 0.018666666666666665
+ }
+}

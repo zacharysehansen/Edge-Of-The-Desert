@@ -59,7 +59,7 @@ def test_records_follow_the_contract_and_band_holds_the_line():
         assert o["unit"] == OUTPUT_META[key]["unit"] and len(o["records"]) == len(r["years"])
         for rec, lo, hi in zip(o["records"], o["band_low"], o["band_high"]):
             assert rec["band_low"] <= rec["value"] + 1e-9 and rec["value"] <= rec["band_high"] + 1e-9
-            assert rec["provenance"] == "modelled" and lo <= hi
+            assert rec["provenance"] == OUTPUT_META[key]["provenance"] and lo <= hi
 
 
 def test_ledger_and_accounts_never_go_negative():

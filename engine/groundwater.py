@@ -24,7 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
-from engine import birds as bird, demand as dem, fire, greenness as green, river as riv, scenarios, wells, supply
+from engine import birds as bird, demand as dem, fire, greenness as green, mammals, river as riv, scenarios, wells, supply
 from engine.contract import OUTPUT_META, output_record
 from pipeline import budget as B
 
@@ -45,6 +45,9 @@ BIRDS_NOTE = ("Native birds on a standard morning checklist in the breeding seas
 FIRE_NOTE = ("Low, medium or high against Tucson's years 1992 to 2024, from expected fires of 10 acres or more near "
              "the town. Fitted on nine desert cities; on four it never saw it beat no change in three, and it failed "
              "the pooled check because of Sierra Vista. Wet winters, buffelgrass and homes at the wildland edge move it.")
+MAMMALS_NOTE = ("A declared relationship, not a fitted model: native mammal species at a wash camera fall as the "
+                "land nearby is paved, from 62 cameras on Tucson's washes in 2021 and 2022 (today = 100). "
+                "Paving from growth and building moves it; water levers do not.")
 ZI = {z: i for i, z in enumerate(B.ZONES)}
 
 
@@ -88,7 +91,7 @@ def inputs(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
     acct = {k: np.zeros(len(years)) for k in ("demand", "cap_delivered", "cap_used", "cap_stored",
                                               "groundwater", "credits", "moved", "unmet", "people", "gpcd", "ndvi",
                                               "river_miles", "fish_miles", "heritage_release",
-                                              "birds", "birds_riparian", "fire_expected", "fire_class")}
+                                              "birds", "birds_riparian", "fire_expected", "fire_class", "mammals")}
     clim = dem.climate(future, drought, run_id)
     gclim = green.climate(future, drought, run_id)
     for t, year in enumerate(years):
@@ -143,7 +146,8 @@ def inputs(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
                          ("birds", bird.index("all", ndvi - green.load()["ndvi0"], 0.0, rv["reach_miles"])),
                          ("birds_riparian", bird.index("riparian", ndvi - green.load()["ndvi0"], 0.0,
                                                        rv["reach_miles"])),
-                         ("fire_expected", fx), ("fire_class", fire.risk_class(fx))):
+                         ("fire_expected", fx), ("fire_class", fire.risk_class(fx)),
+                         ("mammals", mammals.index(lv, dem.load()["growth"][i]))):
                 acct[k][t] = v
         if (pmp < -1e-6).any():
             raise ValueError(f"{year}: the inputs ask for negative pumping {pmp.round()}")
@@ -262,6 +266,7 @@ def run(codes: list[str], future: str = "middle", drought: bool = False) -> dict
     outputs["fish"] = _series("fish", "fish_miles", scen, bau, runs, rep, years, RIVER_SAME_MILES, FISH_NOTE)
     outputs["birds"] = _series("birds", "birds", scen, bau, runs, rep, years, 1.0, BIRDS_NOTE)
     outputs["wildfire"] = _wildfire(scen, bau, runs, rep, years)
+    outputs["mammals"] = _series("mammals", "mammals", scen, bau, runs, rep, years, 1.0, MAMMALS_NOTE)
     outputs["birds"]["riparian"] = scen[rep]["accounts"]["birds_riparian"].tolist()
     outputs["birds"]["riparian_bau"] = bau[rep]["accounts"]["birds_riparian"].tolist()
     acct = scen[rep]["accounts"]

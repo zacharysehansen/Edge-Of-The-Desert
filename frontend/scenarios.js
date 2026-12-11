@@ -11,6 +11,7 @@ const DECIMALS = {
   fish: 1,
   birds: 0,
   wildfire: 0,
+  mammals: 0,
 };
 // Short unit labels for the cards; the full unit is in each card's tooltip.
 const UNITS = {
@@ -21,6 +22,7 @@ const UNITS = {
   fish: "miles all year",
   birds: "index",
   wildfire: "risk",
+  mammals: "index",
 };
 const FIRE_CLASS = ["", "Low", "Medium", "High"];
 const GROUP_LABELS = { "Population growth": "Population", "Economic growth": "Economy" };
