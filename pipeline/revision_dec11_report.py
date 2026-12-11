@@ -19,7 +19,8 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from engine import fire, greenness as green, groundwater as gw, scenarios  # noqa: E402
-from pipeline import birds_paving, fire_homes, greenness_weather, plant_cover, storm_flow, wastewater_flow  # noqa: E402
+from pipeline import birds_paving, fire_homes, fire_weather, greenness_weather, plant_cover, plant_cover_towns  # noqa: E402
+from pipeline import storm_flow, wastewater_flow  # noqa: E402
 from pipeline import expectations_report as X  # noqa: E402
 from pipeline.paths import GENERATED  # noqa: E402
 
@@ -58,6 +59,25 @@ def main() -> None:
     o += mac("WxBestOther", f"{min(r['error'] for k, r in gwx.items() if k != greenness_weather.CHOSEN):.4f}")
     o += mac("WxTemp", f"{abs(lin['coef']['temp_f']):.4f}") + mac("WxSummer", f"{lin['coef']['rain_summer_in']:.4f}")
     o += mac("WxWinter", f"{lin['coef']['rain_winter_in']:.4f}")
+
+    pt = plant_cover_towns.check()
+    o += mac("PtTowns", pt["towns"]) + mac("PtGreen", pt["green"]) + mac("PtDesertMedian", f"{pt['desert_median']:.1f}")
+    o += mac("PtMediumCorr", f"{abs(pt['medium_corr']):.2f}") + mac("PtMediumN", pt["medium_n"])
+    o += mac("PtAllTucson", f"{pt['all_tucson']:.1f}") + mac("PtAllMedian", f"{pt['all_median']:.1f}")
+    o += mac("PtAllNothing", f"{pt['all_nothing']:.1f}")
+    gt = pt["green_towns"]
+    o += mac("PtGreenWins", sum(v["tucson"] < v["median"] for v in gt.values()))
+    for c, n in (("Corona de Tucson, AZ", "Corona"), ("Alpine, TX", "Alpine"), ("Gold Canyon, AZ", "Gold")):
+        o += mac(f"Pt{n}Tucson", f"{gt[c]['tucson']:.1f}") + mac(f"Pt{n}Median", f"{gt[c]['median']:.1f}")
+        o += mac(f"Pt{n}Desert", f"{gt[c]['desert']:.1f}")
+
+    fw, fe = fire_weather.check(), fire_weather.engine_form()
+    o += mac("FwTowns", fw["towns"]) + mac("FwFires", fw["fires"]) + mac("FwSlope", f"{fw['slope']:.2f}")
+    o += mac("FwChange", f"{fw['change']:.2f}") + mac("FwChangeNone", f"{fw['change_none']:.2f}")
+    o += mac("FwDev", f"{fw['deviance']:,.0f}") + mac("FwDevNone", f"{fw['deviance_none']:,.0f}")
+    o += mac("FwBoot", f"{fw['boot']:.3f}") + mac("FwShuffled", f"{fw['shuffled']:.3f}")
+    o += mac("FeShrink", f"{fe['shrink']:.1f}") + mac("FeChange", f"{fe['change']:.2f}") + mac("FeChangeNone", f"{fe['change_none']:.2f}")
+    o += mac("FeDev", f"{fe['deviance']:,.0f}") + mac("FeDevNone", f"{fe['deviance_none']:,.0f}")
 
     st = storm_flow.check()
     o += mac("StormB", f"{st['b']:.2f}") + mac("StormFitYears", st["fit_years"]) + mac("StormYears", st["sealed_years"])
