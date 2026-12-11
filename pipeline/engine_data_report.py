@@ -4,8 +4,9 @@ Run with  python -m pipeline.engine_data_report  (after revision7_report,
 supply_report and climate_futures_report). Rules fixed before building in
 the methodology ("First full run, fixed before building", commit 960cb2a).
 
-- Stand in: the seventh revision's parameters, its state at the end of 2024
-  from running 1940 to 2024 on its inputs, and its mean simulated level over
+- Stand in: the seventh revision's parameters (the eighth keeps them), its
+  state at the end of 2024 from running 1940 to 2024 on the eighth revision's
+  inputs, and its mean simulated level over
   2020 to 2024 (the reference for depth to water).
 - Business as usual per zone: mean inputs of 2020 to 2024, with channel
   recharge from the rain submodel per climate run and year.
@@ -69,7 +70,12 @@ def main():
     pj = json.loads((GENERATED / "budget_params_revised7.json").read_text())
     p = B.Params.from_vector(np.array([q["value"] for q in pj["parameters"]]))
     s = B.setup_from_inputs(full[full.year <= B.CAL[1]], b["area_km2"], None, None, b["sy"], b["weights"])
-    run = V.simulate(s, p, full)
+    # eighth revision (2026-12-11): the run to 2024 uses the test years' pumping
+    # split from AZ-Hydro; the base terms below keep the split of the
+    # stresses, since recovery_moved_af already moves recovery pumping
+    from pipeline import revision8_report as r8
+    full8, _ = r8.moved_pumping(full, r8.avra_share())
+    run = V.simulate(s, p, full8)
     H = pd.DataFrame(run["H"], index=run["years"], columns=B.ZONES)
     h_end, h_ref = H.loc[2024], H.loc[BASE_YEARS[0]:BASE_YEARS[1]].mean()
 

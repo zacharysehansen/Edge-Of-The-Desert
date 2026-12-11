@@ -39,6 +39,11 @@ error over the test years is no more than 10 percent above the seventh's.
 (4) Criteria two and four of the held out test pass. Criteria one and three
 are reported, not required.
 
+After the run (second look, not part of the rule): the engine's baseline
+moves all of the town's recovery pumping that the stresses place in the urban
+and river zones into the recharge zone (amendment of 2026-12-09). The same
+move is scored on the test years, to see whether the levels support it.
+
 Writes publication/generated/revision8_numbers.tex and revision8_pumping.csv.
 """
 
@@ -85,6 +90,21 @@ def moved_pumping(full: pd.DataFrame, share: pd.Series) -> tuple[pd.DataFrame, p
     return out, pd.DataFrame(rows)
 
 
+def all_recovery(full: pd.DataFrame) -> pd.DataFrame:
+    """The test years with all urban and river recovery pumping moved to the recharge zone."""
+    st = pd.read_csv(GENERATED / "stresses_2011_2024.csv")
+    rec = st[st.term == "pumping_municipal_recovery"].pivot_table(index="year", columns="zone", values="af",
+                                                                    aggfunc="sum").fillna(0.0)
+    f = full.copy()
+    pump = f.term == "pumping"
+    for y in range(TEST[0], TEST[1] + 1):
+        for z in ("urban", "river"):
+            mv = rec.loc[y, z]
+            f.loc[pump & (f.year == y) & (f.zone == z), "af"] -= mv
+            f.loc[pump & (f.year == y) & (f.zone == "recharge"), "af"] += mv
+    return f
+
+
 def levels7() -> pd.DataFrame:
     x = r4.build()
     b = x["b"]
@@ -118,7 +138,7 @@ def main() -> dict:
     corr = float(np.corrcoef(m.values, (pz["recharge"] / pz.sum(axis=1)).loc[1985:2010].values)[0, 1])
 
     R = {}
-    for tag, f in (("7", full), ("8", full8)):
+    for tag, f in (("7", full), ("8", full8), ("all", all_recovery(full))):
         run, res = vr.score(dict(s=s, p=p7, levels=lv7), f, grav, levels=lv7)
         R[tag] = dict(res=res, c1=res["c1"].set_index("zone"), c2=res["c2"].set_index("zone"))
     a, s7 = R["8"], R["7"]
@@ -155,12 +175,18 @@ def main() -> dict:
     for k, v in ok.items():
         o += mac(f"Ok{k.replace('_', '').capitalize()}", "yes" if v else "no")
     o += mac("Adopted", "replaces" if adopt else "does not replace")
+    al = R["all"]
+    for z in B.ZONES:
+        t = z.capitalize()
+        o += mac(f"AllTotal{t}", f"{al['c2'].loc[z, 'budget_total_ft']:+.1f}")
+        o += mac(f"AllRmse{t}", f"{al['c1'].loc[z, 'rmse_budget']:.2f}")
+    o += mac("AllGrav", f"{al['res']['stat']:.1f}")
     (GENERATED / "revision8_numbers.tex").write_text(o)
 
     pd.set_option("display.width", 200)
     print("AZ-Hydro share vs model recharge share 1985-2010, r =", round(corr, 2))
     print(moved.round(3).to_string())
-    for tag in ("7", "8"):
+    for tag in ("7", "8", "all"):
         print("revision", tag)
         print(R[tag]["c1"].round(2).to_string())
         print(R[tag]["c2"].round(2).to_string())
