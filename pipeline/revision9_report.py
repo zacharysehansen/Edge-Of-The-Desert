@@ -12,7 +12,7 @@ far too much, so the split between urban and river matters.
 
 Data. AZ-Hydro's well package (Majumdar and others 2026, Zenodo
 10.5281/zenodo.19057935, CC BY 4.0), Well_Package_m3.parquet: estimated
-yearly groundwater pumping (Total_GW, cubic meters) for every ADWR registry
+yearly groundwater pumping (Total_GW_m3, cubic meters) for every ADWR registry
 well, trained on ADWR's well meter records 1984 to 2024. Wells are placed in
 the zones by pipeline/zones.py. reduce_wells() sums them by zone and year,
 1985 to 2024, into data/raw/v5/azhydro/zone_pumping.csv (needs pyarrow).
@@ -34,6 +34,9 @@ Adoption. The ninth replaces the eighth only if all hold. (1) The sum over
 the three zones of the gap between the budget's and the measured total change
 over 2011 to 2024 is smaller than the eighth's. (2) The urban yearly error is
 no more than 10 percent above the eighth's. (3) Criteria two and four pass.
+
+RESULT (2026-12-11): precondition fails (recharge r 0.72, urban of urban and river
+r 0.22); not adopted, the eighth revision stays.
 
 Writes publication/generated/revision9_numbers.tex and revision9_pumping.csv.
 """
@@ -60,18 +63,20 @@ def reduce_wells(parquet: str) -> pd.DataFrame:
     """Sum AZ-Hydro's estimated well pumping by zone and year, 1985 to 2024."""
     import pyarrow.parquet as pq
     import shapely
+    from pyproj import Transformer
 
     zs = Z.load()
     lo, la, hi, ha = shapely.union_all(list(zs.values())).bounds
-    t = pq.read_table(parquet, columns=["REGISTRY_I", "Year", "geometry", "Total_GW"],
+    t = pq.read_table(parquet, columns=["REGISTRY_I", "Year", "geometry", "Total_GW_m3"],
                       filters=[("Year", ">=", 1985), ("Year", "<=", 2024)]).to_pandas()
     g = shapely.from_wkb(t.geometry.values)
-    x, y = shapely.get_x(g), shapely.get_y(g)
+    # the package is in NAD83 / UTM zone 12N
+    x, y = Transformer.from_crs(26912, 4326, always_xy=True).transform(shapely.get_x(g), shapely.get_y(g))
     keep = (x >= lo) & (x <= hi) & (y >= la) & (y <= ha)
     t = t[keep].assign(lon=x[keep], lat=y[keep])
     t["zone"] = Z.assign(t.lon.values, t.lat.values, zs)
     t = t[t.zone != ""]
-    out = (t.groupby(["Year", "zone"]).Total_GW.sum() / M3_PER_AF).rename("af").reset_index()
+    out = (t.groupby(["Year", "zone"]).Total_GW_m3.sum() / M3_PER_AF).rename("af").reset_index()
     out.columns = ["year", "zone", "af"]
     out.to_csv(CACHE, index=False, float_format="%.1f")
     return out
