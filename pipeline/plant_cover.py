@@ -179,15 +179,22 @@ def sealed():
     diff = (ac - zc).values
     boot = np.mean([rng.choice(diff, n).mean() < 0 for _ in range(5000)])
     print(s.assign(pred=p).round(1).to_string())
+    med = {}
     for k in KINDS[:4]:
         v = s[s.cls == k].effect
         b = np.percentile([np.median(rng.choice(v, len(v))) for _ in range(4000)], [2.5, 97.5])
+        med[k] = {"median": float(v.median()), "cities": int(len(v)), "greener": int((v > 0).sum())}
         print(f"class {k}: {len(v)} cities, median {v.median():+.1f} points, 95% {b[0]:+.1f} to {b[1]:+.1f}, greener in {(v > 0).sum()}")
     for lim in LIMITS:
         x = effects(pull("sealed"), lim)
         print("cutoff", lim, x.groupby("cls").effect.agg(["median", lambda v: f"{(v > 0).sum()}/{len(v)}"]).round(1).to_dict())
     ok = (a < z, wins >= 2 * n / 3, np.mean(fake) < 0.05, boot >= 0.95)
     print(f"1 error {a:.2f} vs {z:.2f} {ok[0]}\n2 cities {wins}/{n} {ok[1]}\n3 shuffled passing {np.mean(fake):.3f} {ok[2]}\n4 resampled better {boot:.3f} {ok[3]}\n{'PASS' if all(ok) else 'FAIL'}")
+    return {"error": a, "error_none": z, "cities": n, "wins": wins, "shuffled": float(np.mean(fake)), "boot": float(boot),
+            "passes": all(ok), "classes": med, "tucson": e[e.city == "Tucson"].set_index("cls").effect.to_dict(),
+            "tucson_desert": float(e[e.city == "Tucson"].desert.iloc[0]),
+            "desert_median_other": float(pd.concat([e[e.city != "Tucson"], s]).groupby("city").desert.first().median()),
+            "r_high": float(np.corrcoef(*pd.concat([e, s]).query("cls == 24")[["desert", "effect"]].values.T)[0, 1])}
 
 
 if __name__ == "__main__":

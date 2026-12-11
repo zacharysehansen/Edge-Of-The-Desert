@@ -119,12 +119,17 @@ def main():
     print("paving slope per 10 points:", {k: round(v, 3) for k, v in betas.items()}, "mean", round(slope, 4))
     (B.OUT / "paving_slope.json").write_text(json.dumps({"per_10_points": slope, "cities": betas}))
 
-    s = sealed_checklists()
-    loc = s.groupby(["place", "locality"], as_index=False)[["lat", "lon"]].mean()
-    s = s.merge(pull_paving(loc).drop(columns=["lat", "lon"]), on=["place", "locality"])
-    ct = B.counts(set(s.checklist))
-    n = ct[ct.species.isin(sets["all"])].groupby("checklist").size()
-    s["n"] = s.checklist.map(n).fillna(0)
+    cache = B.OUT / "paving_sealed.csv"
+    if cache.exists():
+        s = pd.read_csv(cache)
+    else:
+        s = sealed_checklists()
+        loc = s.groupby(["place", "locality"], as_index=False)[["lat", "lon"]].mean()
+        s = s.merge(pull_paving(loc).drop(columns=["lat", "lon"]), on=["place", "locality"])
+        ct = B.counts(set(s.checklist))
+        n = ct[ct.species.isin(sets["all"])].groupby("checklist").size()
+        s["n"] = s.checklist.map(n).fillna(0)
+        s.drop(columns=[c for c in ("geometry",) if c in s]).to_csv(cache, index=False)  # checklist level, stays in data/raw
     s["e"] = effort(s)[EFFORT].values @ eff.values
     s["imp"] = paved(s)
     L = s.groupby(["place", "locality"]).agg(n=("n", "sum"), ex=("e", lambda v: np.exp(v).sum()), imp=("imp", "mean"),
@@ -161,6 +166,8 @@ def main():
     ok = (r1.sum() < r0.sum(), wins >= 2 * len(t) / 3, np.mean(fake) < 0.05, np.mean(boot) >= 0.95)
     print(f"{len(L)} locations\n1 error {r1.sum():.1f} vs {r0.sum():.1f} {ok[0]}\n2 places {wins}/{len(t)} {ok[1]}\n"
           f"3 shuffled {np.mean(fake):.3f} {ok[2]}\n4 resampled {np.mean(boot):.3f} {ok[3]}\n{'PASS' if all(ok) else 'FAIL'}")
+    return {"slope": slope, "cities": betas, "locations": len(L), "places": len(t), "wins": wins, "error": float(r1.sum()),
+            "error_none": float(r0.sum()), "shuffled": float(np.mean(fake)), "boot": float(np.mean(boot)), "passes": all(ok)}
 
 
 if __name__ == "__main__":

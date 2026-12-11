@@ -123,10 +123,13 @@ def main():
     # river and fish (ticket 16)
     for f in FUTURES:
         b = res[(f, False, "")]
-        o += mac(f"RiverLast{TAG[f]}", f"{b['outputs']['river']['bau'][-1]:.1f}")
+        # miles flowing in June are the fish output; the river output is flow in acre feet since 2026-12-11
+        o += mac(f"RiverLast{TAG[f]}", f"{b['outputs']['fish']['bau'][-1]:.1f}")
+        o += mac(f"RiverFlowLast{TAG[f]}", f"{b['outputs']['river']['bau'][-1]:,.0f}")
         for code, key in (("W-2", "WTwo"), ("P-5", "PFive"), ("P-1", "POne")):
             r = G.run([code], f, False)
-            o += mac(f"{key}River{TAG[f]}", f"{abs(r['outputs']['river']['final']['diff']):.1f}")
+            o += mac(f"{key}River{TAG[f]}", f"{abs(r['outputs']['fish']['final']['diff']):.1f}")
+            o += mac(f"{key}RiverFlow{TAG[f]}", f"{abs(r['outputs']['river']['final']['diff']):,.0f}")
         w2 = G.run(["W-2"], f, False)["outputs"]["urban_groundwater"]["final"]
         o += mac(f"WTwoUrban{TAG[f]}", f"{abs(w2['diff']):.1f}")
         o += mac(f"WTwoUrbanWay{TAG[f]}", "deeper" if w2["diff"] > 0 else "shallower")

@@ -105,7 +105,7 @@ def build():
     return r
 
 
-if __name__ == "__main__":
+def check() -> dict:
     r = pd.read_csv(OUT) if OUT.exists() else build()
     print(r.round(1).to_string())
     k = r[(r.fires_e >= 5) & (r.fires_l >= 5) & (r.hpf_e > 0) & (r.hpf_l > 0) & (r.wui_e > 0)].reset_index(drop=True)
@@ -118,3 +118,9 @@ if __name__ == "__main__":
     print(k.assign(obs=np.exp(y), pred=np.exp(p))[["city", "fires_e", "fires_l", "obs", "pred"]].round(2).to_string())
     print(f"1 error {a.mean():.3f} vs {z.mean():.3f} {ok[0]}\n2 cities {(a < z).sum()}/{len(a)} {ok[1]}\n3 shuffled {fake:.3f} {ok[2]}\n"
           f"4 resampled {boot:.3f} {ok[3]}\n{'PASS' if all(ok) else 'FAIL'}")
+    return {"cities": len(a), "wins": int((a < z).sum()), "error": float(a.mean()), "error_none": float(z.mean()),
+            "shuffled": float(fake), "boot": float(boot), "passes": all(ok)}
+
+
+if __name__ == "__main__":
+    check()

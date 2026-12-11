@@ -62,7 +62,7 @@ def rms(v):
     return float(np.sqrt(np.mean(np.square(v))))
 
 
-if __name__ == "__main__":
+def check() -> dict:
     r = rain()
     d = pd.concat([flow("1992-11-01", "2024-10-31", RAW / "congress_dev.rdb"), r], axis=1, join="inner")
     d = d[d.index.to_series().between(1993, 2024) & (d.af > 0)]
@@ -80,3 +80,9 @@ if __name__ == "__main__":
     print(f"sealed {len(s)} years {s.index.min()}-{s.index.max()}, r {np.corrcoef(X, Y)[0, 1]:.2f}")
     print(f"yearly change {dm:.3f} vs no change {dn:.3f}: {dm < dn}\nlevel {lm:.3f} vs mean {ln:.3f}: {lm < ln}")
     print("PASS" if dm < dn and lm < ln else "FAIL")
+    return {"b": b, "fit_years": len(d), "sealed_years": len(s), "first": int(s.index.min()), "last": int(s.index.max()),
+            "change": dm, "change_none": dn, "level": lm, "level_mean": ln, "passes": bool(dm < dn and lm < ln)}
+
+
+if __name__ == "__main__":
+    check()
