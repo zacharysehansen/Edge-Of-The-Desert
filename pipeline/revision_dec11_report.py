@@ -155,6 +155,15 @@ def main() -> None:
     scored = [v for v in clim if v != "not scored"]
     o += mac("ClimateCells", len(scored)) + mac("ClimateAgrees", Counter(scored)["agrees"])
     o += mac("SheetChanged", SHEET_CELLS_CHANGED)
+    # the wet future: last 30 years' winter rain against each run's own 2013 to 2032 mean
+    wr = {r: float(np.mean(v["winter_rain_ratio"][-30:])) for r, v in green.load()["climate"]["wet|off"].items()}
+    sr = {r: float(np.mean(v["summer_rain_ratio"][-30:])) for r, v in green.load()["climate"]["wet|off"].items()}
+    o += mac("WetRuns", len(wr)) + mac("WetDrierWinters", sum(v < 1 for v in wr.values()))
+    w = 100 * (np.mean(list(wr.values())) - 1)
+    o += mac("WetWinterPct", f"{abs(w):.0f}") + mac("WetWinterWord", "less" if w < 0 else "more")
+    o += mac("WetSummerPct", f"{100 * (np.mean(list(sr.values())) - 1):.0f}")
+    fw = climate["wet"]["wildfire"]  # percent of expected fires
+    o += mac("WetFirePct", f"{abs(fw):.1f}") + mac("WetFireWord", "fewer" if fw < 0 else "more")
     (GENERATED / "dec11_numbers.tex").write_text(o)
     print(o)
 
