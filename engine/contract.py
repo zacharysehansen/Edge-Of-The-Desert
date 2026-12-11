@@ -30,14 +30,14 @@ OUTPUT_META: dict[str, dict] = {
     },
     "river": {
         "label": "Flowing river",
-        "unit": "miles",
+        "unit": "acre feet a year",
         "better": "higher",
         "provenance": "modelled",
         "evidence_horizon_years": None,
     },
     "greenness": {
         "label": "Urban greenness",
-        "unit": "summer NDVI",
+        "unit": "index (today = 100)",
         "better": "higher",
         "provenance": "modelled",
         "evidence_horizon_years": None,

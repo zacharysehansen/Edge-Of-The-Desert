@@ -6,8 +6,8 @@
 const DECIMALS = {
   urban_groundwater: 0,
   recharge_groundwater: 0,
-  greenness: 3,
-  river: 1,
+  greenness: 1,
+  river: 0,
   fish: 1,
   birds: 0,
   wildfire: 0,
@@ -17,8 +17,8 @@ const DECIMALS = {
 const UNITS = {
   urban_groundwater: "ft deep",
   recharge_groundwater: "ft deep",
-  greenness: "NDVI",
-  river: "miles in June",
+  greenness: "index",
+  river: "acre feet a year",
   fish: "miles all year",
   birds: "index",
   wildfire: "risk",
@@ -62,7 +62,7 @@ function showStatus(text) {
 // range over the climate future's runs around the scenario. The server decides
 // each year's colour (engine/groundwater.py): green where the scenario is
 // better than business as usual, red where worse, neutral within the output's
-// no change band (one foot, one greenness index point, a tenth of a mile).
+// no change band (one foot, one greenness index point, 500 acre feet).
 function sparkline(out, years) {
   const series = [out.scenario, out.bau, out.band_low ?? [], out.band_high ?? []].flat();
   let lo = Math.min(...series), hi = Math.max(...series);
@@ -123,13 +123,26 @@ function renderReadouts(result) {
     diffEl.classList.add(out.final.verdict);
     let tip = `${last}, ${out.unit}. Business as usual: ${fmt(key, out.final.bau)}.`;
     card.title = tip;
-    if (out.expected) {
-      // expected fires of 10 acres or more a year behind the class (engine/fire.py)
-      const n = out.expected.length - 1;
+    if (out.range) {
+      // wildfire follows the weather, not the scenario: show its mildest and worst years (engine/groundwater.py)
+      const r = out.range;
+      card.querySelector(".value").textContent = `${r.mildest.toFixed(1)} to ${r.worst.toFixed(1)}`;
+      card.querySelector(".unit").textContent = "fires a year";
+      diffEl.textContent = "";
+      card.title = "Mildest and worst years to 2100 over five climate runs: expected fires of 10 acres or more.";
       const p = document.createElement("p");
       p.className = "wells";
-      p.textContent = `Expected fires of 10 acres or more in ${last}: ${out.expected[n].toFixed(1)} a year ` +
-        `(business as usual ${out.expected_bau[n].toFixed(1)})`;
+      p.textContent = `Mildest to worst year, set by the weather. Average ${r.mean.toFixed(1)}; ` +
+        `high risk in ${Math.round(100 * r.high_share)}% of years. Scenarios do not change it.`;
+      card.append(p);
+    }
+    if (out.built_land !== undefined && out.built_land !== null) {
+      // plant cover on the land the scenario builds on, against the desert it replaced (engine/greenness.py)
+      const p = document.createElement("p");
+      p.className = "wells";
+      const v = out.built_land;
+      p.textContent = `Where it builds: plant cover ${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)} points ` +
+        `of ground (Tucson's desert is 16.7% covered)`;
       card.append(p);
     }
     if (out.wells) {

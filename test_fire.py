@@ -52,9 +52,10 @@ def test_classes():
 @pytest.mark.parametrize("future,drought", SETTINGS)
 def test_build_check(future, drought):
     bau = _acct([], future, drought, "fire_expected")
-    assert (_acct(["P-1"], future, drought, "fire_expected") >= bau - 1e-12).all()   # sprawl
-    assert (_acct(["P-5"], future, drought, "fire_expected") <= bau + 1e-12).all()   # no growth
-    assert np.allclose(_acct(["P-2"], future, drought, "fire_expected"), bau)       # compact growth
+    # wildfire follows the weather: no scenario moves it, and years differ widely
+    for code in ("P-1", "P-2", "P-5", "E-1", "E-5"):
+        assert np.allclose(_acct([code], future, drought, "fire_expected"), bau)
+    assert bau.max() > 1.5 * bau.min()
 
 
 def test_run_reports_wildfire():
@@ -62,3 +63,4 @@ def test_run_reports_wildfire():
     w = r["outputs"]["wildfire"]
     assert set(w["scenario"]) <= {1.0, 2.0, 3.0}
     assert len(w["expected"]) == len(r["years"])
+    assert w["range"]["mildest"] < w["range"]["mean"] < w["range"]["worst"]

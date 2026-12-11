@@ -66,3 +66,9 @@ def _base(group: str) -> float:
 
 def index(group: str, dndvi: float, dtemp_f: float, miles: dict) -> float:
     return 100.0 * prediction(group, dndvi, dtemp_f, miles) / _base(group)
+
+
+def paving_factor(points: float) -> float:
+    """Share of native species left when *points* percent more of the ground is paved (pipeline/birds_paving.py)."""
+    from engine.greenness import growth_data
+    return float(np.exp(growth_data()["birds_per_10_points_paved"] * points / 10.0))

@@ -32,7 +32,8 @@ CLIMATE_FUTURES = {"dry": 10, "middle": 50, "wet": 90}
 LEVERS = (
     "population_core", "population_suburb", "gsi_outdoor_share", "gsi_existing_share", "heritage_release_mgd", "impervious_acres", "irrigation_mgd",
     "golf_desert_share", "golf_built_share",
-    "municipal_mgd", "recharge_mgd", "hold_population", "cap_bank_share", "urban_safe_yield", "price_change",
+    "built_sprawl_acres", "built_medium_acres", "built_high_acres", "depaved_acres",
+    "municipal_mgd", "effluent_industry_mgd", "recharge_mgd", "hold_population", "cap_bank_share", "urban_safe_yield", "price_change",
 )
 
 

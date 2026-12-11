@@ -12,6 +12,9 @@ since 2019 turns shrub and scrub into grassland fuel. The class is 1 (low),
 2 (medium) or 3 (high) against the thirds of Tucson's expected fires in 1992
 to 2024.
 
+In the scenarios housing is held at today's (2026-12-11): the effect of new homes
+failed its test on sealed cities, so only winter rain and buffelgrass move the risk.
+
 Data: ``fire_data.json`` (pipeline/fire_engine_report.py).
 """
 

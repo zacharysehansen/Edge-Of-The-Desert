@@ -1,19 +1,16 @@
 """The town's urban greenness, 2026 to 2100 (ticket 14).
 
-Rules are in the methodology ("Greenness, fixed before fitting"). Each year's
-inputs are Tucson's 2020 to 2024 means changed by the scenario and the climate
-run: water use per person from the demand model (with harvested rain added
-back), the impervious share raised by the scenario's paved acres over the
-urban area, tree canopy held, temperature shifted and both rains scaled by the
-run's change against its 2013 to 2032 mean. The model's change from its value
-at the 2020 to 2024 inputs is added to the observed 2020 to 2024 NDVI, so fit
-error at today's inputs does not move the line.
+Revised 2026-12-11 (pipeline/plant_cover.py). Weather moves NDVI linearly from
+its 2020 to 2024 mean, with responses fitted on yearly changes in six desert
+cities. Land built on takes the measured change in plant cover of desert built
+on at its density in desert cities. Both enter one index, today = 100.
 
 Retired golf courses change the town's NDVI directly (methodology, "Golf
 courses, fixed before building"): the retired share of the golf area takes the
 NDVI of desert scrub or of developed land in place of golf turf.
 
-Data: ``greenness_data.json`` (pipeline/greenness_report.py) and
+Data: ``greenness_data.json`` (pipeline/greenness_report.py),
+``growth_data.json`` and
 ``golf_data.json`` (pipeline/golf_report.py).
 """
 
@@ -23,9 +20,8 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-from engine import gbm
-
 DATA_PATH = Path(__file__).with_name("greenness_data.json")
+GROWTH_PATH = Path(__file__).with_name("growth_data.json")
 GOLF_PATH = Path(__file__).with_name("golf_data.json")
 
 
@@ -35,9 +31,8 @@ def load() -> dict:
 
 
 @lru_cache(maxsize=1)
-def _base_prediction() -> float:
-    d = load()
-    return gbm.predict(d["model"], d["base_inputs"])
+def growth_data() -> dict:
+    return json.loads(GROWTH_PATH.read_text())
 
 
 def climate(future: str, drought: bool, run_id: str) -> dict:
@@ -56,9 +51,34 @@ def inputs(levers: dict, green_gpcd: float, dtemp_f: float = 0.0,
 
 
 def ndvi(x: dict) -> float:
-    """Mean summer NDVI over the town for one year's inputs."""
+    """Mean summer NDVI over today's town for one year's weather (linear, revision of 2026-12-11)."""
     d = load()
-    return d["ndvi0"] + gbm.predict(d["model"], x) - _base_prediction()
+    return d["ndvi0"] + sum(b * (x[k] - d["base_inputs"][k]) for k, b in growth_data()["weather"].items())
+
+
+def growth_change(levers: dict) -> float:
+    """Change in the greenness index from land built on or depaved, over the town and the land it grows onto."""
+    g = growth_data()
+    n, s = g["growth"], g["sprawl_open_share"]
+    sprawl, medium, high, depaved = (levers.get(k, 0.0) for k in (
+        "built_sprawl_acres", "built_medium_acres", "built_high_acres", "depaved_acres"))
+    change = (sprawl * (s * n["open"] + (1 - s) * n["low"]) + medium * n["medium"] + high * n["high"]
+              + depaved * (n["open"] - n["high"]))
+    points = change / (load()["urban_area_acres"] + sprawl + medium + high)  # of plant cover
+    return 100.0 * points / g["cover0"]
+
+
+def built_land_change(levers: dict) -> float | None:
+    """Plant cover on the land the scenario builds on or depaves, in percentage points of ground covered,
+    against the desert or paving it replaced (Tucson's desert is 16.7 percent covered)."""
+    g = growth_data()
+    n, s = g["growth"], g["sprawl_open_share"]
+    acres = {k: levers.get(k, 0.0) for k in ("built_sprawl_acres", "built_medium_acres", "built_high_acres", "depaved_acres")}
+    if not any(acres.values()):
+        return None
+    change = (acres["built_sprawl_acres"] * (s * n["open"] + (1 - s) * n["low"]) + acres["built_medium_acres"] * n["medium"]
+              + acres["built_high_acres"] * n["high"] + acres["depaved_acres"] * (n["open"] - n["high"]))
+    return change / sum(acres.values())
 
 
 def index(value: float) -> float:

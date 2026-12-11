@@ -11,11 +11,13 @@
    "description": "500,000 more people in low-density single-family homes, with no green stormwater infrastructure.",
    "levers": {
     "population_suburb": 500000,
-    "impervious_acres": 23333
+    "impervious_acres": 23333,
+    "built_sprawl_acres": 66667
    },
    "basis": {
     "population_suburb": "Row: add 500K people, in single family homes (suburban class).",
-    "impervious_acres": "500,000 / 7.5 people per developed acre x 0.35 paved (engine subdivision token; NLCD low intensity, 20-49% impervious)."
+    "impervious_acres": "500,000 / 7.5 people per developed acre x 0.35 paved (engine subdivision token; NLCD low intensity, 20-49% impervious).",
+    "built_sprawl_acres": "Land the homes cover at 7.5 people an acre, as in impervious_acres. Greenness counts it as the open and low density mix built in 40 desert cities."
    }
   },
   {
@@ -26,11 +28,13 @@
    "description": "500,000 more people housed compactly. Apartments and townhomes use about 45% less water per home than single-family houses.",
    "levers": {
     "population_core": 500000,
-    "impervious_acres": 9333
+    "impervious_acres": 9333,
+    "built_medium_acres": 13333
    },
    "basis": {
     "population_core": "Row: add 500K people, in apartments and townhomes (core class). Demand per person by density class (methodology, Demand, 2026-12-09) replaces the municipal_mgd reduction entered before demand was modeled (decision L1, 2026-11-24).",
-    "impervious_acres": "500,000 / 37.5 people per developed acre x 0.70 paved (engine dense-infill token; NLCD medium intensity, 50-79% impervious)."
+    "impervious_acres": "500,000 / 37.5 people per developed acre x 0.70 paved (engine dense-infill token; NLCD medium intensity, 50-79% impervious).",
+    "built_medium_acres": "Land the homes cover at 37.5 people an acre, as in impervious_acres."
    }
   },
   {
@@ -43,13 +47,15 @@
     "population_core": 500000,
     "impervious_acres": 5600,
     "recharge_mgd": 2.635,
-    "gsi_outdoor_share": 0.5
+    "gsi_outdoor_share": 0.5,
+    "built_medium_acres": 13333
    },
    "basis": {
     "population_core": "Row: add 500K people, in apartments and townhomes (core class). Demand per person by density class (methodology, Demand, 2026-12-09) replaces the municipal_mgd reduction entered before demand was modeled (decision L1, 2026-11-24).",
     "impervious_acres": "P-2's paved land less the 40% that GSI disconnects (design choice, approved 2026-11-24).",
     "recharge_mgd": "Disconnected acres x 0.85 runoff coefficient x 0.7765 mm/day rain (engine constants) = 0.790 AF per acre per year, recharged.",
-    "gsi_outdoor_share": "GSI harvested rain replaces 50% of the added residents' outdoor potable water (Tucson's commercial rainwater-harvesting target); outdoor use is the class's residential use less the indoor floor. Applied to homes as an assumption, not a measured result (decision L2)."
+    "gsi_outdoor_share": "GSI harvested rain replaces 50% of the added residents' outdoor potable water (Tucson's commercial rainwater-harvesting target); outdoor use is the class's residential use less the indoor floor. Applied to homes as an assumption, not a measured result (decision L2).",
+    "built_medium_acres": "Land the homes cover at 37.5 people an acre, as in impervious_acres."
    }
   },
   {
@@ -62,13 +68,15 @@
     "population_core": 250000,
     "impervious_acres": 2800,
     "recharge_mgd": 1.317,
-    "gsi_outdoor_share": 0.5
+    "gsi_outdoor_share": 0.5,
+    "built_medium_acres": 6667
    },
    "basis": {
     "population_core": "Row: add 250K people, in apartments and townhomes (core class). Demand per person by density class (methodology, Demand, 2026-12-09) replaces the municipal_mgd reduction entered before demand was modeled (decision L1, 2026-11-24).",
     "impervious_acres": "As P-3 at half the people.",
     "recharge_mgd": "As P-3 at half the people.",
-    "gsi_outdoor_share": "GSI harvested rain replaces 50% of the added residents' outdoor potable water (Tucson's commercial rainwater-harvesting target); outdoor use is the class's residential use less the indoor floor. Applied to homes as an assumption, not a measured result (decision L2)."
+    "gsi_outdoor_share": "GSI harvested rain replaces 50% of the added residents' outdoor potable water (Tucson's commercial rainwater-harvesting target); outdoor use is the class's residential use less the indoor floor. Applied to homes as an assumption, not a measured result (decision L2).",
+    "built_medium_acres": "Land the homes cover at 37.5 people an acre, as in impervious_acres."
    }
   },
   {
@@ -79,11 +87,13 @@
    "description": "Population holds at today's level, and 2,000 acres of pavement become rain-fed green space.",
    "levers": {
     "hold_population": 1,
-    "impervious_acres": -2000
+    "impervious_acres": -2000,
+    "depaved_acres": 2000
    },
    "basis": {
     "hold_population": "Cancels the business-as-usual growth (OEO medium series): population stays at its 2020-2024 level; not ramped.",
-    "impervious_acres": "2,000 acres depaved to rain-fed green space (design choice, approved 2026-11-24). No recharge is added."
+    "impervious_acres": "2,000 acres depaved to rain-fed green space (design choice, approved 2026-11-24). No recharge is added.",
+    "depaved_acres": "The 2,000 acres depaved, from high density to open land."
    }
   },
   {
@@ -91,14 +101,16 @@
    "type": "Economic growth",
    "vibe": "Very Bad",
    "title": "Hyperscale data center build-out",
-   "description": "Seven evaporatively cooled hyperscale campuses, each the size of Tucson's Project Blue (about 290 acres, 286-350 MW), built over 25 years. Industrial water comes out of the municipal groundwater supply in this model.",
+   "description": "Ten evaporatively cooled hyperscale campuses, each the size of Tucson's Project Blue (about 290 acres, 286-350 MW), built over 25 years. Cooling water is reclaimed wastewater, as in Project Blue's original plan with the city, so less effluent reaches the Santa Cruz.",
    "levers": {
-    "municipal_mgd": 11.938,
-    "impervious_acres": 1624
+    "impervious_acres": 2320,
+    "built_high_acres": 2900,
+    "effluent_industry_mgd": 17.04
    },
    "basis": {
-    "municipal_mgd": "7 campuses x 1,910 AF/yr (Project Blue build-out demand in the rejected city plan). 7 = TEP's stated 'one or two high-load data center projects' per five years, held for 25 years (midpoint 1.4 per 5 years). Sized 2026-11-24 for a noticeable proof of concept.",
-    "impervious_acres": "7 x 290 acres x 0.80 paved."
+    "impervious_acres": "10 x 290 acres x 0.80 paved.",
+    "built_high_acres": "Whole sites, as in impervious_acres before the paved share.",
+    "effluent_industry_mgd": "10 campuses x 1,910 AF/yr (Project Blue build-out demand in the rejected city plan, which supplied it with reclaimed water through an 18-mile extension of Tucson's reclaimed system, about 6 percent of that system; its later design is air cooled and uses far less). The water is taken from the effluent the northwest plants discharge to the Santa Cruz. Changed 2026-12-11 from municipal groundwater to match that plan; the plan's first three years on drinking water are left out. 10 = the top of TEP's stated 'one or two high-load data center projects' per five years, held for 25 years. Raised from 7, the midpoint, on 2026-12-11 so the scenario has a visible effect."
    }
   },
   {
@@ -109,11 +121,13 @@
    "description": "Forty 5 MW evaporatively cooled data centers on 20 acres each, built over 25 years. Industrial water comes out of the municipal groundwater supply in this model.",
    "levers": {
     "municipal_mgd": 7.0,
-    "impervious_acres": 640
+    "impervious_acres": 640,
+    "built_high_acres": 800
    },
    "basis": {
     "municipal_mgd": "40 sites x 5 MW x 35,000 gal/day per MW (middle of published 20,000-50,000 for evaporative cooling). The site count is a design choice, sized 2026-11-24 for a noticeable proof of concept.",
-    "impervious_acres": "40 x 20 acres x 0.80 paved."
+    "impervious_acres": "40 x 20 acres x 0.80 paved.",
+    "built_high_acres": "Whole sites, as in impervious_acres before the paved share."
    }
   },
   {
@@ -121,16 +135,16 @@
    "type": "Economic growth",
    "vibe": "Not too bad",
    "title": "Water-efficient commercial growth",
-   "description": "Efficient offices and shops for 25 years of job growth (about 49,000 jobs), and the roughly 136,000 people who move in to fill them.",
+   "description": "Efficient offices, shops and warehouses on 2,780 acres over 25 years, as much again as Tucson's long-run pace of intense development.",
    "levers": {
-    "population_suburb": 135800.0,
-    "municipal_mgd": 0.245,
-    "impervious_acres": 6937
+    "municipal_mgd": 0.908,
+    "impervious_acres": 2224,
+    "built_high_acres": 2780
    },
    "basis": {
-    "population_suburb": "49,000 jobs x 2.77 residents per job (Pima County 2025 population 1,093,761 / about 394,600 jobs implied by OEO's +3,946 jobs at 0.5 %/yr). Decision 2026-11-24: E-3 brings its workers, housed in single family homes (suburban class).",
-    "municipal_mgd": "49,000 jobs = Pima County's projected 0.5 %/yr job growth (AZ OEO 2024-26: +3,946 jobs/2 yr) held 25 years; x 200 sq ft per job (state office space standards 150-220); x 25 gal per 1,000 sq ft per day (efficient end of the published office range).",
-    "impervious_acres": "9.8 million sq ft at 0.3 floor-area ratio = 750 acres x 0.80 paved. Plus housing for the residents at single-family density (7.5 people and 0.35 paved per developed acre, as P-1): 6,337 acres."
+    "municipal_mgd": "2,780 acres x 0.3 floor-area ratio = 36.3 million sq ft x 25 gal per 1,000 sq ft per day (efficient end of the published office range).",
+    "impervious_acres": "2,780 acres x 0.80 paved. The residents who would fill the jobs are left out (team decision, 2026-12-11), because the team's sheet describes commercial growth alone.",
+    "built_high_acres": "Annual NLCD high intensity developed land (class 24, mostly commercial and industrial, some apartments) in Tucson's urban area grew from 4,857 acres in 1985 to 9,193 in 2024, 111 acres a year, held 25 years and added to business as usual. Raised from 750 acres (projected job growth) on 2026-12-11 so the scenario has a visible effect."
    }
   },
   {
@@ -237,6 +251,7 @@
   "Who supplies new homes' water: every new resident draws on the town's supply at the same mix, though Tucson Water's supply is mostly Colorado River water.",
   "Water used by power plants for data centers, which are mostly outside the basin.",
   "Residents brought by data centers' jobs, which are a few hundred people.",
-  "A conservation trend after 2024: use per person changes only with density class, temperature and price."
+  "A conservation trend after 2024: use per person changes only with density class, temperature and price.",
+  "Residents who would move in for E-3's jobs."
  ]
 }

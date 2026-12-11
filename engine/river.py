@@ -30,10 +30,13 @@ def _miles(r: dict, release_af: float) -> float:
     return min(r["length_miles"], r["miles0"] * max(release_af, 0.0) / r["release0_af"])
 
 
-def town(people_ratio: float, heritage_added_af: float = 0.0) -> dict:
-    """Releases, miles flowing in June, condition miles and the change in river zone recharge."""
+def town(people_ratio: float, heritage_added_af: float = 0.0, summer_rain_ratio: float = 1.0,
+         taken_af: float = 0.0) -> dict:
+    """Releases, miles flowing in June, condition miles and the change in river zone recharge.
+
+    taken_af is effluent piped to industry from the northwest plants before it reaches the river."""
     d = load()
-    rel = {"northwest": d["reaches"]["northwest"]["release0_af"] * people_ratio,
+    rel = {"northwest": max(d["reaches"]["northwest"]["release0_af"] * people_ratio - taken_af, 0.0),
            "heritage": d["reaches"]["heritage"]["release0_af"] + heritage_added_af}
     flowing = {k: _miles(d["reaches"][k], rel[k]) for k in REACHES}
     cls = {"wet": 0.0, "intermediate": 0.0, "dry": 0.0}
@@ -43,5 +46,7 @@ def town(people_ratio: float, heritage_added_af: float = 0.0) -> dict:
     miles = sum(flowing.values())
     recharge = (d["recharge_per_af_cortaro"] * (rel["northwest"] - d["reaches"]["northwest"]["release0_af"])
                 + heritage_added_af)
-    return {"release_af": rel, "reach_miles": flowing, "miles": miles, "fish_miles": miles,
+    st = d["storm"]
+    storm = st["flow0_af"] * summer_rain_ratio ** st["b"]
+    return {"flow_af": sum(rel.values()) + storm, "storm_af": storm, "release_af": rel, "reach_miles": flowing, "miles": miles, "fish_miles": miles,
             "condition_miles": cls, "recharge_change_af": recharge}

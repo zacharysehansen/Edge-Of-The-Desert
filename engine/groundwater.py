@@ -33,18 +33,19 @@ OUTPUTS = {"urban_groundwater": "urban", "recharge_groundwater": "recharge"}
 START = 2026
 NOTE = ("From a groundwater budget that failed its held out test, used as a stand in. "
         "Read the direction and relative size, not the feet.")
-GREEN_NOTE = ("Mean summer NDVI over the town, from a model fitted on six desert cities. "
-              "Water use, paving, retired golf courses and climate move it; tree canopy is held at today's.")
-RIVER_NOTE = ("Miles of the Santa Cruz flowing in mid June below the Heritage and Agua Nueva outfalls, "
-              "in proportion to the treated water released (Living River 2020 to 2024 as today).")
+GREEN_NOTE = ("How green the town and the land it grows onto are (today = 100). Rain, heat, retired golf courses and "
+              "new land move it: homes and parks have more plant cover than desert, commercial land about the same or less.")
+RIVER_NOTE = ("Water entering the Santa Cruz in a year: treated wastewater, which grows with the town, "
+              "and storm runoff, which follows summer rain.")
 FISH_NOTE = ("Miles flowing all year, where Gila topminnow and longfin dace have returned. "
              "A reach that flows in June flows all year, so this equals the June flowing miles.")
 RIVER_SAME_MILES = 0.1
+RIVER_SAME_AF = 500.0  # about 1 percent of a year's flow
 BIRDS_NOTE = ("Native birds on a standard morning checklist in the breeding season, from eBird checklists in six "
-              "desert cities (today = 100). Greenness, water near each checklist and summer heat move it.")
+              "desert cities (today = 100). Paving, greenness and water near each checklist move it.")
 FIRE_NOTE = ("Low, medium or high against Tucson's years 1992 to 2024, from expected fires of 10 acres or more near "
              "the town. Fitted on nine desert cities; on four it never saw it beat no change in three, and it failed "
-             "the pooled check because of Sierra Vista. Wet winters, buffelgrass and homes at the wildland edge move it.")
+             "the pooled check because of Sierra Vista. Winter rain and buffelgrass move it; the scenarios do not.")
 MAMMALS_NOTE = ("A declared relationship, not a fitted model: native mammal species at a wash camera fall as the "
                 "land nearby is paved, from 62 cameras on Tucson's washes in 2021 and 2022 (today = 100). "
                 "Paving from growth and building moves it; water levers do not.")
@@ -89,8 +90,8 @@ def inputs(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
     credits = 0.0
     recharge, pumping = np.zeros((len(years), 3)), np.zeros((len(years), 3))
     acct = {k: np.zeros(len(years)) for k in ("demand", "cap_delivered", "cap_used", "cap_stored",
-                                              "groundwater", "credits", "moved", "unmet", "people", "gpcd", "ndvi",
-                                              "river_miles", "fish_miles", "heritage_release",
+                                              "groundwater", "credits", "moved", "unmet", "people", "gpcd", "ndvi", "greenness",
+                                              "river_flow", "river_miles", "fish_miles", "heritage_release",
                                               "birds", "birds_riparian", "fire_expected", "fire_class", "mammals")}
     clim = dem.climate(future, drought, run_id)
     gclim = green.climate(future, drought, run_id)
@@ -107,15 +108,22 @@ def inputs(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
             bank = lv["cap_bank_share"]
             # W-2 releases reclaimed water at the Heritage outfall; the town has that much less to use
             heritage = min(lv["heritage_release_mgd"] * d["af_per_mgd"], town["reclaimed_af"])
-            rv = riv.town(tw["people"] / dem.load()["population0"], heritage)
+            # industry cooled with effluent takes it from the northwest discharge (E-1, Project Blue's reclaimed plan)
+            rv = riv.town(tw["people"] / dem.load()["population0"], heritage, gclim["summer_rain_ratio"][i],
+                          lv["effluent_industry_mgd"] * d["af_per_mgd"])
             sp = supply.allocate(demand, cap * (1 - bank), town["reclaimed_af"] - heritage)
             cap_used = sp.cap_used
             stored = cap - cap_used
             rch[ZI["recharge"]] += min(cap, d["avra_permitted_af"]) - s0.cap_delivered
             pmp[ZI["recharge"]] += cap_used - s0.cap_used
-            # a cut in the town's wells cannot remove more municipal pumping than a zone has
+            # more groundwater is pumped from the zones by share; less scales each zone's town wells down in
+            # proportion, so a smaller cut always leaves more pumping (fixed 2026-12-11: clamping a share of the
+            # cut at a zone's wells hid up to 22,000 acre feet a year of demand)
             wells = np.array([0.0, town["wells_af"]["urban"], town["wells_af"]["river"]])
-            pmp += np.maximum((sp.groundwater - s0.groundwater) * share, -wells)
+            if sp.groundwater >= s0.groundwater:
+                pmp += (sp.groundwater - s0.groundwater) * share
+            else:
+                pmp += wells * (sp.groundwater / s0.groundwater - 1.0)
             pmp += np.maximum(lv["irrigation_mgd"] * d["af_per_mgd"] * ag, -np.array(d["irrigation_af"]))
             rch[ZI["urban"]] += lv["recharge_mgd"] * d["af_per_mgd"]
             rch[ZI["river"]] += rv["recharge_change_af"]
@@ -137,13 +145,18 @@ def inputs(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
             ndvi = green.ndvi(green.inputs(lv, tw["green_gpcd"], gclim["dtemp_f"][i],
                                            gclim["summer_rain_ratio"][i], gclim["winter_rain_ratio"][i]))
             ndvi += green.golf_change(lv)
-            fx = fire.expected(int(year), tw["suburb"], gclim["winter_rain_ratio"][i])
+            # birds are counted at today's checklist places, so land built elsewhere does not reach them
+            greenness = green.index(ndvi) + green.growth_change(lv)
+            paving = bird.paving_factor(mammals.impervious(mammals.acres_paved(lv, dem.load()["growth"][i]))
+                                        - mammals.load()["impervious0"])
+            # weather and buffelgrass only: the effect of new homes did not hold up (pipeline/fire_homes.py; user, 2026-12-11)
+            fx = fire.expected(int(year), fire.load()["suburb0"], gclim["winter_rain_ratio"][i])
             for k, v in (("demand", demand), ("cap_delivered", cap), ("cap_used", cap_used),
                          ("cap_stored", stored), ("groundwater", sp.groundwater), ("credits", credits),
-                         ("moved", moved), ("unmet", unmet), ("people", tw["people"]), ("gpcd", tw["gpcd"]), ("ndvi", ndvi),
-                         ("river_miles", rv["miles"]), ("fish_miles", rv["fish_miles"]),
+                         ("moved", moved), ("unmet", unmet), ("people", tw["people"]), ("gpcd", tw["gpcd"]), ("ndvi", ndvi), ("greenness", greenness),
+                         ("river_flow", rv["flow_af"]), ("river_miles", rv["miles"]), ("fish_miles", rv["fish_miles"]),
                          ("heritage_release", heritage),
-                         ("birds", bird.index("all", ndvi - green.load()["ndvi0"], 0.0, rv["reach_miles"])),
+                         ("birds", bird.index("all", ndvi - green.load()["ndvi0"], 0.0, rv["reach_miles"]) * paving),
                          ("birds_riparian", bird.index("riparian", ndvi - green.load()["ndvi0"], 0.0,
                                                        rv["reach_miles"])),
                          ("fire_expected", fx), ("fire_class", fire.risk_class(fx)),
@@ -203,11 +216,11 @@ def _series(key, acct_key, scen, bau, runs, rep, years, same, note) -> dict:
             "note": note, "records": records}
 
 
-def _greenness(scen, bau, runs, rep, years) -> dict:
-    """Urban greenness (NDVI); under one index point is no change."""
-    out = _series("greenness", "ndvi", scen, bau, runs, rep, years, green.load()["ndvi0"] / 100.0, GREEN_NOTE)
-    out["index"] = [green.index(v) for v in out["scenario"]]
-    out["bau_index"] = [green.index(v) for v in out["bau"]]
+def _greenness(scen, bau, runs, rep, years, codes=()) -> dict:
+    """Urban greenness index; under one point is no change."""
+    out = _series("greenness", "greenness", scen, bau, runs, rep, years, 1.0, GREEN_NOTE)
+    out["index"], out["bau_index"] = out["scenario"], out["bau"]
+    out["built_land"] = green.built_land_change(scenarios.full_strength(codes))
     return out
 
 
@@ -222,11 +235,15 @@ def _wildfire(scen, bau, runs, rep, years) -> dict:
                                   band_low=float(l), band_high=float(h)), year=int(y))
                for y, v, l, h in zip(years, line, lo, hi)]
     ex, exb = scen[rep]["accounts"]["fire_expected"], bau[rep]["accounts"]["fire_expected"]
+    years_all = np.array([scen[r]["accounts"]["fire_expected"][1:] for r in runs])
+    high = float((np.array([scen[r]["accounts"]["fire_class"][1:] for r in runs]) == 3).mean())
     return {"label": meta["label"], "unit": meta["unit"], "better": meta["better"],
             "scenario": line.tolist(), "bau": base.tolist(), "band_low": lo.tolist(), "band_high": hi.tolist(),
             "verdicts": verdicts,
             "final": {"scenario": float(line[-1]), "bau": float(base[-1]), "diff": float(line[-1] - base[-1]),
                       "verdict": verdicts[-1]},
+            "range": {"mildest": float(years_all.min()), "worst": float(years_all.max()),
+                      "mean": float(years_all.mean()), "high_share": high},
             "expected": ex.tolist(), "expected_bau": exb.tolist(),
             "note": FIRE_NOTE, "records": records}
 
@@ -261,8 +278,8 @@ def run(codes: list[str], future: str = "middle", drought: bool = False) -> dict
             "note": NOTE, "records": records,
             "wells": _wells(zone, years, line, base, d),
         }
-    outputs["greenness"] = _greenness(scen, bau, runs, rep, years)
-    outputs["river"] = _series("river", "river_miles", scen, bau, runs, rep, years, RIVER_SAME_MILES, RIVER_NOTE)
+    outputs["greenness"] = _greenness(scen, bau, runs, rep, years, codes)
+    outputs["river"] = _series("river", "river_flow", scen, bau, runs, rep, years, RIVER_SAME_AF, RIVER_NOTE)
     outputs["fish"] = _series("fish", "fish_miles", scen, bau, runs, rep, years, RIVER_SAME_MILES, FISH_NOTE)
     outputs["birds"] = _series("birds", "birds", scen, bau, runs, rep, years, 1.0, BIRDS_NOTE)
     outputs["wildfire"] = _wildfire(scen, bau, runs, rep, years)

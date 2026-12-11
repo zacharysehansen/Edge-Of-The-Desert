@@ -1,0 +1,24 @@
+{
+ "_doc": "Greenness revision of 2026-12-11. weather: NDVI per degree F and per inch of rain, yearly changes in six cities. growth: plant cover (percent of ground) of land built on less that of the desert it replaced, by density, median of six desert cities (pipeline/plant_cover.py, passed on 34 other cities). cover0: plant cover of Tucson's urban area today. sprawl_open_share: open land as a share of open plus low intensity land built on in 40 cities. Revised 2026-12-11: growth is Tucson's own measured plant cover change (NAIP, 1,500 points, Tucson's desert 16.7 percent covered), since the change follows the cover of the desert built on (r = -0.98 for high intensity over 40 cities) and the other cities' deserts are mostly bare (median 2.4 percent). The earlier medians are kept as growth_median_other_cities.",
+ "weather": {
+  "temp_f": -0.002261278235747059,
+  "rain_summer_in": 0.0014764782618983342,
+  "rain_winter_in": 0.0023997359092847383
+ },
+ "growth": {
+  "open": 6.0,
+  "low": 5.5,
+  "medium": -4.8,
+  "high": -13.3
+ },
+ "sprawl_open_share": 0.4359819658938049,
+ "cover0": 18.340209088627226,
+ "birds_per_10_points_paved": -0.056716500784590305,
+ "growth_median_other_cities": {
+  "open": 6.559921477005291,
+  "low": 7.8083437738012025,
+  "medium": 5.030732491968914,
+  "high": -1.0384937070382594
+ },
+ "desert_cover": 16.7
+}
