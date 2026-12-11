@@ -19,7 +19,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from engine import fire, greenness as green, groundwater as gw, scenarios  # noqa: E402
-from pipeline import birds_paving, fire_homes, plant_cover, storm_flow, wastewater_flow  # noqa: E402
+from pipeline import birds_paving, fire_homes, greenness_weather, plant_cover, storm_flow, wastewater_flow  # noqa: E402
 from pipeline import expectations_report as X  # noqa: E402
 from pipeline.paths import GENERATED  # noqa: E402
 
@@ -50,6 +50,14 @@ def main() -> None:
         o += mac(f"PcTucson{n}", f"{abs(pc['tucson'][k]):.1f}")
     o += mac("PcTucsonDesert", f"{pc['tucson_desert']:.1f}") + mac("PcOtherDesert", f"{pc['desert_median_other']:.1f}")
     o += mac("PcRHigh", f"{abs(pc['r_high']):.2f}")
+
+    gwx = greenness_weather.check()
+    lin = gwx[greenness_weather.CHOSEN]
+    o += mac("WxForms", len(gwx)) + mac("WxChanges", lin["changes"]) + mac("WxError", f"{lin['error']:.4f}")
+    o += mac("WxErrorNone", f"{lin['error_none']:.4f}") + mac("WxWins", lin["wins"])
+    o += mac("WxBestOther", f"{min(r['error'] for k, r in gwx.items() if k != greenness_weather.CHOSEN):.4f}")
+    o += mac("WxTemp", f"{abs(lin['coef']['temp_f']):.4f}") + mac("WxSummer", f"{lin['coef']['rain_summer_in']:.4f}")
+    o += mac("WxWinter", f"{lin['coef']['rain_winter_in']:.4f}")
 
     st = storm_flow.check()
     o += mac("StormB", f"{st['b']:.2f}") + mac("StormFitYears", st["fit_years"]) + mac("StormYears", st["sealed_years"])
