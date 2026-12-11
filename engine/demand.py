@@ -64,4 +64,4 @@ def town(year: int, levers: dict, dtemp_f: float = 0.0, drain_in: float = 0.0) -
     gallons = max(gallons * f, total * (d["business_gpcd"] + d["floor_gpcd"]))
     # harvested rain still waters landscape, so greenness sees it as water use (methodology, Greenness)
     return {"people": total, "gpcd": gallons / total, "ratio": gallons / (n0 * d["gpcd0"]),
-            "green_gpcd": (gallons + harvested * f) / total}
+            "green_gpcd": (gallons + harvested * f) / total, "suburb": people["suburb"]}

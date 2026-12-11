@@ -10,6 +10,7 @@ const DECIMALS = {
   river: 1,
   fish: 1,
   birds: 0,
+  wildfire: 0,
 };
 // Short unit labels for the cards; the full unit is in each card's tooltip.
 const UNITS = {
@@ -19,7 +20,9 @@ const UNITS = {
   river: "miles in June",
   fish: "miles all year",
   birds: "index",
+  wildfire: "risk",
 };
+const FIRE_CLASS = ["", "Low", "Medium", "High"];
 const GROUP_LABELS = { "Population growth": "Population", "Economic growth": "Economy" };
 
 const buttonsEl = document.getElementById("scenario-buttons");
@@ -37,10 +40,12 @@ const buttons = new Map(); // scenario code -> its button
 let runId = 0;             // newest request wins
 
 function fmt(key, x) {
+  if (key === "wildfire" && x >= 1) return FIRE_CLASS[Math.round(x)];
   return x.toFixed(DECIMALS[key] ?? 2);
 }
 
 function signed(key, x) {
+  if (key === "wildfire") return x === 0 ? "0" : `${x > 0 ? "+" : "−"}${Math.abs(x)} class`;
   const s = fmt(key, Math.abs(x));
   if (Number(s) === 0) return fmt(key, 0);
   return (x > 0 ? "+" : "−") + s;
@@ -116,6 +121,15 @@ function renderReadouts(result) {
     diffEl.classList.add(out.final.verdict);
     let tip = `${last}, ${out.unit}. Business as usual: ${fmt(key, out.final.bau)}.`;
     card.title = tip;
+    if (out.expected) {
+      // expected fires of 10 acres or more a year behind the class (engine/fire.py)
+      const n = out.expected.length - 1;
+      const p = document.createElement("p");
+      p.className = "wells";
+      p.textContent = `Expected fires of 10 acres or more in ${last}: ${out.expected[n].toFixed(1)} a year ` +
+        `(business as usual ${out.expected_bau[n].toFixed(1)})`;
+      card.append(p);
+    }
     if (out.wells) {
       // registered wells whose reported depth the water table reaches (engine/wells.py)
       const w = out.wells;

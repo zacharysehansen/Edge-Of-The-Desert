@@ -24,7 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
-from engine import birds as bird, demand as dem, greenness as green, river as riv, scenarios, wells, supply
+from engine import birds as bird, demand as dem, fire, greenness as green, river as riv, scenarios, wells, supply
 from engine.contract import OUTPUT_META, output_record
 from pipeline import budget as B
 
@@ -42,6 +42,9 @@ FISH_NOTE = ("Miles flowing all year, where Gila topminnow and longfin dace have
 RIVER_SAME_MILES = 0.1
 BIRDS_NOTE = ("Native birds on a standard morning checklist in the breeding season, from eBird checklists in six "
               "desert cities (today = 100). Greenness, water near each checklist and summer heat move it.")
+FIRE_NOTE = ("Low, medium or high against Tucson's years 1992 to 2024, from expected fires of 10 acres or more near "
+             "the town. Fitted on nine desert cities; on four it never saw it beat no change in three, and it failed "
+             "the pooled check because of Sierra Vista. Wet winters, buffelgrass and homes at the wildland edge move it.")
 ZI = {z: i for i, z in enumerate(B.ZONES)}
 
 
@@ -85,7 +88,7 @@ def inputs(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
     acct = {k: np.zeros(len(years)) for k in ("demand", "cap_delivered", "cap_used", "cap_stored",
                                               "groundwater", "credits", "moved", "unmet", "people", "gpcd", "ndvi",
                                               "river_miles", "fish_miles", "heritage_release",
-                                              "birds", "birds_riparian")}
+                                              "birds", "birds_riparian", "fire_expected", "fire_class")}
     clim = dem.climate(future, drought, run_id)
     gclim = green.climate(future, drought, run_id)
     for t, year in enumerate(years):
@@ -131,6 +134,7 @@ def inputs(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
             ndvi = green.ndvi(green.inputs(lv, tw["green_gpcd"], gclim["dtemp_f"][i],
                                            gclim["summer_rain_ratio"][i], gclim["winter_rain_ratio"][i]))
             ndvi += green.golf_change(lv)
+            fx = fire.expected(int(year), tw["suburb"], gclim["winter_rain_ratio"][i])
             for k, v in (("demand", demand), ("cap_delivered", cap), ("cap_used", cap_used),
                          ("cap_stored", stored), ("groundwater", sp.groundwater), ("credits", credits),
                          ("moved", moved), ("unmet", unmet), ("people", tw["people"]), ("gpcd", tw["gpcd"]), ("ndvi", ndvi),
@@ -138,7 +142,8 @@ def inputs(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
                          ("heritage_release", heritage),
                          ("birds", bird.index("all", ndvi - green.load()["ndvi0"], 0.0, rv["reach_miles"])),
                          ("birds_riparian", bird.index("riparian", ndvi - green.load()["ndvi0"], 0.0,
-                                                       rv["reach_miles"]))):
+                                                       rv["reach_miles"])),
+                         ("fire_expected", fx), ("fire_class", fire.risk_class(fx))):
                 acct[k][t] = v
         if (pmp < -1e-6).any():
             raise ValueError(f"{year}: the inputs ask for negative pumping {pmp.round()}")
@@ -202,6 +207,26 @@ def _greenness(scen, bau, runs, rep, years) -> dict:
     return out
 
 
+def _wildfire(scen, bau, runs, rep, years) -> dict:
+    """Wildfire risk class (lower is better); any change of class is a change."""
+    meta = OUTPUT_META["wildfire"]
+    line, base = scen[rep]["accounts"]["fire_class"], bau[rep]["accounts"]["fire_class"]
+    allr = np.array([scen[r]["accounts"]["fire_class"] for r in runs])
+    lo, hi = allr.min(axis=0), allr.max(axis=0)
+    verdicts = [_verdict(a - b, "lower", 0.5) for a, b in zip(line, base)]
+    records = [dict(output_record("wildfire", float(v), display_min=1.0, display_max=3.0,
+                                  band_low=float(l), band_high=float(h)), year=int(y))
+               for y, v, l, h in zip(years, line, lo, hi)]
+    ex, exb = scen[rep]["accounts"]["fire_expected"], bau[rep]["accounts"]["fire_expected"]
+    return {"label": meta["label"], "unit": meta["unit"], "better": meta["better"],
+            "scenario": line.tolist(), "bau": base.tolist(), "band_low": lo.tolist(), "band_high": hi.tolist(),
+            "verdicts": verdicts,
+            "final": {"scenario": float(line[-1]), "bau": float(base[-1]), "diff": float(line[-1] - base[-1]),
+                      "verdict": verdicts[-1]},
+            "expected": ex.tolist(), "expected_bau": exb.tolist(),
+            "note": FIRE_NOTE, "records": records}
+
+
 def run(codes: list[str], future: str = "middle", drought: bool = False) -> dict:
     """Scenario against business as usual under the same climate runs."""
     scenarios.check_combination(codes)
@@ -236,6 +261,7 @@ def run(codes: list[str], future: str = "middle", drought: bool = False) -> dict
     outputs["river"] = _series("river", "river_miles", scen, bau, runs, rep, years, RIVER_SAME_MILES, RIVER_NOTE)
     outputs["fish"] = _series("fish", "fish_miles", scen, bau, runs, rep, years, RIVER_SAME_MILES, FISH_NOTE)
     outputs["birds"] = _series("birds", "birds", scen, bau, runs, rep, years, 1.0, BIRDS_NOTE)
+    outputs["wildfire"] = _wildfire(scen, bau, runs, rep, years)
     outputs["birds"]["riparian"] = scen[rep]["accounts"]["birds_riparian"].tolist()
     outputs["birds"]["riparian_bau"] = bau[rep]["accounts"]["birds_riparian"].tolist()
     acct = scen[rep]["accounts"]

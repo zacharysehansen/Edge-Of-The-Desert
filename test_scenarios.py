@@ -86,7 +86,8 @@ def test_endpoints():
                                    json={"codes": ["P-1"], "climate_future": "dry", "megadrought": True})
             assert ok.status == 200
             out = (await ok.json())["outputs"]
-            assert set(out) == {"urban_groundwater", "recharge_groundwater", "greenness", "river", "fish", "birds"}
+            assert set(out) == {"urban_groundwater", "recharge_groundwater", "greenness", "river", "fish", "birds",
+                                "wildfire"}
             for bad_body in ({"codes": ["P-1"], "climate_future": "hot"},
                              {"codes": ["P-1"], "megadrought": "yes"}, {"codes": ["Z-9"]}):
                 assert (await client.post("/api/scenarios/run", json=bad_body)).status == 400
