@@ -19,7 +19,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from engine import fire, greenness as green, groundwater as gw, scenarios  # noqa: E402
-from pipeline import birds_paving, fire_homes, plant_cover, storm_flow  # noqa: E402
+from pipeline import birds_paving, fire_homes, plant_cover, storm_flow, wastewater_flow  # noqa: E402
 from pipeline import expectations_report as X  # noqa: E402
 from pipeline.paths import GENERATED  # noqa: E402
 
@@ -68,6 +68,14 @@ def main() -> None:
     o += mac("HomesError", f"{fh['error']:.2f}") + mac("HomesErrorNone", f"{fh['error_none']:.2f}")
     o += mac("HomesShuffled", f"{fh['shuffled']:.2f}") + mac("HomesBoot", f"{fh['boot']:.3f}")
 
+    ww = wastewater_flow.check()
+    for k, n in (("las_vegas", "Lv"), ("tucson", "Tuc")):
+        w = ww[k]
+        o += mac(f"Ww{n}First", w["first"]) + mac(f"Ww{n}Last", w["last"]) + mac(f"Ww{n}Years", w["years"])
+        o += mac(f"Ww{n}Error", f"{w['error']:.3f}") + mac(f"Ww{n}ErrorNone", f"{w['error_none']:.3f}")
+        o += mac(f"Ww{n}Slope", f"{w['slope']:.2f}") + mac(f"Ww{n}SlopeLo", f"{abs(w['slope_lo']):.2f}")
+        o += mac(f"Ww{n}SlopeLoWay", "below" if w["slope_lo"] < 0 else "above") + mac(f"Ww{n}SlopeHi", f"{w['slope_hi']:.2f}")
+
     # the engine, middle future, megadrought off
     runs = {c: gw.run([c] if c else [], "middle", False) for c in ("", "P-1", "P-2", "P-5", "E-1", "E-2", "E-3")}
 
@@ -80,6 +88,7 @@ def main() -> None:
     for c, n in (("P-1", "POne"), ("P-2", "PTwo"), ("E-1", "EOne")):
         o += mac(f"Built{n}", f"{abs(runs[c]['outputs']['greenness']['built_land']):.1f}")
     o += mac("RiverEOne", f"{-diff('E-1', 'river'):,.0f}") + mac("FishEOne", f"{-diff('E-1', 'fish'):.1f}")
+    o += mac("RiverPOne", f"{diff('P-1', 'river'):,.0f}")
     o += mac("RiverBau", f"{runs['']['outputs']['river']['bau'][-1]:,.0f}")
     r = runs[""]["outputs"]["wildfire"]["range"]
     o += mac("FireMildest", f"{r['mildest']:.1f}") + mac("FireWorst", f"{r['worst']:.1f}")

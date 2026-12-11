@@ -36,7 +36,7 @@ def town(people_ratio: float, heritage_added_af: float = 0.0, summer_rain_ratio:
 
     taken_af is effluent piped to industry from the northwest plants before it reaches the river."""
     d = load()
-    rel = {"northwest": max(d["reaches"]["northwest"]["release0_af"] * people_ratio - taken_af, 0.0),
+    rel = {"northwest": max(d["reaches"]["northwest"]["release0_af"] * people_ratio ** d["people_elasticity"] - taken_af, 0.0),
            "heritage": d["reaches"]["heritage"]["release0_af"] + heritage_added_af}
     flowing = {k: _miles(d["reaches"][k], rel[k]) for k in REACHES}
     cls = {"wet": 0.0, "intermediate": 0.0, "dry": 0.0}
