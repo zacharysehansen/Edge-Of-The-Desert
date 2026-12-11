@@ -34,7 +34,8 @@ START = 2026
 NOTE = ("From a groundwater budget that failed its held out test, used as a stand in. "
         "Read the direction and relative size, not the feet.")
 GREEN_NOTE = ("How green the town and the land it grows onto are (today = 100). Rain, heat, retired golf courses and "
-              "new land move it: homes and parks have more plant cover than desert, commercial land about the same or less.")
+              "new land move it. In Tucson, large lots and parks have more plant cover than the desert they replace; denser "
+              "housing has less, and commercial land much less.")
 RIVER_NOTE = ("Water entering the Santa Cruz in a year: treated wastewater, which grows with the town, "
               "and storm runoff, which follows summer rain.")
 FISH_NOTE = ("Miles flowing all year, where Gila topminnow and longfin dace have returned. "
@@ -45,7 +46,8 @@ BIRDS_NOTE = ("Native birds on a standard morning checklist in the breeding seas
               "desert cities (today = 100). Paving, greenness and water near each checklist move it.")
 FIRE_NOTE = ("Low, medium or high against Tucson's years 1992 to 2024, from expected fires of 10 acres or more near "
              "the town. Fitted on nine desert cities; on four it never saw it beat no change in three, and it failed "
-             "the pooled check because of Sierra Vista. Winter rain and buffelgrass move it; the scenarios do not.")
+             "the pooled check because of Sierra Vista. Winter rain and buffelgrass move it; the scenarios do not. In 21 desert "
+             "towns it never saw, rain timing mattered but the size of its effect did not hold up, so the range is uncertain.")
 MAMMALS_NOTE = ("A declared relationship, not a fitted model: native mammal species at a wash camera fall as the "
                 "land nearby is paved, from 62 cameras on Tucson's washes in 2021 and 2022 (today = 100). "
                 "Paving from growth and building moves it; water levers do not.")

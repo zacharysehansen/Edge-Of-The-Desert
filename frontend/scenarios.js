@@ -9,9 +9,9 @@ const DECIMALS = {
   greenness: 1,
   river: 0,
   fish: 1,
-  birds: 0,
+  birds: 1,
   wildfire: 0,
-  mammals: 0,
+  mammals: 1,
 };
 // Short unit labels for the cards; the full unit is in each card's tooltip.
 const UNITS = {
@@ -43,13 +43,14 @@ let runId = 0;             // newest request wins
 
 function fmt(key, x) {
   if (key === "wildfire" && x >= 1) return FIRE_CLASS[Math.round(x)];
+  if (key === "river") return Math.round(x).toLocaleString("en-US");
   return x.toFixed(DECIMALS[key] ?? 2);
 }
 
 function signed(key, x) {
   if (key === "wildfire") return x === 0 ? "0" : `${x > 0 ? "+" : "−"}${Math.abs(x)} class`;
   const s = fmt(key, Math.abs(x));
-  if (Number(s) === 0) return fmt(key, 0);
+  if (Number(s.replace(/,/g, "")) === 0) return fmt(key, 0);
   return (x > 0 ? "+" : "−") + s;
 }
 
@@ -133,7 +134,8 @@ function renderReadouts(result) {
       const p = document.createElement("p");
       p.className = "wells";
       p.textContent = `Mildest to worst year, set by the weather. Average ${r.mean.toFixed(1)}; ` +
-        `high risk in ${Math.round(100 * r.high_share)}% of years. Scenarios do not change it.`;
+        `high risk in ${Math.round(100 * r.high_share)}% of years. Scenarios do not change it. ` +
+        `Uncertain: rain moves fires, but how much is not well tested.`;
       card.append(p);
     }
     if (out.built_land !== undefined && out.built_land !== null) {
