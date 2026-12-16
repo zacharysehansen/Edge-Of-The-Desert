@@ -51,3 +51,17 @@ def test_drought_replays_ratio_and_keeps_temperature():
     assert np.allclose(out.summer_tmax, runs.summer_tmax)
     outside = ~out.model_year.between(*cf.DROUGHT_YEARS)
     assert np.allclose(out.loc[outside, "winter_ppt"], runs.loc[outside, "winter_ppt"])
+
+
+def test_runs_file_is_already_bias_corrected():
+    """greenness_report and demand_report take each run's 2013 to 2032 base from
+    climate_futures_runs.csv as it is, which is right only if that file holds the
+    corrected runs (a second correction ran until 2026-12-16)."""
+    from pipeline.paths import GENERATED
+    runs = pd.read_csv(GENERATED / "climate_futures_runs.csv")
+    fut = pd.read_csv(GENERATED / "climate_futures.csv")
+    fut = fut[fut.drought == "off"].drop_duplicates(["run", "zone", "model_year"])
+    m = fut.merge(runs, on=["run", "zone", "model_year"], suffixes=("_f", "_r"))
+    assert len(m) > 1000
+    for c in ("winter_ppt", "summer_ppt", "summer_tmean"):
+        assert np.allclose(m[f"{c}_f"], m[f"{c}_r"], rtol=1e-3, atol=1e-3), c

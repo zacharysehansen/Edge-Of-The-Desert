@@ -105,19 +105,20 @@ def score(r: pd.DataFrame) -> pd.DataFrame:
 
 def climate_changes() -> dict:
     """Urban zone summer temperature change (F) and summer and winter rain ratios, against 2013 to 2032."""
+    # climate_futures_runs.csv is already bias corrected (climate_futures_report writes the
+    # corrected runs), so the base is used as it is. Until 2026-12-16 the correction was
+    # applied to the base a second time (results, "A double correction of the climate runs").
     runs = pd.read_csv(GENERATED / "climate_futures_runs.csv")
-    corr = pd.read_csv(GENERATED / "climate_futures_correction.csv").set_index(["run", "zone"])
     fut = pd.read_csv(GENERATED / "climate_futures.csv")
     base = runs[(runs.zone == "urban") & runs.model_year.between(*CLIMATE_BASE)].groupby("run")[
         ["summer_tmean", "summer_ppt", "winter_ppt"]].mean()
     out = {}
     for (f, dr, run), g in fut[fut.zone == "urban"].groupby(["future", "drought", "run"]):
-        c = corr.loc[(run, "urban")]
         g = g.set_index("model_year").reindex(range(START, END + 1))
         out.setdefault(f"{f}|{dr}", {})[run] = {
-            "dtemp_f": ((g.summer_tmean - base.loc[run, "summer_tmean"] - c.summer_tmean_shift) * 1.8).round(4).tolist(),
-            "summer_rain_ratio": (g.summer_ppt / (base.loc[run, "summer_ppt"] * c.summer_ppt_ratio)).round(4).tolist(),
-            "winter_rain_ratio": (g.winter_ppt / (base.loc[run, "winter_ppt"] * c.winter_ppt_ratio)).round(4).tolist()}
+            "dtemp_f": ((g.summer_tmean - base.loc[run, "summer_tmean"]) * 1.8).round(4).tolist(),
+            "summer_rain_ratio": (g.summer_ppt / base.loc[run, "summer_ppt"]).round(4).tolist(),
+            "winter_rain_ratio": (g.winter_ppt / base.loc[run, "winter_ppt"]).round(4).tolist()}
     return out
 
 
@@ -186,6 +187,22 @@ def main() -> None:
     for name, (k, mult) in probes.items():
         o += mac(f"Probe{name}", f"{gbm.predict(data['model'], base | {k: base[k] * mult}) - p0:+.4f}")
     o += mac("ProbeWarmer", f"{gbm.predict(data['model'], base | {'temp_f': base['temp_f'] + 3}) - p0:+.4f}")
+    # size of the second bias correction removed on 2026-12-16, over the runs the futures use
+    corr = pd.read_csv(GENERATED / "climate_futures_correction.csv")
+    used = corr[(corr.zone == "urban") & corr.run.isin(pd.read_csv(GENERATED / "climate_futures.csv").run.unique())]
+    o += mac("CorrWinterMin", f"{used.winter_ppt_ratio.min():.2f}") + mac("CorrWinterMax", f"{used.winter_ppt_ratio.max():.2f}")
+    o += mac("CorrSummerMin", f"{used.summer_ppt_ratio.min():.2f}") + mac("CorrSummerMax", f"{used.summer_ppt_ratio.max():.2f}")
+    o += mac("CorrTempMin", f"{1.8 * used.summer_tmean_shift.min():.1f}") + mac("CorrTempMax", f"{1.8 * used.summer_tmean_shift.max():.1f}")
+    late = {f: [] for f in ("dry", "middle", "wet")}
+    for key, runs_ in data["climate"].items():
+        f, dr = key.split("|")
+        if dr == "off":
+            late[f] += [(np.mean(v["winter_rain_ratio"][-30:]), np.mean(v["summer_rain_ratio"][-30:]),
+                         np.mean(v["dtemp_f"][-30:])) for v in runs_.values()]
+    for f, v in late.items():
+        w, sm, dt = np.mean(v, axis=0)
+        k = f.capitalize()
+        o += mac(f"Late{k}Winter", f"{w:.2f}") + mac(f"Late{k}Summer", f"{sm:.2f}") + mac(f"Late{k}Warming", f"{dt:.1f}")
     (GENERATED / "greenness_numbers.tex").write_text(o)
     print(s.to_string())
     print("dropped", dropped[["city", "year", "clear_median"]].to_string())

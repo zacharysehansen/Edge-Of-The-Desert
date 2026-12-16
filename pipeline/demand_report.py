@@ -121,16 +121,16 @@ def growth() -> dict:
 
 def climate_changes() -> dict:
     """Urban zone May to October temperature (F) and rain (inches) less each run's 2013 to 2032 mean."""
+    # climate_futures_runs.csv is already bias corrected, so the base is used as it is
+    # (the correction was applied a second time until 2026-12-16)
     runs = pd.read_csv(GENERATED / "climate_futures_runs.csv")
-    corr = pd.read_csv(GENERATED / "climate_futures_correction.csv").set_index(["run", "zone"])
     fut = pd.read_csv(GENERATED / "climate_futures.csv")
     base = runs[(runs.zone == "urban") & runs.model_year.between(*CLIMATE_BASE)].groupby("run")[
         ["summer_tmean", "summer_ppt"]].mean()
     out = {}
     for (f, dr, run), g in fut[fut.zone == "urban"].groupby(["future", "drought", "run"]):
-        c = corr.loc[(run, "urban")]
-        t0 = base.loc[run, "summer_tmean"] + c.summer_tmean_shift
-        p0 = base.loc[run, "summer_ppt"] * c.summer_ppt_ratio
+        t0 = base.loc[run, "summer_tmean"]
+        p0 = base.loc[run, "summer_ppt"]
         g = g.set_index("model_year").reindex(range(START, END + 1))
         out.setdefault(f"{f}|{dr}", {})[run] = {
             "dtemp_f": ((g.summer_tmean - t0) * 1.8).round(4).tolist(),
