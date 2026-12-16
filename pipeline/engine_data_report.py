@@ -4,10 +4,12 @@ Run with  python -m pipeline.engine_data_report  (after revision7_report,
 supply_report and climate_futures_report). Rules fixed before building in
 the methodology ("First full run, fixed before building", commit 960cb2a).
 
-- Stand in: the seventh revision's parameters (the eighth and tenth keep
-  them), its state at the end of 2024 from running 1940 to 2024 on the tenth
-  revision's inputs (ADWR's Clearwater records, adopted 2026-12-16), and its
-  mean simulated level over 2020 to 2024 (the reference for depth to water).
+- Stand in: the two zone budget (pipeline/budget2.py, adopted 2026-12-16),
+  Avra Valley and the city (urban and river zones merged), its state at the
+  end of 2024 from running 1940 to 2024 on the tenth revision's inputs
+  (ADWR's Clearwater records), and its mean simulated level over 2020 to 2024
+  (the reference for depth to water). Inputs stay in three zones; the urban
+  and river columns are summed before the budget runs.
 - Recovery: each zone's share of 2020 to 2024 recovery pumping in the tenth's
   inputs. A change in the town's recovered CAP changes recovery pumping in
   each zone in that share (replaces the amendment of 2026-12-09 that moved all
@@ -71,15 +73,14 @@ def permitted_avra() -> float:
 def main():
     x = r4.build()
     b, full = x["b"], x["inputs"]
-    pj = json.loads((GENERATED / "budget_params_revised7.json").read_text())
-    p = B.Params.from_vector(np.array([q["value"] for q in pj["parameters"]]))
-    s = B.setup_from_inputs(full[full.year <= B.CAL[1]], b["area_km2"], None, None, b["sy"], b["weights"])
     # tenth revision (2026-12-16): the run to 2024 and the base terms use the
     # test years' inputs with ADWR's CAVSARP and SAVSARP records
-    from pipeline import revision10_report as r10
+    from pipeline import budget2 as b2, revision10_report as r10
     full, change = r10.corrected(full, r10.clearwater())
-    run = V.simulate(s, p, full)
-    H = pd.DataFrame(run["H"], index=run["years"], columns=B.ZONES)
+    # stand in from 2026-12-16: the two zone budget (recharge, city = urban + river)
+    f2 = b2.fit()
+    run = b2.run(f2["area"], f2["p"], b2.merge(V.net_matrix(full, f2["years"])), f2["years"])
+    H = pd.DataFrame(run["H"], index=run["years"], columns=b2.ZONES)
     h_end, h_ref = H.loc[2024], H.loc[BASE_YEARS[0]:BASE_YEARS[1]].mean()
 
     base = full[full.year.between(*BASE_YEARS) & full.zone.isin(B.ZONES)]
@@ -118,9 +119,10 @@ def main():
 
     data = {
         "source": "pipeline/engine_data_report.py",
-        "zones": B.ZONES, "links": [list(l) for l in B.LINKS],
-        "params": {"sy": p.sy.tolist(), "k": p.k.tolist(), "n": p.n.tolist()},
-        "area_acres": s.area_acres.tolist(),
+        "zones": B.ZONES,
+        "budget": {"zones": b2.ZONES, "links": [list(l) for l in b2.LINKS],
+                   "params": dict(zip(b2.NAMES, f2["p"].tolist())), "area_acres": f2["area"].tolist(),
+                   "zone_of": b2.CITY_OF, "source": "pipeline/budget2.py, rule pipeline/two_zone_check.py"},
         "h_end_2024": h_end.tolist(), "h_ref": h_ref.tolist(),
         "dtw_ref_ft": dtw.tolist(),
         "base_years": list(BASE_YEARS),

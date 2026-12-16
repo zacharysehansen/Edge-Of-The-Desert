@@ -1,17 +1,17 @@
 row,output,sheet_says,exhibit_change,exhibit_score,exhibit_settings_agreeing_of_6,sheet_baseline_change,sheet_baseline_score
-P-1,groundwater,down substantially (depends on CAP supply),-90.54,agrees,6,-46.99,agrees
-P-2,groundwater,down substantially (depends on CAP supply),-79.50,agrees,6,-36.76,agrees
-P-3,groundwater,down (depends on CAP supply),-67.24,agrees,6,-25.00,agrees
-P-4,groundwater,down,-33.53,agrees,6,-4.40,agrees
-P-5,groundwater,up slightly,16.85,agrees,6,0.00,no change
-E-1,groundwater,highly impacted (tho depending on type),-10.44,agrees,6,-10.44,agrees
-E-2,groundwater,medium impacted,-9.21,agrees,5,0.00,no change
-E-3,groundwater,less impacted,-1.19,agrees,4,0.00,no change
-E-4,groundwater,improved,25.00,agrees,6,30.15,agrees
-E-5,groundwater,most improved,30.15,agrees,6,30.15,agrees
-middle,groundwater,down,,,,-63.72,agrees
-dry+drought,groundwater,down substantially,,,,-83.65,agrees
-wet,groundwater,up,,,,-0.50,no change
+P-1,groundwater,down substantially (depends on CAP supply),-94.70,agrees,6,-49.03,agrees
+P-2,groundwater,down substantially (depends on CAP supply),-83.13,agrees,6,-38.31,agrees
+P-3,groundwater,down (depends on CAP supply),-70.34,agrees,6,-26.04,agrees
+P-4,groundwater,down,-35.07,agrees,6,-4.53,agrees
+P-5,groundwater,up slightly,17.66,agrees,6,0.00,no change
+E-1,groundwater,highly impacted (tho depending on type),-11.44,agrees,6,-11.44,agrees
+E-2,groundwater,medium impacted,-9.66,agrees,5,0.00,no change
+E-3,groundwater,less impacted,-1.25,agrees,4,0.00,no change
+E-4,groundwater,improved,26.82,agrees,6,32.22,agrees
+E-5,groundwater,most improved,32.22,agrees,6,32.22,agrees
+middle,groundwater,down,,,,-66.70,agrees
+dry+drought,groundwater,down substantially,,,,-87.68,agrees
+wet,groundwater,up,,,,-0.60,no change
 P-1,river,up,8685.02,agrees,6,8884.48,agrees
 P-2,river,up,8685.02,agrees,6,8884.48,agrees
 P-3,river,up slightly,8685.02,agrees,6,8884.48,agrees

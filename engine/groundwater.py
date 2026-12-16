@@ -3,7 +3,8 @@
 Rules are in the methodology ("First full run, fixed before building"). In
 short:
 
-- The budget is the stand in (seventh revision), restarted from its state at
+- The budget is the stand in (the two zone budget of pipeline/budget2.py since
+  2026-12-16, the city being the urban and river zones), restarted from its state at
   the end of 2024; 2025 runs on the 2020 to 2024 mean inputs.
 - Business as usual keeps each zone's 2020 to 2024 mean inputs, with channel
   recharge from the rain submodel for the climate run, and the supply rule's
@@ -26,7 +27,7 @@ import numpy as np
 
 from engine import birds as bird, demand as dem, fire, greenness as green, mammals, river as riv, scenarios, wells, supply
 from engine.contract import OUTPUT_META, output_record
-from pipeline import budget as B
+from pipeline import budget as B, budget2 as b2
 
 DATA_PATH = Path(__file__).with_name("groundwater_data.json")
 OUTPUTS = {"urban_groundwater": "urban", "recharge_groundwater": "recharge"}
@@ -61,12 +62,10 @@ def load() -> dict:
 
 @lru_cache(maxsize=1)
 def _model():
-    d = load()
-    p = B.Params(np.array(d["params"]["sy"]), np.array(d["params"]["k"]), np.array(d["params"]["n"]))
-    s = B.Setup(years=np.array([0]), net=np.zeros((1, 3)), area_acres=np.array(d["area_acres"]),
-                q_anchor={tuple(l): (0.0, 0.0) for l in d["links"]},
-                sy_bounds=np.zeros((3, 2)), weights=np.zeros((3, 3)))
-    return s, p
+    b = load()["budget"]
+    p = np.array([b["params"][n] for n in b2.NAMES])
+    zone_of = np.array([b["zone_of"][z] for z in B.ZONES])
+    return np.array(b["area_acres"]), p, zone_of
 
 
 def _key(future: str, drought: bool) -> str:
@@ -175,10 +174,12 @@ def inputs(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
 def levels(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
     """Depth to water (ft below land surface) per zone and year, with the inputs."""
     d = load()
-    s, p = _model()
+    area, p, zone_of = _model()
     x = inputs(codes, future, drought, run_id)
-    r = B.run(s, p, net=x["recharge"] - x["pumping"], years=x["years"], h0=np.array(d["h_end_2024"]))
-    depth = np.array(d["dtw_ref_ft"]) - (r["H"] - np.array(d["h_ref"]))
+    # inputs are in three zones; the two zone stand in runs on recharge and the city (urban + river)
+    r = b2.run(area, p, b2.merge(x["recharge"] - x["pumping"]), x["years"], h0=np.array(d["h_end_2024"]))
+    rise = (r["H"] - np.array(d["h_ref"]))[:, zone_of]
+    depth = np.array(d["dtw_ref_ft"]) - rise
     keep = x["years"] >= START
     return {"years": x["years"][keep], "depth": depth[keep],
             "accounts": {k: v[keep] for k, v in x["accounts"].items()}}
