@@ -94,6 +94,7 @@ def corrected(full: pd.DataFrame, cw: pd.DataFrame, recharge=True, recovery=True
     rec = st[st.term == "pumping_municipal_recovery"].pivot_table(index="year", columns="zone", values="af",
                                                                   aggfunc="sum").fillna(0.0)
     out = full.copy()
+    out["af"] = out.af.astype(float)
     rows = []
     for y in range(TEST[0], TEST[1] + 1):
         fac = (out.year == y) & (out.term == "recharge_facility")
