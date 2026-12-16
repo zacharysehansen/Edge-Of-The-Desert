@@ -1,0 +1,5 @@
+model,zone,rmse,persistence,years,beats,obs_total,sim_total,same_sign
+two_zone,recharge,1.356,0.669,14,False,9.980,28.080,True
+two_zone,city,0.758,0.705,14,False,7.256,10.709,True
+stand_in,recharge,1.342,0.669,14,False,9.980,27.865,True
+stand_in,city,0.703,0.705,14,True,7.256,9.974,True

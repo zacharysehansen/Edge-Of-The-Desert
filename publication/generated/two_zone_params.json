@@ -1,0 +1,22 @@
+{
+ "cal_cost": 16.228495949299145,
+ "on_bound": [
+  "k_recharge_city",
+  "k_recharge_rest",
+  "k_city_rest"
+ ],
+ "c1": false,
+ "c2": true,
+ "c4": "8 of 8",
+ "gravity": 11.741091035932607,
+ "gravity_cut": 12.591587243743977,
+ "params": {
+  "sy_recharge": 0.13881649181573513,
+  "sy_city": 0.14031297642241625,
+  "k_recharge_city": 2.3068698267102942e-14,
+  "k_recharge_rest": 1.5323777339709178e-14,
+  "k_city_rest": 1.8686757983547188e-13,
+  "n_recharge": 26419.89867949605,
+  "n_city": -37057.49809846793
+ }
+}
