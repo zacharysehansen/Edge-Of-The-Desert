@@ -58,6 +58,11 @@ since ADWR's records place only Tucson Water's Clearwater recovery there, and
 a change in the town's recovered CAP changes recovery pumping in each zone in
 that zone's share of 2020 to 2024 recovery pumping in the tenth's inputs.
 
+RESULT (2026-12-16): criteria two and four pass; the tenth revision replaces
+the eighth. Recharge zone +27.9 ft over 2011 to 2024 (eighth +31.7, measured
++10.0), urban +10.2 (eighth +7.4, measured +5.0), river +9.2 (eighth +6.5,
+measured +15.7). Nearly all of the change comes from recovery.
+
 Reported, not part of the rule: (a) alone and (b) alone, to show which part
 moves the levels.
 
