@@ -1,0 +1,27 @@
+{
+ "frozen": "2026-12-16",
+ "inputs": "tenth revision",
+ "fitted_to_test_years": [
+  "k_recharge_rest"
+ ],
+ "calibration_years": [
+  1985,
+  2010
+ ],
+ "cost": 30.055150521055403,
+ "cost_seventh": 26.859770017230343,
+ "parameters": {
+  "sy_recharge": 0.15317911277665747,
+  "sy_urban": 0.11529347447196346,
+  "sy_river": 0.26999999999999996,
+  "k_recharge_urban": 4.548735740569479e-19,
+  "k_recharge_river": 1.8840493855485754e-12,
+  "k_urban_river": 5422.032952209642,
+  "k_recharge_rest": 2999.7681420588397,
+  "k_urban_rest": 3.395409606759992e-19,
+  "k_river_rest": 2.85796845383791e-13,
+  "n_recharge": -59999.99999999584,
+  "n_urban": -16413.448034362293,
+  "n_river": -22002.3578462262
+ }
+}
