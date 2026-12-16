@@ -104,3 +104,45 @@ def test_cap_shares_interpolate_from_2010_to_2015():
     assert abs(sh.loc[2011, "recharge"] - (0.8 * 0.4 + 0.2 * 0.8)) < 1e-12
     assert abs(sh.loc[2015, "recharge"] - 0.8) < 1e-12
     assert list(sh.index) == [2011, 2012, 2013, 2014, 2015]
+
+
+_OLD_HEAD = ("LTSA Holder", "LTSA Number", "WSP Number (e = expired)", "Facility Permit Number (e = expired)",
+             "Facility Type", "Type of Water Stored", "Beginning Balance", "Recoverable Water Entering Facility",
+             "Physical Losses", "Annual Recovery", "Cut to the Aquifer", "LTS Credits Recovered", "Other Debits",
+             "LTS Credits Transferred Out", "2011 WSP Credit Balance", "Current WSP Credit Balance")
+_NEW_HEAD = ("YR", "LTSA", "LTSA_AMA", "LTSA_HOLDER", "STORAGE_PERMIT", "WSP_HOLDER", "PERMIT_FILE_STATUS",
+             "WATER_TYPE", "BEGINNING_BALANCE", "Water Delivered", "DELIVERY_FACILITY", "FACILITY_NAME",
+             "FACILITY_SUBBASIN", "FACILITY_TYPE", "PHYSICAL_LOSS", "ANNUAL_RECOVERY", "CUT_TO_AQUIFER",
+             "OTHER_DEBIT", "LTS_RECOVERY", "TRANSFER_OUT", "TRANSFER_IN", "TRANSFERRED_FROM",
+             "CURRENT_YEAR_BALANCE", "ACCUMULATED_BALANCE")
+
+
+def _new_row(yr, holder, permit, delivered, loss, annual, wsp_holder="X"):
+    r = dict.fromkeys(_NEW_HEAD)
+    r.update(YR=yr, LTSA_HOLDER=holder, STORAGE_PERMIT=permit, WSP_HOLDER=wsp_holder, WATER_TYPE="CAP",
+             **{"Water Delivered": delivered}, PHYSICAL_LOSS=loss, ANNUAL_RECOVERY=annual)
+    return tuple(r[h] for h in _NEW_HEAD)
+
+
+def test_clearwater_old_layout_skips_units_row_and_keeps_every_permit():
+    rows = [_OLD_HEAD, (None,) * 6 + ("(+)",) * 2 + ("(-)",) * 6 + (None, None),
+            ("Tucson Water", "70-1", "73-578806.0102", "71-578806.0002", "Constructed", "CAP", 72, 100, 5, 90, 0,
+             0, 0, None, 0, 72),
+            ("AWBA", "70-2", "73-211276.0200", "71-211276.0002", "Constructed", "CAP", 0, 50, 1, 0, 2, 0, 0, None,
+             47, 47)]
+    d = r.clearwater_sheet(rows, 2011)
+    assert list(d.site) == ["CAVSARP", "SAVSARP"]
+    a = r.clearwater_annual(d)
+    assert a.loc[2011, "physical"] == 144 and a.loc[2011, "tw_annual_recovery"] == 90
+
+
+def test_clearwater_new_layout_drops_balance_rows_and_fills_missing_holder():
+    rows = [_NEW_HEAD,
+            _new_row(2013, "CITY OF TUCSON/TUCSON WATER", "73-211276.0000", None, None, None),  # balance only
+            _new_row(2021, "CITY OF TUCSON/TUCSON WATER", "73-578806.0103", 100, 4, 96),
+            _new_row(2021, None, "73-211276.0600", 10, 1, 9, wsp_holder="VAIL @ SAVSARP USF")]
+    d = r.clearwater_sheet(rows, 2021)
+    assert len(d) == 2 and d.holder.iloc[1] == "VAIL @ SAVSARP USF"
+    a = r.clearwater_annual(d)
+    assert a.loc[2021, "delivered"] == 110 and a.loc[2021, "tw_annual_recovery"] == 96
+    assert a.loc[2021, "annual_recovery"] == 105

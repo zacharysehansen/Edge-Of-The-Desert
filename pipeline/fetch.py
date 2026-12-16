@@ -410,6 +410,18 @@ if __name__ == "__main__":
 ADWR_EFFLUENT_XLS = RAW / "adwr_effluent" / "Effluent 1989-2008.xls"
 
 
+ADWR_CLEARWATER_XLSX = RAW / "adwr_recharge_prr" / "120726Hansen_2011-2024_CAVSARP_SAVSARP.xlsx"
+
+
+def adwr_clearwater() -> Path:
+    """Storage and recovery at CAVSARP and SAVSARP by storage permit, 2011 to
+    2024, sent by ADWR on December 16, 2026 for public records request
+    120726Hansen. Not downloadable: place the workbook ADWR sent at this path."""
+    if not ADWR_CLEARWATER_XLSX.exists():
+        raise FileNotFoundError(f"put ADWR's CAVSARP and SAVSARP workbook at {ADWR_CLEARWATER_XLSX}")
+    return ADWR_CLEARWATER_XLSX
+
+
 def adwr_effluent() -> Path:
     """Daily effluent discharge at the Ina Road and Roger Road plants, 1989 to
     2008, sent by ADWR on December 8, 2026. Not downloadable: place the file

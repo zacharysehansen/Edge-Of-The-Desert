@@ -13,6 +13,11 @@ Sources
   CAP water delivered to each named facility, used to extend CAP storage past
   2019 and for the yearly zone shares.
 - ADWR AMA supply and demand table: incidental recharge by sector.
+- ADWR's records of storage and recovery at CAVSARP and SAVSARP by storage
+  permit, 2011 to 2024 (fetch.adwr_clearwater, public records request of
+  2026-12-07, received 2026-12-16): water delivered, physical losses, annual
+  recovery, cut to the aquifer and credits recovered. Read by
+  clearwater_records; used from the tenth budget revision on.
 
 Rules
 - Physical recharge at USFs = water delivered minus evaporation and other
@@ -289,3 +294,69 @@ def zone_incidental(inc: pd.DataFrame, pump_shares: pd.DataFrame, years=(2011, 2
                 rows.append({"year": int(y), "zone": r.zone, "term": f"recharge_incidental_{col}",
                              "af": v * r.share})
     return pd.DataFrame(rows)
+
+
+# ADWR's CAVSARP and SAVSARP workbook (fetch.adwr_clearwater). Sheets 2011 and
+# 2012 were compiled by hand before ADWR's database and have their own headers;
+# sheets 2013 to 2024 are database exports in which a row whose YR is earlier
+# than the sheet's year only carries a balance forward and has no activity.
+CLEARWATER_SITES = {"578806": "CAVSARP", "211276": "SAVSARP", "562029": "CAVSARP"}
+_OLD = {"LTSA Holder": "holder", "WSP Number (e = expired)": "permit",
+        "Facility Permit Number (e = expired)": "facility", "Type of Water Stored": "water_type",
+        "Recoverable Water Entering Facility": "delivered", "Physical Losses": "loss",
+        "Annual Recovery": "annual_recovery", "Cut to the Aquifer": "cut",
+        "LTS Credits Recovered": "lts_recovery", "Other Debits": "other_debit"}
+_NEW = {"LTSA_HOLDER": "holder", "STORAGE_PERMIT": "permit", "DELIVERY_FACILITY": "facility",
+        "WATER_TYPE": "water_type", "Recoverable Water Delivered": "delivered",
+        "Water Delivered": "delivered", "PHYSICAL_LOSS": "loss", "ANNUAL_RECOVERY": "annual_recovery",
+        "CUT_TO_AQUIFER": "cut", "LTS_RECOVERY": "lts_recovery", "OTHER_DEBIT": "other_debit"}
+CLEARWATER_VOLUMES = ["delivered", "loss", "annual_recovery", "cut", "lts_recovery", "other_debit"]
+
+
+def clearwater_sheet(rows: list[tuple], year: int) -> pd.DataFrame:
+    """One year's sheet (rows as read, header first) as one row per storage permit with activity."""
+    head = [str(h).strip() if h is not None else "" for h in rows[0]]
+    names = _OLD if year <= 2012 else _NEW
+    d = pd.DataFrame([r for r in rows[1:] if any(v is not None for v in r)], columns=head)
+    if year >= 2013:
+        d = d[pd.to_numeric(d["YR"], errors="coerce") == year]
+    if year >= 2013:  # one account (Vail, 2021) has no holder name; its permit holder stands in
+        d["LTSA_HOLDER"] = d["LTSA_HOLDER"].fillna(d["WSP_HOLDER"])
+    d = d.rename(columns={k: v for k, v in names.items() if k in d.columns})
+    d = d[d.holder.notna() & (d.holder.astype(str).str.strip() != "")].copy()
+    for c in CLEARWATER_VOLUMES:
+        d[c] = pd.to_numeric(d[c], errors="coerce").fillna(0.0)
+    code = d.permit.astype(str).str.extract(r"73-(\d{6})")[0]
+    d["site"] = code.map(CLEARWATER_SITES)
+    d["tucson_water"] = d.holder.astype(str).str.upper().str.contains("TUCSON")
+    d["year"] = year
+    return d[["year", "site", "holder", "tucson_water", "permit", "water_type"] + CLEARWATER_VOLUMES]
+
+
+def clearwater_records(xlsx: Path, years=range(2011, 2025)) -> pd.DataFrame:
+    """Every storage permit row with activity at CAVSARP and SAVSARP, 2011 to 2024."""
+    import openpyxl
+
+    wb = openpyxl.load_workbook(xlsx, read_only=True, data_only=True)
+    out = pd.concat([clearwater_sheet(list(wb[str(y)].iter_rows(values_only=True)), y) for y in years],
+                    ignore_index=True)
+    assert out.site.notna().all(), out[out.site.isna()]
+    assert (out.water_type == "CAP").all()
+    return out
+
+
+def clearwater_annual(rec: pd.DataFrame) -> pd.DataFrame:
+    """Per year: CAP delivered, physical recharge (delivered less physical losses)
+    and Tucson Water's annual recovery at the two facilities, acre feet."""
+    g = rec.groupby("year")
+    tw = rec[rec.tucson_water].groupby("year")
+    out = pd.DataFrame({"delivered": g.delivered.sum(), "loss": g.loss.sum(),
+                        "cut": g.cut.sum(), "annual_recovery": g.annual_recovery.sum(),
+                        "lts_recovery": g.lts_recovery.sum(),
+                        "tw_annual_recovery": tw.annual_recovery.sum(),
+                        "tw_lts_recovery": tw.lts_recovery.sum()})
+    out["physical"] = out.delivered - out.loss
+    for s in ("CAVSARP", "SAVSARP"):
+        out[f"physical_{s.lower()}"] = (rec[rec.site == s].groupby("year")
+                                        .apply(lambda x: (x.delivered - x.loss).sum(), include_groups=False))
+    return out.fillna(0.0)
