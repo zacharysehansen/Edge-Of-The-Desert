@@ -3,15 +3,15 @@ P-1,groundwater,down substantially (depends on CAP supply),-89.83,agrees,6,-46.9
 P-2,groundwater,down substantially (depends on CAP supply),-78.88,agrees,6,-36.76,agrees
 P-3,groundwater,down (depends on CAP supply),-66.68,agrees,6,-25.00,agrees
 P-4,groundwater,down,-33.25,agrees,6,-4.40,agrees
-P-5,groundwater,up slightly,16.72,agrees,5,0.00,no change
+P-5,groundwater,up slightly,16.72,agrees,6,0.00,no change
 E-1,groundwater,highly impacted (tho depending on type),-10.44,agrees,6,-10.44,agrees
-E-2,groundwater,medium impacted,-9.21,agrees,4,0.00,no change
+E-2,groundwater,medium impacted,-9.21,agrees,5,0.00,no change
 E-3,groundwater,less impacted,-1.19,agrees,4,0.00,no change
 E-4,groundwater,improved,25.00,agrees,6,30.15,agrees
 E-5,groundwater,most improved,30.15,agrees,6,30.15,agrees
-middle,groundwater,down,,,,-123.45,agrees
-dry+drought,groundwater,down substantially,,,,-145.68,agrees
-wet,groundwater,up,,,,1.85,agrees
+middle,groundwater,down,,,,-62.61,agrees
+dry+drought,groundwater,down substantially,,,,-82.51,agrees
+wet,groundwater,up,,,,-0.50,no change
 P-1,river,up,8685.02,agrees,6,8884.48,agrees
 P-2,river,up,8685.02,agrees,6,8884.48,agrees
 P-3,river,up slightly,8685.02,agrees,6,8884.48,agrees

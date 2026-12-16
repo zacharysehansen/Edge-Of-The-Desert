@@ -179,6 +179,9 @@ def main() -> dict:
         for i in range(1, 5):
             o += mac(f"Criterion{['One', 'Two', 'Three', 'Four'][i - 1]}{tag}", pf(R[key]["res"][f"ok{i}"]))
         o += mac(f"Grav{tag}", f"{R[key]['res']['stat']:.1f}")
+    over = lambda key: R[key]["c2"].loc["recharge", "budget_total_ft"] - obs["recharge"]  # noqa: E731
+    o += mac("OvershootSeven", f"{over('7'):.0f}")
+    o += mac("OvershootTen", f"{over('10'):.0f}")
     o += mac("Adopted", "replaces" if adopt else "does not replace")
     (GENERATED / "revision10_numbers.tex").write_text(o)
 

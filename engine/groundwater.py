@@ -100,7 +100,7 @@ def inputs(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
     for t, year in enumerate(years):
         ch = np.array(d["base_channel_af"]) if year < START else channel[t - 1]
         rch = base_in + ch
-        pmp = base["pumping"] + np.array(d["recovery_moved_af"])
+        pmp = base["pumping"].copy()
         if year >= START:
             i = year - START
             lv = sched(i)
@@ -117,7 +117,9 @@ def inputs(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
             cap_used = sp.cap_used
             stored = cap - cap_used
             rch[ZI["recharge"]] += min(cap, d["avra_permitted_af"]) - s0.cap_delivered
-            pmp[ZI["recharge"]] += cap_used - s0.cap_used
+            # recovered CAP comes from each zone's recovery wells in its 2020 to 2024 share
+            # (ADWR's Clearwater records, 2026-12-16; was all from the recharge zone)
+            pmp += (cap_used - s0.cap_used) * np.array(d["recovery_share"])
             # more groundwater is pumped from the zones by share; less scales each zone's town wells down in
             # proportion, so a smaller cut always leaves more pumping (fixed 2026-12-11: clamping a share of the
             # cut at a zone's wells hid up to 22,000 acre feet a year of demand)

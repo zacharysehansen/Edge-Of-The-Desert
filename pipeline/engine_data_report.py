@@ -4,10 +4,14 @@ Run with  python -m pipeline.engine_data_report  (after revision7_report,
 supply_report and climate_futures_report). Rules fixed before building in
 the methodology ("First full run, fixed before building", commit 960cb2a).
 
-- Stand in: the seventh revision's parameters (the eighth keeps them), its
-  state at the end of 2024 from running 1940 to 2024 on the eighth revision's
-  inputs, and its mean simulated level over
-  2020 to 2024 (the reference for depth to water).
+- Stand in: the seventh revision's parameters (the eighth and tenth keep
+  them), its state at the end of 2024 from running 1940 to 2024 on the tenth
+  revision's inputs (ADWR's Clearwater records, adopted 2026-12-16), and its
+  mean simulated level over 2020 to 2024 (the reference for depth to water).
+- Recovery: each zone's share of 2020 to 2024 recovery pumping in the tenth's
+  inputs. A change in the town's recovered CAP changes recovery pumping in
+  each zone in that share (replaces the amendment of 2026-12-09 that moved all
+  recovery pumping to the recharge zone).
 - Business as usual per zone: mean inputs of 2020 to 2024, with channel
   recharge from the rain submodel per climate run and year.
 - Supply rule base: the town's 2020 to 2024 municipal demand and reclaimed
@@ -70,12 +74,11 @@ def main():
     pj = json.loads((GENERATED / "budget_params_revised7.json").read_text())
     p = B.Params.from_vector(np.array([q["value"] for q in pj["parameters"]]))
     s = B.setup_from_inputs(full[full.year <= B.CAL[1]], b["area_km2"], None, None, b["sy"], b["weights"])
-    # eighth revision (2026-12-11): the run to 2024 uses the test years' pumping
-    # split from AZ-Hydro; the base terms below keep the split of the
-    # stresses, since recovery_moved_af already moves recovery pumping
-    from pipeline import revision8_report as r8
-    full8, _ = r8.moved_pumping(full, r8.avra_share())
-    run = V.simulate(s, p, full8)
+    # tenth revision (2026-12-16): the run to 2024 and the base terms use the
+    # test years' inputs with ADWR's CAVSARP and SAVSARP records
+    from pipeline import revision10_report as r10
+    full, change = r10.corrected(full, r10.clearwater())
+    run = V.simulate(s, p, full)
     H = pd.DataFrame(run["H"], index=run["years"], columns=B.ZONES)
     h_end, h_ref = H.loc[2024], H.loc[BASE_YEARS[0]:BASE_YEARS[1]].mean()
 
@@ -95,10 +98,14 @@ def main():
     st = pd.read_csv(GENERATED / "stresses_2011_2024.csv")
     st = st[st.year.between(*BASE_YEARS)].groupby(["term", "zone"]).af.mean().unstack().reindex(columns=B.ZONES).fillna(0)
     town = st.loc["pumping_municipal", ["urban", "river"]]
-    # amendment (2026-12-09): the supply rule recovers the town's CAP water in
-    # the recharge zone, so recovery pumping that the 2011-2024 inputs placed in
-    # the urban and river zones by 2006-2010 shares moves there in the baseline
-    recovery = st.loc["pumping_municipal_recovery"]
+    # recovery pumping per zone in the tenth revision's inputs: Tucson Water's
+    # Clearwater recovery in the recharge zone (ADWR's records), the rest of the
+    # AMA's recovery in the urban and river zones in the stresses' ratio
+    recovery = st.loc["pumping_municipal_recovery"].copy()
+    d = change.loc[BASE_YEARS[0]:BASE_YEARS[1], "recovery_change_af"].mean()
+    ur = recovery[["urban", "river"]]
+    recovery["recharge"] += d
+    recovery[["urban", "river"]] = ur - d * ur / ur.sum()
     # irrigation levers retire farms and golf turf; ADWR counts turf facilities
     # in the industrial sector, so they act on agricultural plus industrial pumping
     ag = st.loc["pumping_agriculture"] + st.loc["pumping_industrial_other"]
@@ -118,8 +125,8 @@ def main():
         "dtw_ref_ft": dtw.tolist(),
         "base_years": list(BASE_YEARS),
         "base_terms_af": {t: terms[t].tolist() for t in terms.columns if t != "recharge_channel"},
-        "recovery_moved_af": [float(recovery.urban + recovery.river), -float(recovery.urban),
-                              -float(recovery.river)],
+        "recovery_af": recovery.reindex(B.ZONES).tolist(),
+        "recovery_share": (recovery.reindex(B.ZONES) / recovery.reindex(B.ZONES).sum()).tolist(),
         "base_channel_af": terms["recharge_channel"].tolist(),
         "years": [int(y) for y in years],
         "channel_af": channel,
