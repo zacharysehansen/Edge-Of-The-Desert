@@ -321,6 +321,7 @@ def run(codes: list[str], future: str = "middle", drought: bool = False) -> dict
     outputs["fish"] = _series("fish", "fish_miles", scen, bau, runs, rep, years, RIVER_SAME_MILES, FISH_NOTE)
     outputs["birds"] = _series("birds", "birds", scen, bau, runs, rep, years, 1.0, BIRDS_NOTE)
     outputs["wildfire"] = _wildfire(scen, bau, runs, rep, years)
+    outputs["wildfire"]["large"] = fire.large(future)
     outputs["mammals"] = _series("mammals", "mammals", scen, bau, runs, rep, years, 1.0, MAMMALS_NOTE)
     for key, nm in not_modeled(codes).items():
         outputs[key]["not_modeled"] = nm

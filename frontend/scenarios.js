@@ -145,6 +145,17 @@ function renderReadouts(result) {
         `high risk in ${Math.round(100 * r.high_share)}% of years. Not modeled: the scenarios' land changes ` +
         `do not reach the fire model. Uncertain: rain moves fires, but how much is not well tested.`;
       card.append(p);
+      if (out.large) {
+        // second view: large fires in the ranges around Tucson, driven by heat (engine/fire.py large)
+        const L = out.large;
+        const q = document.createElement("p");
+        q.className = "wells";
+        q.textContent = `Large fires around Tucson (1,000+ acres): about ${L.mean_2026_2035.toFixed(1)} a year ` +
+          `now, ${L.mean_2071_2100.toFixed(1)} by 2071 to 2100 (${L.observed_1984_2010.toFixed(1)} in 1984 to 2010). ` +
+          `Heat drives these; the near-home fires above follow winter rain.`;
+        q.title = L.note;
+        card.append(q);
+      }
     }
     if (out.built_land !== undefined && out.built_land !== null) {
       // plant cover on the land the scenario builds on, against the desert it replaced (engine/greenness.py)

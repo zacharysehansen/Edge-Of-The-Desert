@@ -53,3 +53,13 @@ def test_not_modeled_marks_missing_pathways_only():
     r = E.result(["E-5"], "middle", False)
     assert r["outputs"]["wildfire"]["not_modeled"]["only"]
     assert r["headlines"]["outputs"]["wildfire"].get("not_modeled")
+
+
+def test_large_fires_follow_heat_not_policy():
+    from engine import fire
+    a = E.result(["W-3"], "middle", False)["outputs"]["wildfire"]["large"]
+    b = E.result([], "middle", True)["outputs"]["wildfire"]["large"]
+    assert a == b  # neither the scenario nor the drought switch reaches large fires
+    assert a["mean_2071_2100"] > a["mean_2026_2035"] > 0
+    assert len(a["median"]) == len(a["years"]) == 75
+    assert fire.load_large()["heat_slope"][0] > 2 * fire.load_large()["heat_slope"][1]

@@ -44,6 +44,32 @@ def load() -> dict:
     return d
 
 
+LARGE_PATH = Path(__file__).with_name("fire_large_data.json")
+
+
+@lru_cache(maxsize=1)
+def load_large() -> dict:
+    """Large fires (MTBS, 1,000 acres or more, within 100 km), season and heat (ticket 26, passed 2011 to 2024)."""
+    return json.loads(LARGE_PATH.read_text())
+
+
+def large(future: str) -> dict:
+    """Expected large fires a year in a climate future: median and 10th to 90th percentile over its runs.
+    Driven by temperature alone, so the drought switch and the scenarios do not change it."""
+    d = load_large()
+    e = np.array([d["runs"][r]["expected"] for r in d["futures"][future]])
+    y = np.array(d["years"])
+    late, first = y >= 2071, y <= 2035
+    return {"years": d["years"], "median": np.median(e, axis=0).round(3).tolist(),
+            "band_low": np.percentile(e, 10, axis=0).round(3).tolist(),
+            "band_high": np.percentile(e, 90, axis=0).round(3).tolist(),
+            "mean_2026_2035": float(e[:, first].mean()), "mean_2071_2100": float(e[:, late].mean()),
+            "observed_1984_2010": d["observed_mean_1984_2010"], "observed_2011_2024": d["observed_mean_2011_2024"],
+            "note": "Fires of 1,000 acres or more within 100 km of Tucson, mostly in the mountains. They follow the "
+                    "season and each month's heat: about 28% more for each degree C a month runs hot (tested on "
+                    "2011 to 2024). Late century heat is beyond anything in the 1984 to 2024 record."}
+
+
 def buffel_km2(year: float) -> float:
     b = load()["buffel"]
     return b["km2_2018"] * (1 + b["rate"]) ** (min(year, b["hold_after"]) - b["start"])
