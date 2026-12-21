@@ -126,12 +126,31 @@ def check_sheet(path: Path) -> None:
         raise ValueError("the sheet has changed, read these cells again:\n" + "\n".join(bad))
 
 
+ENSEMBLE = False  # --ensemble: score the ensemble medians (ticket 19) and write expectations_ensemble.csv
+
+
 def values(codes, future, drought, run_id) -> dict[str, np.ndarray]:
+    if ENSEMBLE:
+        return values_ensemble(codes, future, drought, run_id)
     x = gw.levels(codes, future, drought, run_id)
     a = x["accounts"]
     return {"groundwater": -x["depth"][:, gw.ZI["urban"]], "river": a["river_flow"],
             "greenness": a["greenness"], "birds": a["birds"],
             "mammals": a["mammals"], "wildfire": a["fire_expected"], "class": a["fire_class"]}
+
+
+def values_ensemble(codes, future, drought, run_id=None) -> dict[str, np.ndarray]:
+    """Median over the ensemble (engine.ensemble). The representative run in the scenario comparisons stands for
+    the whole setting, so its five runs and 50 parameter sets are pooled; a climate row's run keeps its own run."""
+    from engine import ensemble
+    m = ensemble.members(tuple(codes), future, drought)
+    runs = list(gw.load()["channel_af"][gw._key(future, drought)])
+    pooled = run_id == gw.load()["representative_run"][future]
+    pick = (lambda v: v) if pooled else (lambda v: v[runs.index(run_id)][None])
+    med = lambda v: np.median(pick(v).reshape(-1, v.shape[-1]), axis=0)
+    return {"groundwater": -med(m["urban_groundwater"]), "river": med(m["river"]), "greenness": med(m["greenness"]),
+            "birds": med(m["birds"]), "mammals": med(m["mammals"]), "wildfire": med(m["fire_expected"]),
+            "class": med(m["wildfire"])}
 
 
 def differences(scen, base, window) -> dict[str, float]:
@@ -203,7 +222,11 @@ def compute() -> tuple[dict, dict, dict]:
 
 
 def main() -> None:
-    path = Path(sys.argv[1]) if len(sys.argv) > 1 else SHEET_PATH
+    global ENSEMBLE, OUT
+    args = [a for a in sys.argv[1:] if a != "--ensemble"]
+    if "--ensemble" in sys.argv[1:]:
+        ENSEMBLE, OUT = True, OUT.with_name("expectations_ensemble.csv")
+    path = Path(args[0]) if args else SHEET_PATH
     check_sheet(path)
     exhibit, sheet, climate = compute()
     settings = sorted({k[1:] for k in exhibit})

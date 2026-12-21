@@ -59,8 +59,8 @@ function showStatus(text) {
   statusEl.hidden = !text;
 }
 
-// Lines from 2026 to 2100 for the scenario and business as usual, with the
-// range over the climate future's runs around the scenario. The server decides
+// Lines from 2026 to 2100: the ensemble median for the scenario and business as
+// usual, with the scenario's 10th to 90th percentile band (engine/ensemble.py). The server decides
 // each year's colour (engine/groundwater.py): green where the scenario is
 // better than business as usual, red where worse, neutral within the output's
 // no change band (one foot, one greenness index point, 500 acre feet).
@@ -161,6 +161,19 @@ function renderReadouts(result) {
         "from ADWR's well registry. Depths are reported by owners and drillers and are not checked.";
       card.append(p);
     }
+    const head = result.headlines?.outputs?.[key];
+    if (head) {
+      // ensemble headlines (engine/ensemble.py): same climate runs, so only the policy differs
+      const p = document.createElement("p");
+      p.className = "headline";
+      const harm = head.futures_harmed ? `, hurts in ${head.futures_harmed}` : "";
+      p.textContent = `Helps in ${head.futures_helped} of ${head.futures} futures${harm} ` +
+        `(${head.runs_helped} of ${head.runs} in this climate).`;
+      p.title = "Counted on 2071 to 2100 against business as usual under the same climate run, so only the " +
+        "policy differs. Against today's climate held steady, which includes what the climate future does: " +
+        `${signed(key, head.against_steady.change)}.`;
+      card.append(p);
+    }
     if (out.note) {
       const note = document.createElement("p");
       note.className = "note";
@@ -168,6 +181,34 @@ function renderReadouts(result) {
       card.append(note);
     }
     card.append(sparkline(out, result.years));
+    readoutsEl.append(card);
+  }
+  const until = result.headlines?.until;
+  if (until) {
+    // years until a threshold is crossed, on the ensemble median (engine/ensemble.py THRESHOLDS)
+    const names = {
+      city_wells_10pct: "Wells at risk under the city pass 10%",
+      recharge_wells_10pct: "Wells at risk in the recharge zone pass 10%",
+      fish_half: "Native fish habitat falls to half",
+      wildfire_high: "Wildfire risk reaches high",
+      greenness_90: "Greenness falls below 90",
+      birds_90: "Birds fall below 90",
+      mammals_90: "Desert mammals fall below 90",
+    };
+    const card = document.createElement("article");
+    card.className = "readout until";
+    const h = document.createElement("h3");
+    h.textContent = "Years until";
+    card.append(h);
+    for (const [k, label] of Object.entries(names)) {
+      const u = until[k], b = result.headlines.until_bau[k];
+      const p = document.createElement("p");
+      p.className = "wells";
+      const yr = (v) => (v.first_year ? String(v.first_year) : "not by 2100");
+      p.textContent = `${label}: ${yr(u)} (business as usual ${yr(b)})`;
+      p.title = `${Math.round(100 * u.members_crossing)}% of ensemble members cross it by 2100.`;
+      card.append(p);
+    }
     readoutsEl.append(card);
   }
   legendEl.hidden = false;

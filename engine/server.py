@@ -3,9 +3,9 @@
     GET  /api/scenarios      the scenarios, their families and the climate dial
     POST /api/scenarios/run  run a combination against business as usual
 
-``run`` returns the urban and recharge zone water tables for 2026 to 2100
-(engine.groundwater), the scenario and business as usual under the same
-climate runs. The other outputs are not built yet.
+``run`` returns the eight outputs for 2026 to 2100 against business as usual
+under the same climate runs, with the lines, bands and headlines of the stored
+ensemble (engine.ensemble, ticket 19) when the store exists.
 
     python -m engine.server          # default :8765
     python -m engine.server --port 9000
@@ -21,7 +21,7 @@ from typing import Any
 
 from aiohttp import web
 
-from engine import groundwater, scenarios
+from engine import ensemble, groundwater, scenarios
 
 log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parents[1]
@@ -61,7 +61,7 @@ async def api_scenarios_run(request: web.Request) -> web.Response:
             raise ValueError("megadrought must be true or false")
     except ValueError as exc:
         return _json({"error": str(exc)}, status=400)
-    result = groundwater.run(codes, climate, drought)
+    result = ensemble.result(codes, climate, drought)
     if OSC is not None:
         for tick in groundwater.ticks(result):
             OSC.send_tick(tick)

@@ -80,15 +80,28 @@ def fit(check=True):
     lo = np.r_[sy_lo, np.zeros(3), np.full(2, -B.N_MAX)]
     hi = np.r_[np.full(2, B.SY_MAX), kmax, np.full(2, B.N_MAX)]
     x0 = np.r_[sy0, np.full(3, 100.0), np.zeros(2)]
-
-    def resid(v):
-        sim = tz.obs_eq(w, run(area, v, net2, years)["dH"])
-        return ((sim - np.nan_to_num(obs)) / scale)[mask]
-
-    res = least_squares(resid, x0, bounds=(lo, hi),
-                        x_scale=np.r_[np.full(2, 0.05), np.full(3, 500.0), np.full(2, 5000.0)])
-    p = res.x
+    setup = {"area": area, "weights": w, "inputs": f10, "years": years, "net2": net2, "obs": obs,
+             "scale": scale, "mask": mask, "lo": lo, "hi": hi}
+    p, cost = refit(setup, x0)
     if check:
         want = json.loads((GENERATED / "two_zone_params.json").read_text())["params"]
         assert np.allclose(p, [want[n] for n in NAMES], rtol=1e-6, atol=1e-6), "should equal two_zone_check's fit"
-    return {"p": p, "area": area, "weights": w, "inputs": f10, "years": years, "net2": net2, "cost": float(res.cost)}
+    return {"p": p, "area": area, "weights": w, "inputs": f10, "years": years, "net2": net2, "cost": cost,
+            "setup": setup}
+
+
+def refit(setup, x0, year_count=None):
+    """Least squares on the calibration years; *year_count* (per year of setup["years"]) repeats years,
+    as a bootstrap draws them (ticket 19). Returns the parameters and the cost."""
+    s = setup
+    c = np.ones(len(s["years"])) if year_count is None else np.asarray(year_count, float)
+    rw = np.sqrt(c)[:, None] * np.ones((1, 2))
+
+    def resid(v):
+        sim = tz.obs_eq(s["weights"], run(s["area"], v, s["net2"], s["years"])["dH"])
+        return ((sim - np.nan_to_num(s["obs"])) / s["scale"] * rw)[s["mask"]]
+
+    from pipeline import two_zone_check as tz
+    res = least_squares(resid, np.clip(x0, s["lo"], s["hi"]), bounds=(s["lo"], s["hi"]),
+                        x_scale=np.r_[np.full(2, 0.05), np.full(3, 500.0), np.full(2, 5000.0)])
+    return res.x, float(res.cost)
