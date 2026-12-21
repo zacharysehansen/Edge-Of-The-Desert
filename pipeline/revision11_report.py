@@ -44,7 +44,7 @@ than 10 percent above the tenth's. Criterion one and the gravity statistic are
 reported, not required. If adopted, the engine's 2020 to 2024 base terms are
 rebuilt from these inputs (engine_data_report), and the ensemble is rerun.
 
-RESULT (2026-12-21), PROVISIONAL AND ON HOLD: scored as adopted by the rule, but the
+DROPPED (user, 2026-12-21). RESULT (2026-12-21), PROVISIONAL AND ON HOLD: scored as adopted by the rule, but the
 data check afterwards found two problems (empty cells inside the zones, and a
 two to three fold step in non irrigation pumping in all zones over 2022 to 2024),
 so nothing is adopted until they are explained. Provisional scores: Avra Valley yearly RMSE 1.356 -> 1.290 ft, city

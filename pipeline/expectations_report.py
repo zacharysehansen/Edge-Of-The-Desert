@@ -98,19 +98,29 @@ def direction(diff: float, same: float) -> str:
 
 
 def score(diff: float, same: float, agrees: set[str]) -> str:
-    """agrees; too small (right way, under the page's threshold); no change; unexpected change; wrong way."""
+    """agrees; no change; unexpected change; wrong way.
+
+    A change the right way but under the page's threshold ("too small" until 2026-12-21) counts as agreement:
+    the sheet's words give a direction and no size (user, 2026-12-21). small() tells those cells apart."""
     got = direction(diff, same)
     if got in agrees:
         return "agrees"
     if got == SAME:
-        want = 1 if UP in agrees else -1
-        return "too small" if abs(diff) > 1e-9 * max(1.0, same) and np.sign(diff) == want and abs(diff) > same / 100 else "no change"
+        return "agrees" if small(diff, same, agrees) else "no change"
     return "unexpected change" if agrees == {SAME} else "wrong way"
+
+
+def small(diff: float, same: float, agrees: set[str] | None) -> bool:
+    """The right way but under the page's threshold for "same"."""
+    if not agrees or SAME in agrees or direction(diff, same) != SAME:
+        return False
+    want = 1 if UP in agrees else -1
+    return abs(diff) > 1e-9 * max(1.0, same) and np.sign(diff) == want and abs(diff) > same / 100
 
 
 def wildlife(birds: str, mammals: str) -> str:
     """One score for the sheet's one wildlife cell: a wrong answer from either output counts, then agreement."""
-    for s in ("wrong way", "unexpected change", "agrees", "too small"):
+    for s in ("wrong way", "unexpected change", "agrees"):
         if s in (birds, mammals):
             return s
     return "no change"
@@ -237,14 +247,14 @@ def main() -> None:
             e = exhibit[c, "middle", False][out]
             n = sum(score(exhibit[(c, *s)][out], same, agrees) == "agrees" for s in settings)
             rows.append([c, out, quote, f"{e:.2f}", score(e, same, agrees), n,
-                         f"{sheet[c][out]:.2f}", score(sheet[c][out], same, agrees)])
+                         f"{sheet[c][out]:.2f}", score(sheet[c][out], same, agrees), small(e, same, agrees)])
         for k, (r, _, _) in CLIMATE.items():
             quote, agrees = SHEET[f"{col}{r}"]
             e = climate[k][out]
             rows.append([k, out, quote, "", "", "", f"{e:.2f}",
-                         "not scored" if agrees is None else score(e, same, agrees)])
+                         "not scored" if agrees is None else score(e, same, agrees), ""])
     head = ["row", "output", "sheet_says", "exhibit_change", "exhibit_score", "exhibit_settings_agreeing_of_6",
-            "sheet_baseline_change", "sheet_baseline_score"]
+            "sheet_baseline_change", "sheet_baseline_score", "exhibit_under_threshold"]
     with OUT.open("w", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(head)

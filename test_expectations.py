@@ -9,7 +9,7 @@ from pipeline import expectations_report as X
 @pytest.mark.parametrize("diff,agrees,want", [
     (-85.0, {X.DOWN}, "agrees"),
     (30.0, {X.DOWN}, "wrong way"),
-    (-0.4, {X.DOWN}, "too small"),
+    (-0.4, {X.DOWN}, "agrees"),  # right way, under the threshold: counts since 2026-12-21
     (0.0, {X.DOWN}, "no change"),
     (0.4, {X.DOWN}, "no change"),
     (0.4, {X.SAME}, "agrees"),
