@@ -68,6 +68,24 @@ def growth_change(levers: dict) -> float:
     return 100.0 * points / g["cover0"]
 
 
+SUBURB_PER_ACRE, CORE_PER_ACRE = 7.5, 37.5  # the population scenarios' densities (P-1, P-2)
+
+
+def with_growth_land(levers: dict, growth_max: float, mix: dict, population0: float) -> dict:
+    """The scenario's levers plus the land business as usual's growth is built on (rule of 2026-12-21).
+
+    growth_max is the largest population reached so far over 2020 to 2024, as a ratio, since land once
+    built stays built; holding the population removes the growth and its land. mix is the demand model's
+    suburb and core shares, as the mammal index places the same growth."""
+    if levers.get("hold_population", 0):
+        return levers
+    n = max(population0 * (growth_max - 1.0), 0.0)
+    out = dict(levers)
+    out["built_sprawl_acres"] = levers.get("built_sprawl_acres", 0.0) + n * mix["suburb"] / SUBURB_PER_ACRE
+    out["built_medium_acres"] = levers.get("built_medium_acres", 0.0) + n * mix["core"] / CORE_PER_ACRE
+    return out
+
+
 def built_land_change(levers: dict) -> float | None:
     """Plant cover on the land the scenario builds on or depaves, in percentage points of ground covered,
     against the desert or paving it replaced (Tucson's desert is 16.7 percent covered)."""

@@ -61,3 +61,14 @@ def test_golf_scenarios_lower_greenness(future, drought):
     assert (_ndvi(["E-5"], future, drought) <= bau + 1e-12).all()
     assert (_ndvi(["E-4"], future, drought) <= bau + 1e-12).all()
     assert _ndvi(["E-5"], future, drought)[-1] < bau[-1]
+
+
+def test_business_as_usual_growth_is_built_on_land_and_held_population_removes_it():
+    from engine import greenness as G
+    mix, p0 = {"suburb": 0.8, "core": 0.2}, 1_000_000
+    lv = G.with_growth_land({"built_medium_acres": 100.0}, 1.075, mix, p0)
+    assert abs(lv["built_sprawl_acres"] - 75_000 * 0.8 / 7.5) < 1e-6
+    assert abs(lv["built_medium_acres"] - (100.0 + 75_000 * 0.2 / 37.5)) < 1e-6
+    held = G.with_growth_land({"hold_population": 1.0}, 1.075, mix, p0)
+    assert "built_sprawl_acres" not in held
+    assert G.with_growth_land({}, 0.95, mix, p0)["built_sprawl_acres"] == 0.0

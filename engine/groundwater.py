@@ -149,7 +149,9 @@ def inputs(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
                                            gclim["summer_rain_ratio"][i], gclim["winter_rain_ratio"][i]))
             ndvi += green.golf_change(lv)
             # birds are counted at today's checklist places, so land built elsewhere does not reach them
-            greenness = green.index(ndvi) + green.growth_change(lv)
+            growth_max = max(dem.load()["growth"][: i + 1])
+            greenness = green.index(ndvi) + green.growth_change(
+                green.with_growth_land(lv, growth_max, mammals.load()["mix"], mammals.load()["population0"]))
             paving = bird.paving_factor(mammals.impervious(mammals.acres_paved(lv, dem.load()["growth"][i]))
                                         - mammals.load()["impervious0"])
             # weather and buffelgrass only: the effect of new homes did not hold up (pipeline/fire_homes.py; user, 2026-12-11)

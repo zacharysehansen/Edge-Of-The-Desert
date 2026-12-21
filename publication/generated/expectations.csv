@@ -25,14 +25,14 @@ E-5,river,no change,0.00,agrees,6,0.00,agrees
 middle,river,down,,,,-646.82,agrees
 dry+drought,river,down substantially,,,,-651.41,agrees
 wet,river,up,,,,2456.70,agrees
-P-1,greenness,higher - artif.,7.04,agrees,6,7.04,agrees
-P-2,greenness,"somewhat lower - artificial (grass, etc.) does not make up for desert lost",-1.44,agrees,6,-1.44,agrees
-P-3,greenness,slightly lower - natives do not make up for desert lost,-1.44,agrees,6,-1.44,agrees
+P-1,greenness,higher - artif.,6.51,agrees,6,7.04,agrees
+P-2,greenness,"somewhat lower - artificial (grass, etc.) does not make up for desert lost",-1.45,agrees,6,-1.44,agrees
+P-3,greenness,slightly lower - natives do not make up for desert lost,-1.45,agrees,6,-1.44,agrees
 P-4,greenness,slightly lower - natives do not make up for desert lost,-0.74,too small,0,-0.74,too small
-P-5,greenness,somewhat higher (in city),0.92,too small,0,0.92,too small
-E-1,greenness,most reduced (buildings vs native vegetation),-0.91,too small,0,-0.91,too small
+P-5,greenness,somewhat higher (in city),-0.37,no change,0,0.92,too small
+E-1,greenness,most reduced (buildings vs native vegetation),-0.88,too small,0,-0.91,too small
 E-2,greenness,reduced,-0.25,too small,0,-0.25,too small
-E-3,greenness,reduced,-0.87,too small,0,-0.87,too small
+E-3,greenness,reduced,-0.85,too small,0,-0.87,too small
 E-4,greenness,down,-1.77,agrees,6,-1.77,agrees
 E-5,greenness,down,-1.32,agrees,6,-1.32,agrees
 middle,greenness,down,,,,-4.42,agrees

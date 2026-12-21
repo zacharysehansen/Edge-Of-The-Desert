@@ -35,6 +35,13 @@ def macro(name: str, value) -> str:
     return f"\\newcommand{{\\{name}}}{{{value}}}\n"
 
 
+def growth_acres() -> float:
+    """Land business as usual's growth is built on at its peak population (greenness rule of 2026-12-21)."""
+    from engine import demand, greenness as G, mammals as M
+    lv = G.with_growth_land({}, max(demand.load()["growth"]), M.load()["mix"], M.load()["population0"])
+    return lv["built_sprawl_acres"] + lv["built_medium_acres"]
+
+
 def main() -> None:
     st = E.store()
     if st is None or st["problems"]:
@@ -91,6 +98,8 @@ def main() -> None:
         macro("EnsWThreeCity", w3["urban_groundwater"]["futures_helped"]),
         macro("EnsWThreeAvraHarm", w3["recharge_groundwater"]["futures_harmed"]),
         macro("EnsExpAgree", agree["agrees"]), macro("EnsExpOf", len(scored)),
+        macro("EnsPFiveGreen", f"{E.headline(('P-5',), 'middle', False)['outputs']['greenness']['median_change']:.2f}"),
+        macro("EnsBauGrowthAcres", f"{growth_acres():,.0f}"),
         macro("EnsStoreMB", f"{E.STORE_PATH.stat().st_size / 1e6:.1f}"),
     ])
     (GENERATED / "ensemble_numbers.tex").write_text(m)
