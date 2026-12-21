@@ -122,6 +122,14 @@ function renderReadouts(result) {
     const diffEl = card.querySelector(".diff");
     diffEl.textContent = signed(key, out.final.diff);
     diffEl.classList.add(out.final.verdict);
+    // three levels (engine/groundwater.py _verdict): a small change still shows its direction
+    if (out.final.verdict.endsWith("-small")) diffEl.title = "A small change: under the amount the page calls clear.";
+    const nm = out.not_modeled;
+    if (nm && nm.only) {
+      // no pathway in the model: a zero here would wrongly read as "no effect"
+      diffEl.textContent = "not modeled";
+      diffEl.className = "diff not-modeled";
+    }
     let tip = `${last}, ${out.unit}. Business as usual: ${fmt(key, out.final.bau)}.`;
     card.title = tip;
     if (out.range) {
@@ -134,8 +142,8 @@ function renderReadouts(result) {
       const p = document.createElement("p");
       p.className = "wells";
       p.textContent = `Mildest to worst year, set by the weather. Average ${r.mean.toFixed(1)}; ` +
-        `high risk in ${Math.round(100 * r.high_share)}% of years. Scenarios do not change it. ` +
-        `Uncertain: rain moves fires, but how much is not well tested.`;
+        `high risk in ${Math.round(100 * r.high_share)}% of years. Not modeled: the scenarios' land changes ` +
+        `do not reach the fire model. Uncertain: rain moves fires, but how much is not well tested.`;
       card.append(p);
     }
     if (out.built_land !== undefined && out.built_land !== null) {
@@ -161,8 +169,14 @@ function renderReadouts(result) {
         "from ADWR's well registry. Depths are reported by owners and drillers and are not checked.";
       card.append(p);
     }
+    if (nm) {
+      const p = document.createElement("p");
+      p.className = "wells not-modeled";
+      p.textContent = nm.only ? nm.note : `${nm.codes.join(", ")}: ${nm.note.replace(/^Not modeled: /, "not modeled, ")}`;
+      card.append(p);
+    }
     const head = result.headlines?.outputs?.[key];
-    if (head) {
+    if (head && !head.not_modeled) {
       // ensemble headlines (engine/ensemble.py): same climate runs, so only the policy differs
       const p = document.createElement("p");
       p.className = "headline";

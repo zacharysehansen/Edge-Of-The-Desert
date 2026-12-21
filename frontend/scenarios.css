@@ -123,6 +123,9 @@ h1 {
 .readout .diff { font: 600 0.95rem var(--heading); color: var(--muted); margin-left: auto; }
 .readout .diff.better { color: var(--better); }
 .readout .diff.worse { color: var(--worse); }
+.readout .diff.better-small { color: var(--better); opacity: 0.6; }
+.readout .diff.worse-small { color: var(--worse); opacity: 0.6; }
+.readout .diff.not-modeled, .readout .not-modeled { color: var(--muted); font-style: italic; }
 .readout .note { margin: 3px 0 0; font-size: 0.78rem; color: var(--muted); font-style: italic; }
 .readout .wells { margin: 4px 0 0; font-size: 0.85rem; }
 .readout .headline { margin: 4px 0 0; font-size: 0.85rem; font-weight: 600; }
@@ -132,6 +135,8 @@ h1 {
 .spark .scen { fill: none; stroke: var(--text); stroke-width: 2; }
 .spark .scen.better { stroke: var(--better); }
 .spark .scen.worse { stroke: var(--worse); }
+.spark .scen.better-small { stroke: var(--better); opacity: 0.55; stroke-dasharray: 2 2; }
+.spark .scen.worse-small { stroke: var(--worse); opacity: 0.55; stroke-dasharray: 2 2; }
 /* Business as usual is the model's reference run: gold. */
 .spark .bau { fill: none; stroke: var(--gold); stroke-width: 1.5; stroke-dasharray: 4 3; opacity: 0.8; }
 
@@ -141,6 +146,7 @@ h1 {
 .key-better { border-top: 2px solid var(--better); }
 .key-worse { border-top: 2px solid var(--worse); }
 .key-same { border-top: 2px solid var(--text); }
+.key-small { border-top: 2px dashed var(--better); opacity: 0.6; }
 .key-bau { border-top: 2px dashed var(--gold); }
 
 /* Phones and narrow windows: fall back to a scrolling page. */

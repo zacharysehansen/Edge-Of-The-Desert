@@ -355,6 +355,9 @@ def result(codes, future: str = "middle", drought: bool = False) -> dict:
                                                 "bau": wells.first_year_past(years, bu, thr)},
                                  "counted": int(len(_wells_margin()[zone]))})
     res["headlines"] = headline(codes, future, drought)
+    for key, nm in gw.not_modeled(list(codes)).items():
+        if nm["only"] and key in res["headlines"]["outputs"]:
+            res["headlines"]["outputs"][key]["not_modeled"] = True
     return res
 
 

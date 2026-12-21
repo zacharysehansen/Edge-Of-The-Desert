@@ -188,9 +188,40 @@ def levels(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
 
 
 def _verdict(diff: float, better: str, same: float) -> str:
-    if abs(diff) < same:
+    """Three levels (user, 2026-12-21): "same" when there is no change (under a hundredth of the output's
+    "same" amount), "better-small" or "worse-small" when the change is under that amount, and "better"
+    or "worse" when it is clear. A small change the right way is still a change."""
+    if abs(diff) <= same / 100:
         return "same"
-    return "better" if (diff < 0) == (better == "lower") else "worse"
+    way = "better" if (diff < 0) == (better == "lower") else "worse"
+    return way if abs(diff) >= same else f"{way}-small"
+
+
+# Levers with no pathway to an output in the engine (user, 2026-12-21): a zero there means "not modeled",
+# not "no effect". Each entry: the levers that should reach the output but do not, the levers that do, and
+# what the page says.
+NOT_MODELED = {
+    "wildfire": ({"built_sprawl_acres", "built_medium_acres", "built_high_acres", "depaved_acres",
+                  "impervious_acres", "golf_desert_share", "golf_built_share", "irrigation_mgd",
+                  "population_suburb", "population_core", "hold_population"}, set(),
+                 "Not modeled: changes in land and housing do not reach the fire model, which runs on weather "
+                 "and buffelgrass."),
+    "mammals": ({"golf_desert_share", "golf_built_share", "irrigation_mgd"}, {"impervious_acres", "hold_population"},
+                "Not modeled: the mammal index sees only paving, so golf courses and farms returning to desert "
+                "do not reach it."),
+}
+
+
+def not_modeled(codes) -> dict:
+    """Per output, the chosen scenarios whose effect on it is not modeled, and whether that is all of them."""
+    by = {s["code"]: s for s in scenarios.load()["scenarios"]}
+    out = {}
+    for key, (missing, reaches, note) in NOT_MODELED.items():
+        hit = [c for c in codes if any(by[c]["levers"].get(l, 0) for l in missing)]
+        if hit:
+            other = any(by[c]["levers"].get(l, 0) for c in codes for l in reaches)
+            out[key] = {"codes": hit, "only": not other, "note": note}
+    return out
 
 
 def _wells(zone, years, line, base, d) -> dict:
@@ -291,6 +322,8 @@ def run(codes: list[str], future: str = "middle", drought: bool = False) -> dict
     outputs["birds"] = _series("birds", "birds", scen, bau, runs, rep, years, 1.0, BIRDS_NOTE)
     outputs["wildfire"] = _wildfire(scen, bau, runs, rep, years)
     outputs["mammals"] = _series("mammals", "mammals", scen, bau, runs, rep, years, 1.0, MAMMALS_NOTE)
+    for key, nm in not_modeled(codes).items():
+        outputs[key]["not_modeled"] = nm
     outputs["birds"]["riparian"] = scen[rep]["accounts"]["birds_riparian"].tolist()
     outputs["birds"]["riparian_bau"] = bau[rep]["accounts"]["birds_riparian"].tolist()
     acct = scen[rep]["accounts"]

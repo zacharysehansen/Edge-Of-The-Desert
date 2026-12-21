@@ -36,3 +36,20 @@ def test_store_passes_its_checks_and_serves_the_page():
     o = r["outputs"]["urban_groundwater"]
     assert all(lo - 1e-3 <= v <= hi + 1e-3 for v, lo, hi in zip(o["scenario"], o["band_low"], o["band_high"]))
     assert set(r["headlines"]["until"]) == set(E.THRESHOLDS)
+
+
+def test_three_level_verdicts():
+    v = gw._verdict
+    assert v(0.0, "higher", 1.0) == "same" and v(0.005, "higher", 1.0) == "same"
+    assert v(0.5, "higher", 1.0) == "better-small" and v(-0.5, "higher", 1.0) == "worse-small"
+    assert v(-3.0, "lower", 1.0) == "better" and v(3.0, "lower", 1.0) == "worse"
+
+
+def test_not_modeled_marks_missing_pathways_only():
+    assert set(gw.not_modeled(["E-5"])) == {"wildfire", "mammals"}
+    assert gw.not_modeled(["E-5"])["mammals"]["only"]
+    assert not gw.not_modeled(["P-1", "E-5"])["mammals"]["only"]  # P-1's paving does reach mammals
+    assert gw.not_modeled(["W-3"]) == {}
+    r = E.result(["E-5"], "middle", False)
+    assert r["outputs"]["wildfire"]["not_modeled"]["only"]
+    assert r["headlines"]["outputs"]["wildfire"].get("not_modeled")

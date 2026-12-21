@@ -246,15 +246,17 @@ def main() -> None:
             quote, agrees = SHEET[f"{col}{r}"]
             e = exhibit[c, "middle", False][out]
             n = sum(score(exhibit[(c, *s)][out], same, agrees) == "agrees" for s in settings)
+            nm = gw.not_modeled([c]).get(out, {}).get("only", False)
             rows.append([c, out, quote, f"{e:.2f}", score(e, same, agrees), n,
-                         f"{sheet[c][out]:.2f}", score(sheet[c][out], same, agrees), small(e, same, agrees)])
+                         f"{sheet[c][out]:.2f}", score(sheet[c][out], same, agrees), small(e, same, agrees), nm])
         for k, (r, _, _) in CLIMATE.items():
             quote, agrees = SHEET[f"{col}{r}"]
             e = climate[k][out]
             rows.append([k, out, quote, "", "", "", f"{e:.2f}",
-                         "not scored" if agrees is None else score(e, same, agrees), ""])
+                         "not scored" if agrees is None else score(e, same, agrees), "", ""])
     head = ["row", "output", "sheet_says", "exhibit_change", "exhibit_score", "exhibit_settings_agreeing_of_6",
-            "sheet_baseline_change", "sheet_baseline_score", "exhibit_under_threshold"]
+            "sheet_baseline_change", "sheet_baseline_score", "exhibit_under_threshold",
+            "not_modeled"]
     with OUT.open("w", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(head)
@@ -268,6 +270,8 @@ def main() -> None:
         pol.append([c, "wildlife", b[2], "", wildlife(b[4], m[4]), "", "", wildlife(b[7], m[7])])
     print("\nexhibit basis, scenarios:", dict(Counter(r[4] for r in pol)), "of", len(pol))
     print("sheet basis, scenarios:  ", dict(Counter(r[7] for r in pol)), "of", len(pol))
+    modeled = [r for r in pol if r[1] == "wildlife" or not by[r[0], r[1]][9]]
+    print("  leaving out cells the model has no pathway for:", dict(Counter(r[4] for r in modeled)), "of", len(modeled))
     need = [r for r in pol if SAME not in SHEET[f"{ {**{k: v[0] for k, v in OUTPUTS.items()}, 'wildlife': 'K'}[r[1]]}{ROWS[r[0]]}"][1]]
     print("  where the sheet expects a change:", dict(Counter(r[4] for r in need)), "of", len(need))
     clim = [r for r in rows if r[0] in CLIMATE and r[1] not in ("birds", "mammals")]
