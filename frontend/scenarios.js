@@ -197,19 +197,6 @@ function renderReadouts(result) {
       p.textContent = nm.only ? nm.note : `${nm.codes.join(", ")}: ${nm.note.replace(/^Not modeled: /, "not modeled, ")}`;
       card.append(p);
     }
-    const head = result.headlines?.outputs?.[key];
-    if (head && !head.not_modeled) {
-      // ensemble headlines (engine/ensemble.py): same climate runs, so only the policy differs
-      const p = document.createElement("p");
-      p.className = "headline";
-      const harm = head.futures_harmed ? `, hurts in ${head.futures_harmed}` : "";
-      p.textContent = `Helps in ${head.futures_helped} of ${head.futures} futures${harm} ` +
-        `(${head.runs_helped} of ${head.runs} in this climate).`;
-      p.title = "Counted on 2071 to 2100 against business as usual under the same climate run, so only the " +
-        "policy differs. Against today's climate held steady, which includes what the climate future does: " +
-        `${signed(key, head.against_steady.change)}.`;
-      card.append(p);
-    }
     if (out.note) {
       const note = document.createElement("p");
       note.className = "note";
