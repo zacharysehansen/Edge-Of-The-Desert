@@ -95,3 +95,13 @@ def test_cap_change_splits_recharge_between_zones(monkeypatch):
     assert diff[zi["urban"]] == pytest.approx(0.0, abs=1e-6)
     assert diff[zi["river"]] / diff[zi["recharge"]] == pytest.approx(crb[zi["river"]] / crb[zi["recharge"]], rel=1e-9)
     assert runs[0.0]["recharge"][i][zi["recharge"]] > 0
+
+
+def test_pumping_cap_reports_unmet_demand():
+    """W-3 with no credits left must say how much demand goes unsupplied; business as usual leaves none."""
+    from engine import groundwater as gw
+    capped = gw.run(["W-3"], "middle", False)["outputs"]["urban_groundwater"]["unmet"]
+    assert capped is not None and capped["peak"] > 0
+    assert 0 < capped["final_share"] < 1
+    assert len(capped["median"]) == len(gw.run([], "middle", False)["years"])
+    assert gw.run([], "middle", False)["outputs"]["urban_groundwater"]["unmet"] is None

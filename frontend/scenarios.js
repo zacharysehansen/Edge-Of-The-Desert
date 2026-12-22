@@ -180,6 +180,17 @@ function renderReadouts(result) {
         "from ADWR's well registry. Depths are reported by owners and drillers and are not checked.";
       card.append(p);
     }
+    if (out.unmet) {
+      // demand the pumping cap leaves unsupplied (engine/groundwater.py _unmet): the cost of the shallower water
+      const u = out.unmet;
+      const af = (v) => Math.round(v / 1000).toLocaleString() + ",000";
+      const p = document.createElement("p");
+      p.className = "unmet";
+      p.textContent = `Demand not supplied in 2100: ${af(u.final)} acre feet a year, ` +
+        `${Math.round(100 * u.final_share)}% of demand (most ${af(u.peak)} in ${u.peak_year})`;
+      p.title = u.note;
+      card.append(p);
+    }
     if (nm) {
       const p = document.createElement("p");
       p.className = "wells not-modeled";

@@ -291,6 +291,29 @@ def _wildfire(scen, bau, runs, rep, years) -> dict:
             "note": FIRE_NOTE, "records": records}
 
 
+def _unmet(scen: dict, runs: list, years: np.ndarray) -> dict | None:
+    """Demand the pumping cap leaves unsupplied (W-3 with no credits left), over the climate runs.
+
+    None when no run leaves any demand unmet. Unmet demand does not depend on the fitted
+    parameter sets, so the five climate runs are its whole spread."""
+    u = np.array([scen[r]["accounts"]["unmet"] for r in runs], dtype=float)
+    dem = np.array([scen[r]["accounts"]["demand"] for r in runs], dtype=float)
+    if not np.isfinite(u).all() or not np.isfinite(dem).all() or (dem <= 0).any():
+        raise ValueError("unmet demand or demand is missing, infinite or not positive")
+    if (u < 0).any():
+        raise ValueError("unmet demand below zero")
+    if not u.any():
+        return None
+    med = np.median(u, axis=0)
+    share = np.median(u / dem, axis=0)
+    k = int(np.argmax(med))
+    return {"median": med.tolist(), "low": u.min(axis=0).tolist(), "high": u.max(axis=0).tolist(),
+            "share": share.tolist(), "final": float(med[-1]), "final_share": float(share[-1]),
+            "peak": float(med[k]), "peak_year": int(years[k]),
+            "note": "Demand the city cannot supply once pumping is capped at safe yield and no banked "
+                    "CAP credits are left; median of the five climate runs."}
+
+
 def run(codes: list[str], future: str = "middle", drought: bool = False) -> dict:
     """Scenario against business as usual under the same climate runs."""
     scenarios.check_combination(codes)
@@ -330,6 +353,7 @@ def run(codes: list[str], future: str = "middle", drought: bool = False) -> dict
     outputs["mammals"] = _series("mammals", "mammals", scen, bau, runs, rep, years, 1.0, MAMMALS_NOTE)
     for key, nm in not_modeled(codes).items():
         outputs[key]["not_modeled"] = nm
+    outputs["urban_groundwater"]["unmet"] = _unmet(scen, runs, years)
     outputs["birds"]["riparian"] = scen[rep]["accounts"]["birds_riparian"].tolist()
     outputs["birds"]["riparian_bau"] = bau[rep]["accounts"]["birds_riparian"].tolist()
     acct = scen[rep]["accounts"]
