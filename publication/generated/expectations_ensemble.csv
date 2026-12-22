@@ -1,17 +1,17 @@
 row,output,sheet_says,exhibit_change,exhibit_score,exhibit_settings_agreeing_of_6,sheet_baseline_change,sheet_baseline_score,exhibit_under_threshold,not_modeled
-P-1,groundwater,down substantially (depends on CAP supply),-92.48,agrees,6,-49.86,agrees,False,False
-P-2,groundwater,down substantially (depends on CAP supply),-80.81,agrees,6,-39.02,agrees,False,False
-P-3,groundwater,down (depends on CAP supply),-68.17,agrees,6,-26.70,agrees,False,False
-P-4,groundwater,down,-34.25,agrees,6,-4.82,agrees,False,False
-P-5,groundwater,up slightly,16.91,agrees,6,0.00,no change,False,False
-E-1,groundwater,highly impacted (tho depending on type),-11.17,agrees,6,-12.18,agrees,False,False
-E-2,groundwater,medium impacted,-9.26,agrees,6,0.00,no change,False,False
-E-3,groundwater,less impacted,-1.31,agrees,6,0.00,no change,False,False
-E-4,groundwater,improved,25.85,agrees,6,33.32,agrees,False,False
-E-5,groundwater,most improved,30.96,agrees,6,33.32,agrees,False,False
-middle,groundwater,down,,,,-65.76,agrees,,
-dry+drought,groundwater,down substantially,,,,-84.74,agrees,,
-wet,groundwater,up,,,,-0.92,no change,,
+P-1,groundwater,down substantially (depends on CAP supply),-95.02,agrees,6,-49.86,agrees,False,False
+P-2,groundwater,down substantially (depends on CAP supply),-83.43,agrees,6,-39.02,agrees,False,False
+P-3,groundwater,down (depends on CAP supply),-70.42,agrees,6,-26.70,agrees,False,False
+P-4,groundwater,down,-34.12,agrees,6,-4.82,agrees,False,False
+P-5,groundwater,up slightly,16.59,agrees,6,0.00,no change,False,False
+E-1,groundwater,highly impacted (tho depending on type),-10.78,agrees,6,-12.18,agrees,False,False
+E-2,groundwater,medium impacted,-9.09,agrees,6,0.00,no change,False,False
+E-3,groundwater,less impacted,-1.30,agrees,6,0.00,no change,False,False
+E-4,groundwater,improved,25.23,agrees,6,33.32,agrees,False,False
+E-5,groundwater,most improved,30.76,agrees,6,33.32,agrees,False,False
+middle,groundwater,down,,,,-103.98,agrees,,
+dry+drought,groundwater,down substantially,,,,-123.84,agrees,,
+wet,groundwater,up,,,,5.84,agrees,,
 P-1,river,up,8685.02,agrees,6,8884.48,agrees,False,False
 P-2,river,up,8685.02,agrees,6,8884.48,agrees,False,False
 P-3,river,up slightly,8685.02,agrees,6,8884.48,agrees,False,False

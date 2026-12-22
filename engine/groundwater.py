@@ -115,7 +115,12 @@ def inputs(codes: list[str], future: str, drought: bool, run_id: str) -> dict:
             sp = supply.allocate(demand, cap * (1 - bank), town["reclaimed_af"] - heritage)
             cap_used = sp.cap_used
             stored = cap - cap_used
-            rch[ZI["recharge"]] += min(cap, d["avra_permitted_af"]) - s0.cap_delivered
+            # CAP recharge changes in each zone in proportion to its 2020 to 2024 CAP recharge (rule 2026-12-22;
+            # was all in the recharge zone), with Avra Valley's facilities held below their permit
+            crb = np.array(d["cap_recharge_af"])
+            crn = crb * cap / s0.cap_delivered
+            crn[ZI["recharge"]] = min(crn[ZI["recharge"]], d["avra_permitted_af"])
+            rch += crn - crb
             # recovered CAP comes from each zone's recovery wells in its 2020 to 2024 share
             # (ADWR's Clearwater records, 2026-12-16; was all from the recharge zone)
             pmp += (cap_used - s0.cap_used) * np.array(d["recovery_share"])

@@ -59,6 +59,14 @@ def municipal_base(csv) -> dict:
             "groundwater_af": float((demand - reclaimed - cap_used).mean())}
 
 
+def cap_recharge(st: pd.DataFrame) -> list[float]:
+    """Mean CAP recharge at constructed facilities per zone, 2020 to 2024; fails on a missing zone or a negative."""
+    c = st.loc["recharge_usf_cap_constructed"].reindex(B.ZONES).fillna(0.0)
+    if c.sum() <= 0 or (c < 0).any() or c["recharge"] <= 0:
+        raise ValueError(f"CAP recharge by zone is empty or invalid: {c.to_dict()}")
+    return c.tolist()
+
+
 def permitted_avra() -> float:
     d = json.loads(fetch.RAW.joinpath("adwr_usf_tucson.geojson").read_text())
     vol = {}
@@ -142,6 +150,9 @@ def main():
         "irrigation_af": ag.tolist(),
         "af_per_mgd": AF_PER_MGD,
         "avra_permitted_af": permitted_avra(),
+        # CAP recharged per zone over 2020 to 2024: a change in CAP delivered changes each zone's CAP
+        # recharge in proportion (rule 2026-12-22; was all in the recharge zone)
+        "cap_recharge_af": cap_recharge(st),
         "same_ft": SAME_FT,
     }
     ENGINE_DATA.write_text(json.dumps(data) + "\n")

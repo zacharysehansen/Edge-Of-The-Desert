@@ -74,3 +74,24 @@ def test_osc_ticks_carry_both_outputs():
     t = G.ticks(G.run(["W-1"], "dry", False))
     assert len(t) == 75 and t[0]["year"] == 2026
     assert {"urban_groundwater", "recharge_groundwater"} <= set(t[0])
+
+
+def test_cap_change_splits_recharge_between_zones(monkeypatch):
+    """Rule 2026-12-22: a change in CAP delivered changes CAP recharge in the recharge and river zones in their
+    2020 to 2024 proportions, never only in Avra Valley, and Avra Valley's recharge never goes negative."""
+    import numpy as np
+    from engine import groundwater as gw, supply
+    d = gw.load()
+    rid = next(iter(d["channel_af"][gw._key("middle", False)]))
+    zi = {z: i for i, z in enumerate(d["zones"])}
+    alloc = supply.load()["allocation_af"]
+    runs = {}
+    for share in (0.0, 0.5):
+        monkeypatch.setattr(supply, "cap_delivery", lambda future, drought, year, data=None, s=share: alloc * s)
+        runs[share] = gw.inputs([], "middle", False, rid)
+    i = list(runs[0.0]["years"]).index(2060)
+    diff = runs[0.5]["recharge"][i] - runs[0.0]["recharge"][i]
+    crb = np.array(d["cap_recharge_af"])
+    assert diff[zi["urban"]] == pytest.approx(0.0, abs=1e-6)
+    assert diff[zi["river"]] / diff[zi["recharge"]] == pytest.approx(crb[zi["river"]] / crb[zi["recharge"]], rel=1e-9)
+    assert runs[0.0]["recharge"][i][zi["recharge"]] > 0
