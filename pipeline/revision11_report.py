@@ -146,7 +146,7 @@ def score(f2fit: dict, full3: pd.DataFrame) -> dict:
 
 def main() -> dict:
     f = b2.fit()
-    full10 = f["inputs"]
+    full10 = f["inputs10"]
     share = azhydro_share()
     full11, table = moved(full10, share)
     r10, r11 = score(f, full10), score(f, full11)

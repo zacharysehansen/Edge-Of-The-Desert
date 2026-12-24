@@ -20,6 +20,7 @@ Aggregation rule, fixed before looking at the test years:
 
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -35,6 +36,12 @@ USGS_OK_QUALIFIERS = {"Static"}
 
 
 def load_gwsi(gwsi_dir: Path) -> pd.DataFrame:
+    """GWSI's usable levels. Parsed once per process (the workbooks take most of a minute); callers get a copy."""
+    return _load_gwsi(Path(gwsi_dir)).copy()
+
+
+@lru_cache(maxsize=1)
+def _load_gwsi(gwsi_dir: Path) -> pd.DataFrame:
     d = Path(gwsi_dir) / "Data_Tables"
     sites = pd.read_excel(d / "GWSI_SITES.xlsx", usecols=[
         "SITE_WELL_SITE_ID", "SITE_LATITUDE_DECIMAL", "SITE_LONGIT_DECIMAL", "SITE_AMA_CODE_ENTRY"])

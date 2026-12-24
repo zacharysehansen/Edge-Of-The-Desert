@@ -52,7 +52,8 @@ def run(area, p, net2, years, h0=None):
 
 def fit(check=True):
     """Calibrate on 1985 to 2010 exactly as two_zone_check.py; returns params and setup."""
-    from pipeline import revision8_report as r8, revision10_report as r10, validation as V, two_zone_check as tz
+    from pipeline import revision8_report as r8, revision10_report as r10, revision12_report as r12
+    from pipeline import validation as V, two_zone_check as tz
     from pipeline.paths import GENERATED
     x, lv = r8.levels7()
     b, full = x["b"], x["inputs"]
@@ -86,8 +87,13 @@ def fit(check=True):
     if check:
         want = json.loads((GENERATED / "two_zone_params.json").read_text())["params"]
         assert np.allclose(p, [want[n] for n in NAMES], rtol=1e-6, atol=1e-6), "should equal two_zone_check's fit"
-    return {"p": p, "area": area, "weights": w, "inputs": f10, "years": years, "net2": net2, "cost": cost,
-            "setup": setup}
+    # stand in inputs from 2026-12-23: the twelfth revision, Tucson Water's groundwater placed by its well
+    # records. It changes 2011 to 2024 only, and the parameters stay as fitted above on the tenth's inputs:
+    # the 2010 measurement gives 3 percent of its weight to 2011, so refitting would let a test year in.
+    f12, _ = r12.corrected(f10, r12.by_zone())
+    net12 = tz.net(tz.merge_inputs(f12), years)
+    return {"p": p, "area": area, "weights": w, "inputs": f12, "inputs10": f10, "years": years, "net2": net12,
+            "cost": cost, "setup": setup}
 
 
 def refit(setup, x0, year_count=None):

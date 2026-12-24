@@ -422,6 +422,18 @@ def adwr_clearwater() -> Path:
     return ADWR_CLEARWATER_XLSX
 
 
+ADWR_TW_WELLS_XLSX = RAW / "adwr_withdrawals_prr" / "120726Hansen2_tucson_water_wells_2007-2025.xlsx"
+
+
+def adwr_tucson_water_wells() -> Path:
+    """Tucson Water's reported pumping by well, 2007 to 2025, sent by ADWR on
+    December 23, 2026 for public records request 120726Hansen(2). Not
+    downloadable: place the workbook ADWR sent at this path."""
+    if not ADWR_TW_WELLS_XLSX.exists():
+        raise FileNotFoundError(f"put ADWR's Tucson Water well workbook at {ADWR_TW_WELLS_XLSX}")
+    return ADWR_TW_WELLS_XLSX
+
+
 def adwr_effluent() -> Path:
     """Daily effluent discharge at the Ina Road and Roger Road plants, 1989 to
     2008, sent by ADWR on December 8, 2026. Not downloadable: place the file

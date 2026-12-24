@@ -6,8 +6,8 @@ the methodology ("First full run, fixed before building", commit 960cb2a).
 
 - Stand in: the two zone budget (pipeline/budget2.py, adopted 2026-12-16),
   Avra Valley and the city (urban and river zones merged), its state at the
-  end of 2024 from running 1940 to 2024 on the tenth revision's inputs
-  (ADWR's Clearwater records), and its mean simulated level over 2020 to 2024
+  end of 2024 from running 1940 to 2024 on the twelfth revision's inputs
+  (ADWR's Clearwater records and Tucson Water's groundwater by well), and its mean simulated level over 2020 to 2024
   (the reference for depth to water). Inputs stay in three zones; the urban
   and river columns are summed before the budget runs.
 - Recovery: each zone's share of 2020 to 2024 recovery pumping in the tenth's
@@ -83,8 +83,10 @@ def main():
     b, full = x["b"], x["inputs"]
     # tenth revision (2026-12-16): the run to 2024 and the base terms use the
     # test years' inputs with ADWR's CAVSARP and SAVSARP records
-    from pipeline import budget2 as b2, revision10_report as r10
+    from pipeline import budget2 as b2, revision10_report as r10, revision12_report as r12
     full, change = r10.corrected(full, r10.clearwater())
+    # twelfth revision (2026-12-23): Tucson Water's groundwater placed by its well records
+    full, muni = r12.corrected(full, r12.by_zone())
     # stand in from 2026-12-16: the two zone budget (recharge, city = urban + river)
     f2 = b2.fit()
     run = b2.run(f2["area"], f2["p"], b2.merge(V.net_matrix(full, f2["years"])), f2["years"])
@@ -106,7 +108,8 @@ def main():
 
     st = pd.read_csv(GENERATED / "stresses_2011_2024.csv")
     st = st[st.year.between(*BASE_YEARS)].groupby(["term", "zone"]).af.mean().unstack().reindex(columns=B.ZONES).fillna(0)
-    town = st.loc["pumping_municipal", ["urban", "river"]]
+    town = muni.loc[BASE_YEARS[0]:BASE_YEARS[1], ["new_urban", "new_river"]].mean()
+    town.index = ["urban", "river"]
     # recovery pumping per zone in the tenth revision's inputs: Tucson Water's
     # Clearwater recovery in the recharge zone (ADWR's records), the rest of the
     # AMA's recovery in the urban and river zones in the stresses' ratio

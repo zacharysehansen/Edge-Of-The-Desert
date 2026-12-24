@@ -24,6 +24,7 @@ import contextlib
 import copy
 import itertools
 import json
+from concurrent.futures import ProcessPoolExecutor
 from functools import lru_cache
 from pathlib import Path
 
@@ -215,37 +216,56 @@ def steady_climate():
         demand.climate, greenness.climate, supply.cap_delivery, gw.load = saved
 
 
-def build() -> dict:
-    """Compute every combination in every setting, with business as usual and the steady baseline."""
+def _setting(si: int) -> tuple:
+    """Every combination in one climate setting: lines, helps, years until and W checks."""
     combos = combinations()
     years = np.arange(gw.START, 2101)
-    L = np.zeros((len(combos), len(SETTINGS), len(SERIES), 3, len(years)), np.float32)
+    L = np.zeros((len(combos), len(SERIES), 3, len(years)), np.float32)
     H = {}  # (combo, setting) -> helps
     Y = {}  # (combo, setting) -> years until
     W = {}  # W direction results
-    for si, (f, dr) in enumerate(SETTINGS):
-        bau = members((), f, dr)
-        bau_l = lines(bau)
-        for ci, combo in enumerate(combos):
-            m = bau if not combo else members(combo, f, dr)
-            ml = bau_l if not combo else lines(m)
-            for k, key in enumerate(SERIES):
-                L[ci, si, k] = ml[key]
-            H[ci, si] = helps(m, bau, years)
-            Y[ci, si] = years_until(m, ml, bau_l, years)
-            for code, key, must in W_CHECKS:
-                if combo != (code,):
-                    continue
-                series, better, _ = SCORED[key]
-                s, b = _late(m[series], years), _late(bau[series], years)
-                diff = (s - b) if better == "higher" else (b - s)
-                W[code, key, f, dr] = {"must_move": must, "all_right_way": bool((diff > 0).all()),
-                                       "any_wrong_way": bool((diff < -1e-6).any()), "min": float(diff.min())}
-        print(f"{f} {'drought' if dr else ''} done", flush=True)
+    f, dr = SETTINGS[si]
+    bau = members((), f, dr)
+    bau_l = lines(bau)
+    for ci, combo in enumerate(combos):
+        m = bau if not combo else members(combo, f, dr)
+        ml = bau_l if not combo else lines(m)
+        for k, key in enumerate(SERIES):
+            L[ci, k] = ml[key]
+        H[ci, si] = helps(m, bau, years)
+        Y[ci, si] = years_until(m, ml, bau_l, years)
+        for code, key, must in W_CHECKS:
+            if combo != (code,):
+                continue
+            series, better, _ = SCORED[key]
+            s, b = _late(m[series], years), _late(bau[series], years)
+            diff = (s - b) if better == "higher" else (b - s)
+            W[code, key, f, dr] = {"must_move": must, "all_right_way": bool((diff > 0).all()),
+                                   "any_wrong_way": bool((diff < -1e-6).any()), "min": float(diff.min())}
+    print(f"{f} {'drought' if dr else ''} done", flush=True)
+    return L, H, Y, W
+
+
+def _steady() -> np.ndarray:
     with steady_climate():
         steady = lines(members((), "middle", False))
-    S = np.array([steady[k] for k in SERIES], np.float32)
-    return {"combos": combos, "years": years, "lines": L, "helps": H, "until": Y, "w_checks": W, "steady": S}
+    return np.array([steady[k] for k in SERIES], np.float32)
+
+
+def build() -> dict:
+    """Every combination in every setting, with business as usual and the steady baseline.
+    One process per climate setting; the settings do not depend on each other."""
+    with ProcessPoolExecutor(len(SETTINGS)) as pool:
+        parts = pool.map(_setting, range(len(SETTINGS)))
+        steady = pool.submit(_steady)  # last, so no setting runs after its climate swap
+        parts, S = list(parts), steady.result()
+    H, Y, W = {}, {}, {}
+    for _, h, y, w in parts:
+        H |= h
+        Y |= y
+        W |= w
+    return {"combos": combinations(), "years": np.arange(gw.START, 2101), "lines": np.stack([p[0] for p in parts], axis=1),
+            "helps": H, "until": Y, "w_checks": W, "steady": S}
 
 
 def check(st: dict) -> list[str]:

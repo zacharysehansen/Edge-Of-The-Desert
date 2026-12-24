@@ -1,0 +1,7 @@
+revision,zone,rmse,persistence,beats,obs_total,sim_total,same_sign,c1,c2,c4
+10,recharge,1.356,0.669,False,9.980,28.080,True,False,True,True
+10,city,0.758,0.705,False,7.256,10.709,True,False,True,True
+12,recharge,1.418,0.669,False,9.980,28.968,True,False,True,True
+12,city,0.753,0.705,False,7.256,10.404,True,False,True,True
+12_others_2010,recharge,1.470,0.669,False,9.980,29.730,True,False,True,True
+12_others_2010,city,0.755,0.705,False,7.256,10.494,True,False,True,True
