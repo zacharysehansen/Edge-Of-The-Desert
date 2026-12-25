@@ -1,0 +1,192 @@
+"""One combination in, its yearly water and land out.
+
+Each combination is run three times: an easy case, the middle and a hard case, where
+every amount that has a range sits at the end that puts less or more strain on the
+supply. Each case adds up on its own. Low and high are the ends of the three.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass, fields
+from typing import NamedTuple
+
+from models.choices import Amount, Combination, Plan, load_amounts, plan
+
+FIRST_YEAR, LAST_YEAR = 2026, 2100
+YEARS = range(FIRST_YEAR, LAST_YEAR + 1)
+CASES = ("easy", "middle", "hard")
+RAIN_CHANGE_DONE = 2085
+DROUGHT = range(2041, 2051)
+ACRE_FEET_PER_GALLON_A_DAY = 365 / 325_851
+
+WATER = {
+    "needed": "Drinking water the town needs, acre feet",
+    "river": "Colorado River water the city could take, acre feet",
+    "river_used": "Colorado River water used that year, acre feet",
+    "river_to_storage": "Colorado River water stored underground that year, acre feet",
+    "river_left": "Colorado River water not taken because storage was full, acre feet",
+    "from_storage": "Stored water used that year, acre feet",
+    "groundwater": "City groundwater pumped, acre feet",
+    "shortage": "Water needed that nothing supplied, acre feet",
+    "stored": "Water in storage at the end of the year, acre feet",
+    "recycled": "Recycled water put to new use by data centers or downtown releases, acre feet",
+    "farm_golf_retired": "Water that retired farms and golf courses no longer use, acre feet",
+    "farm_golf_groundwater_retired": "The part of that water that was pumped, acre feet",
+}
+
+
+class WaterBalanceError(RuntimeError):
+    """A year's water did not add up."""
+
+
+class Range(NamedTuple):
+    low: float
+    middle: float
+    high: float
+
+
+@dataclass(frozen=True)
+class Year:
+    year: int
+    people: float
+    homes_acres: float
+    business_acres: float
+    farm_acres_retired: float
+    basin_acres: float
+    rain_summer: float  # percent change from today
+    rain_winter: float
+    water: Mapping[str, Range]
+
+
+def run(combination: Combination, amounts: Mapping[str, Amount] | None = None) -> list[Year]:
+    """Yearly water and land for one combination, 2026 to 2100."""
+    amounts = load_amounts() if amounts is None else amounts
+    cases = [_run_case(combination, _at(amounts, case)) for case in CASES]
+    years = []
+    for year, *three in zip(YEARS, *cases, strict=True):
+        water = {}
+        for name in WATER:
+            values = [case[name] for case in three]
+            water[name] = Range(min(values), values[1], max(values))
+        land = {f.name: three[1][f.name] for f in fields(Year) if f.name not in ("year", "water")}
+        years.append(Year(year=year, water=water, **land))
+    return years
+
+
+def _at(amounts: Mapping[str, Amount], case: str) -> dict[str, float]:
+    """Every amount at the end of its range that belongs to this case."""
+    if case == "middle":
+        return {a.name: a.value for a in amounts.values()}
+    return {a.name: a.high if a.high_eases == (case == "easy") else a.low
+            for a in amounts.values()}
+
+
+def _run_case(combination: Combination, a: dict[str, float]) -> list[dict[str, float]]:
+    p = plan(combination, a)
+    stored = a["stored_today"]
+    years = []
+    for year in YEARS:
+        by_2100 = (year - FIRST_YEAR + 1) / len(YEARS)
+        arrived = min(1.0, (year - FIRST_YEAR + 1) / a["years_to_arrive"])
+        new_people = p.people_added * by_2100
+        home_use = (a["people_today"] * a["home_use"] + new_people * p.new_home_use) * (
+            1 - p.price_cut * arrived)
+        people = a["people_today"] + new_people
+        needed = ((home_use + people * a["other_use"]) * ACRE_FEET_PER_GALLON_A_DAY
+                  + p.business_drinking_water * arrived)
+        before_sale, river = _river(year, p, a)
+        supply = share_out(needed, river, stored, a["city_groundwater_today"],
+                           p.groundwater_limit, a["storage_limit"], p.river_share_first)
+        stored = supply["stored"]
+        recycled = p.data_center_recycled * arrived + p.downtown_release_added
+        if recycled > a["recycled_water_unsold"]:
+            raise WaterBalanceError(f"{year}: {recycled} acre feet of recycled water is not there")
+        farm_acres = p.farm_acres_retired * arrived
+        farm_water = farm_acres * a["farm_use"]
+        golf = p.golf_groundwater_retired * arrived
+        # Farms lose the same share of river water as the city and pump no more for it.
+        river_lost = farm_water * a["farm_share_colorado_river"] * (1 - before_sale / a["river_right"])
+        summer, winter = _rain(year, p, a)
+        years.append({
+            "people": people,
+            "homes_acres": p.homes_acres * by_2100,
+            "business_acres": p.business_acres * arrived,
+            "farm_acres_retired": farm_acres,
+            "basin_acres": p.basin_acres * by_2100,
+            "rain_summer": summer,
+            "rain_winter": winter,
+            "needed": needed,
+            **supply,
+            "recycled": recycled,
+            "farm_golf_retired": farm_water - river_lost + golf,
+            "farm_golf_groundwater_retired": farm_water * a["farm_share_groundwater"] + golf,
+        })
+    return years
+
+
+def _river(year: int, p: Plan, a: dict[str, float]) -> tuple[float, float]:
+    """The city's river water, before and after the one sale already made."""
+    if not p.river_cuts_begin_2027 or year < 2027:
+        return a["river_right"], a["river_right"]
+    if year == 2027:
+        return a["river_early_cut"], a["river_early_cut"] - a["river_sold_2027"]
+    if year == 2028:
+        return a["river_early_cut"], a["river_early_cut"]
+    return p.river_from_2029, p.river_from_2029
+
+
+def _rain(year: int, p: Plan, a: dict[str, float]) -> tuple[float, float]:
+    """Percent change in summer and winter rain: even to 2085, then steady."""
+    change = min(1.0, (year - FIRST_YEAR) / (RAIN_CHANGE_DONE - FIRST_YEAR))
+    summer, winter = p.summer_rain * change, p.winter_rain * change
+    if p.drought and year in DROUGHT:
+        summer, winter = min(summer, a["summer_rain_drought"]), min(winter, a["winter_rain_drought"])
+    return summer, winter
+
+
+def share_out(needed: float, river: float, stored: float, usual_groundwater: float,
+              groundwater_limit: float, storage_limit: float,
+              river_share_first: float = 1.0) -> dict[str, float]:
+    """Meet one year's need in the agreed order and store the river water left over.
+
+    Usual groundwater, river water, stored water, then groundwater to the limit. When only
+    a share of the river water is used first, groundwater to the limit comes straight after
+    it, then the rest of the river water, then stored water.
+    """
+    used = {"river": 0.0, "stored": 0.0, "groundwater": 0.0}
+    limits = {"river": river, "stored": stored, "groundwater": groundwater_limit}
+    order = [("groundwater", usual_groundwater), ("river", river * river_share_first)]
+    if river_share_first < 1:
+        order += [("groundwater", groundwater_limit), ("river", river), ("stored", stored)]
+    else:
+        order += [("stored", stored), ("groundwater", groundwater_limit)]
+    missing = needed
+    for source, up_to in order:
+        take = max(0.0, min(missing, min(up_to, limits[source]) - used[source]))
+        used[source] += take
+        missing -= take
+    room = storage_limit - (stored - used["stored"])
+    to_storage = min(river - used["river"], room)
+    out = {
+        "river": river,
+        "river_used": used["river"],
+        "river_to_storage": to_storage,
+        "river_left": river - used["river"] - to_storage,
+        "from_storage": used["stored"],
+        "groundwater": used["groundwater"],
+        "shortage": missing,
+        "stored": stored - used["stored"] + to_storage,
+    }
+    _check(needed, stored, storage_limit, out)
+    return out
+
+
+def _check(needed: float, stored: float, storage_limit: float, w: dict[str, float]) -> None:
+    met = w["river_used"] + w["from_storage"] + w["groundwater"] + w["shortage"]
+    river = w["river_used"] + w["river_to_storage"] + w["river_left"]
+    change = w["river_to_storage"] - w["from_storage"]
+    if (abs(met - needed) > 0.01 or abs(river - w["river"]) > 0.01
+            or abs(stored + change - w["stored"]) > 0.01
+            or min(w.values()) < -0.01 or w["stored"] > storage_limit + 0.01):
+        raise WaterBalanceError(f"water does not add up: needed {needed}, stored {stored}, {w}")

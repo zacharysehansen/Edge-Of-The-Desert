@@ -1,0 +1,300 @@
+# Every amount the models use, with its source. Change a number here and nowhere else.
+# low and high are left out where no range was found. The models then use the one value.
+# high_eases = true marks amounts where more of it means less strain on the water supply.
+
+[people_today]
+value = 736000
+unit = "people"
+source = "Worked out: drinking water delivered over use per person (DESIGN.md section 4). Tucson Water gives 744,528 for 2021"
+kind = "measured"
+
+[home_use]
+value = 74
+unit = "gallons per person per day"
+source = "Tucson Water conservation report, fiscal year 2023 to 2024. Held to 2100 (assumption)"
+kind = "measured"
+
+[other_use]
+value = 40
+low = 38.4
+high = 46
+unit = "gallons per person per day"
+source = "Shops, offices and losses: the provisional total of 114 less home use of 74. Low: the Star's 2024 loss figures give 92,700 acre feet, 112.4 in all. High: One Water 2100 plan, recent average of 120 in all"
+kind = "measured"
+
+[city_groundwater_today]
+value = 7000
+unit = "acre feet a year"
+source = "ADWR well records. It was 4,000 to 8,000 from 2018 to 2024. No range is run, because W-3 holds this exact amount"
+kind = "measured"
+
+[city_groundwater_limit]
+value = 54000
+unit = "acre feet a year"
+source = "One Water 2100 plan, page 52"
+kind = "measured"
+
+[river_right]
+value = 144191
+unit = "acre feet a year"
+source = "One Water 2100 plan, page 28"
+kind = "measured"
+
+[stored_today]
+value = 500000
+high = 600000
+high_eases = true
+unit = "acre feet"
+source = "One Water 2100 plan, page 28: more than 500,000. High: about 600,000, High Country News, November 2026"
+kind = "measured"
+
+[storage_limit]
+value = 3400000
+unit = "acre feet"
+source = "USGS WRI 90-4178: water taken out of storage under Avra Valley in Pima County, 1940 to 1984. Using that emptied space as the limit is our assumption. No legal total was found"
+kind = "assumed"
+
+# Population. Everyone arrives evenly to 2100.
+
+[people_ordinary_growth]
+value = 390000
+unit = "people added by 2100"
+source = "5,200 a year, the service area's pace from 2000 to 2021 (Tucson Water), for 75 years"
+kind = "measured"
+
+[people_large_growth]
+value = 500000
+unit = "people added by 2100"
+source = "Expectation sheet, P-1 to P-3"
+kind = "assumed"
+
+[people_small_growth]
+value = 250000
+unit = "people added by 2100"
+source = "Expectation sheet, P-4"
+kind = "assumed"
+
+[acres_spread_out]
+value = 141
+unit = "acres per 1,000 people"
+source = "Homes built from 2001 to 2020: 2020 Census blocks and Annual NLCD"
+kind = "measured"
+
+[acres_compact]
+value = 52
+unit = "acres per 1,000 people"
+source = "Tucson's denser new neighborhoods, 6 to 10 homes an acre: 2020 Census blocks and Annual NLCD. Shops and schools are not in it yet, because they have not been measured"
+kind = "measured"
+
+[new_home_use_spread_out]
+value = 73
+unit = "gallons per person per day"
+source = "New houses, scaled down from Tucson Water use by sector, about 2008. Provisional"
+kind = "assumed"
+
+[new_home_use_compact]
+value = 73
+unit = "gallons per person per day"
+source = "Same as new houses (assumption). An extra run uses 58"
+kind = "assumed"
+
+[basins_compact]
+value = 0.76
+unit = "acres of basin per 1,000 people"
+source = "Holds the first half inch of rain from new streets, Tucson's 2013 Green Streets goal: about 380 acres for 500,000 people"
+kind = "assumed"
+
+# Economy. All arrive evenly over 25 years.
+
+[years_to_arrive]
+value = 25
+unit = "years"
+source = "Economy choices and higher prices arrive evenly over 25 years (assumption)"
+kind = "assumed"
+
+[data_center_acres]
+value = 580
+unit = "acres"
+source = "Project Blue, two sites of 290 acres. The second site's size is assumed"
+kind = "assumed"
+
+[data_center_recycled]
+value = 1910
+unit = "acre feet a year"
+source = "City of Tucson, Project Blue answers, July 2025: 870 plus 1,040"
+kind = "measured"
+
+[business_acres]
+value = 2780
+unit = "acres"
+source = "111 acres a year for 25 years, Tucson's commercial growth from 1985 to 2024 (Annual NLCD)"
+kind = "measured"
+
+[ordinary_business_use]
+value = 0.46
+unit = "acre feet per acre a year"
+source = "ADWR water delivered over commercial acres, 2020 to 2024. Rough, because the land includes some dense housing"
+kind = "measured"
+
+[efficient_business_use]
+value = 0.2484
+unit = "acre feet per acre a year"
+source = "46 percent less than ordinary business: ENERGY STAR, 25th percentile against the median"
+kind = "assumed"
+
+[low_water_industry_use]
+value = 3100
+unit = "acre feet a year"
+source = "Efficient business use on the farm and golf land of E-4 (DESIGN.md section 5)"
+kind = "assumed"
+
+[farm_acres_retired]
+value = 10000
+unit = "acres"
+source = "Our choice for E-4 and E-5, not a measurement"
+kind = "assumed"
+
+[farm_use]
+value = 3.25
+unit = "acre feet per acre a year"
+source = "ADWR farm water over satellite farm acres, 2020 to 2024"
+kind = "measured"
+
+[farm_share_groundwater]
+value = 0.57
+unit = "share of farm water"
+source = "ADWR, Tucson AMA, 2020 to 2024"
+kind = "measured"
+
+[farm_share_colorado_river]
+value = 0.35
+unit = "share of farm water"
+source = "ADWR, Tucson AMA, 2020 to 2024"
+kind = "measured"
+
+[golf_groundwater_retired]
+value = 5906
+unit = "acre feet a year"
+source = "ADWR, golf on groundwater, 2020 to 2024. The count of 22 courses is from an undated Tucson Weekly article"
+kind = "measured"
+
+# Water policy
+
+[river_share_first]
+value = 0.5
+unit = "share of the year's river water"
+source = "W-1: use at most half and store the rest (our choice)"
+kind = "assumed"
+
+[downtown_release_today]
+value = 300
+unit = "acre feet a year"
+source = "Sonoran Institute, A Living River, 2023 and 2024"
+kind = "measured"
+
+[downtown_release_permit]
+value = 3150
+unit = "acre feet a year"
+source = "ADWR permit 71-228412, Santa Cruz River Heritage. W-2 reaches it in 2026 (assumption)"
+kind = "measured"
+
+[recycled_water_unsold]
+value = 18000
+unit = "acre feet a year"
+source = "City of Tucson, Project Blue answers, July 2025: 32,000 of supply less the 14,000 delivered in a high year"
+kind = "measured"
+
+[price_cut_in_home_use]
+value = 0.07
+low = 0.03
+high = 0.14
+high_eases = true
+unit = "share of home use"
+source = "Tucson Water home use after bills rose from 2010 to 2014 (weak pass). Range from a review of Clarke and others 2017"
+kind = "measured"
+
+[basins_todays_streets]
+value = 3400
+unit = "acres of basin"
+source = "Holds the first half inch of rain from today's 36,349 paved street acres, about 9 percent of them (Annual NLCD 2024)"
+kind = "assumed"
+
+# Climate
+
+[river_early_cut]
+value = 124000
+unit = "acre feet a year"
+source = "Federal cuts for 2027 and 2028, High Country News, November 2026. Same for wetter, middle and dry"
+kind = "measured"
+
+[river_sold_2027]
+value = 50000
+unit = "acre feet"
+source = "Water the city sold back to Lake Mead for 2027, High Country News, November 2026"
+kind = "measured"
+
+[river_wetter]
+value = 144191
+unit = "acre feet a year from 2029"
+source = "One Water 2100 plan, full right. Matching it to this climate is our assumption"
+kind = "assumed"
+
+[river_middle]
+value = 124000
+unit = "acre feet a year from 2029"
+source = "One Water 2100 plan. Matching it to this climate is our assumption"
+kind = "assumed"
+
+[river_dry]
+value = 72000
+unit = "acre feet a year from 2029"
+source = "One Water 2100 plan. Matching it to this climate is our assumption"
+kind = "assumed"
+
+[summer_rain_wetter]
+value = 14
+unit = "percent change by 2085"
+source = "LOCA2, medium emissions, 2071 to 2100 against 1985 to 2014, average of five models"
+kind = "measured"
+
+[winter_rain_wetter]
+value = 18
+unit = "percent change by 2085"
+source = "LOCA2, as for summer"
+kind = "measured"
+
+[summer_rain_middle]
+value = -7
+unit = "percent change by 2085"
+source = "LOCA2, medium emissions, 2071 to 2100 against 1985 to 2014, average of five models"
+kind = "measured"
+
+[winter_rain_middle]
+value = -11
+unit = "percent change by 2085"
+source = "LOCA2, as for summer"
+kind = "measured"
+
+[summer_rain_dry]
+value = -31
+unit = "percent change by 2085"
+source = "LOCA2, medium emissions, 2071 to 2100 against 1985 to 2014, average of five models"
+kind = "measured"
+
+[winter_rain_dry]
+value = -13
+unit = "percent change by 2085"
+source = "LOCA2, as for summer"
+kind = "measured"
+
+[summer_rain_drought]
+value = -5
+unit = "percent change"
+source = "PRISM, 2000 to 2009, Tucson's driest ten years, against 1985 to 2014. Used from 2041 to 2050 in the dry climate (assumed years)"
+kind = "measured"
+
+[winter_rain_drought]
+value = -32
+unit = "percent change"
+source = "PRISM, as for summer"
+kind = "measured"

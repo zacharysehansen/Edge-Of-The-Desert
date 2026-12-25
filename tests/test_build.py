@@ -1,0 +1,90 @@
+"""The build: one command, one SQLite file, and it stops on anything wrong."""
+
+import sqlite3
+
+import pytest
+
+from models.build import BuildError, build
+from models.choices import AmountError, Combination, load_amounts
+from models.totals import run
+
+TODAY = Combination("P-5", "none", "none", "today")
+
+
+def rows(path, sql):
+    con = sqlite3.connect(path)
+    try:
+        return con.execute(sql).fetchall()
+    finally:
+        con.close()
+
+
+def test_file_holds_every_year_and_matches_the_entry_point(tmp_path):
+    path = build(tmp_path / "eod.sqlite", [TODAY])
+    got = rows(path, "SELECT year, needed_low, needed_middle, needed_high, stored_middle "
+                     "FROM water ORDER BY year")
+    want = [(y.year, *y.water["needed"], y.water["stored"].middle) for y in run(TODAY)]
+    assert [r[0] for r in got] == list(range(2026, 2101))
+    assert got == want
+
+
+def test_repeated_combination_stops_the_build_and_leaves_no_file(tmp_path):
+    with pytest.raises(BuildError, match="repeated"):
+        build(tmp_path / "eod.sqlite", [TODAY, TODAY])
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_missing_year_stops_the_build_and_keeps_the_last_good_file(tmp_path):
+    path = build(tmp_path / "eod.sqlite", [TODAY])
+    before = path.read_bytes()
+    with pytest.raises(BuildError, match="missing"):
+        build(path, [TODAY], run=lambda c, a: run(c, a)[:-1])
+    assert path.read_bytes() == before
+    assert [p.name for p in tmp_path.iterdir()] == ["eod.sqlite"]
+
+
+def test_unknown_choice_is_refused():
+    with pytest.raises(ValueError, match="P-9"):
+        Combination("P-9", "none", "none", "today")
+
+
+def test_the_file_itself_refuses_bad_rows(tmp_path):
+    path = build(tmp_path / "eod.sqlite", [TODAY])
+    con = sqlite3.connect(path)
+    with pytest.raises(sqlite3.IntegrityError):
+        con.execute("INSERT INTO combinations VALUES "
+                    "('x', 'P-9', 'none', 'none', 'today', 'a', 'b', 'c', 'd')")
+    with pytest.raises(sqlite3.IntegrityError):
+        con.execute("INSERT INTO water SELECT * FROM water LIMIT 1")
+    con.close()
+
+
+def test_amounts_carry_unit_source_and_kind(tmp_path):
+    path = build(tmp_path / "eod.sqlite", [TODAY])
+    got = rows(path, "SELECT name, value, low, high, unit, source, kind FROM amounts")
+    assert len(got) == len(load_amounts())
+    for name, value, low, high, unit, source, kind in got:
+        assert low <= value <= high, name
+        assert unit and source, name
+        assert kind in ("measured", "assumed"), name
+
+
+def test_every_table_and_column_is_described(tmp_path):
+    path = build(tmp_path / "eod.sqlite", [TODAY])
+    about = dict(rows(path, "SELECT fact, detail FROM about"))
+    assert about["version"] and about["date built"]
+    for (table,) in rows(path, "SELECT name FROM sqlite_master WHERE type = 'table'"):
+        assert about[table]
+        for column in rows(path, f"PRAGMA table_info({table})"):
+            assert about[f"{table}.{column[1]}"]
+
+
+def test_a_broken_amounts_file_stops_with_a_clear_error(tmp_path):
+    bad = tmp_path / "amounts.toml"
+    bad.write_text('[people_today]\nvalue = 5\nlow = 6\nhigh = 7\n'
+                   'unit = "people"\nsource = "x"\nkind = "measured"\n')
+    with pytest.raises(AmountError, match="people_today"):
+        load_amounts(bad)
+    bad.write_text('[people_today]\nvalue = 5\nunit = "people"\nsource = ""\nkind = "measured"\n')
+    with pytest.raises(AmountError, match="source"):
+        load_amounts(bad)
