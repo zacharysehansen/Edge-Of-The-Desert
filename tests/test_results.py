@@ -30,7 +30,8 @@ def label(low, middle, high, rules=("fires_rain",), name="greenness", **more):
 @pytest.mark.parametrize(("numbers", "want"), [
     ((6, 8, 10), "up"), ((-10, -8, -6), "down"), ((-1, 8, 10), "leans up"), ((-10, -8, 1), "leans down"),
     ((3, 4, 4.9), "little change"),
-    ((3, 4.9, 6), "leans up"), ((-6, 0, 1), "leans down"), ((-6, 1, 6), "little change"), ((0, 0, 0), "not connected"),
+    ((3, 4.9, 6), "leans up"), ((-6, 0, 1), "leans down"),
+    ((-6, 1, 7), "leans up"), ((-7, 1, 6), "leans down"), ((0, 0, 0), "not connected"),
 ])
 def test_labels(numbers, want):
     assert label(*numbers).label == want
@@ -41,10 +42,19 @@ def test_no_number_without_evidence():
         assert (r.label, r.evidence, r.low, r.middle, r.high) == ("leans up", "direction only", None, None, None)
 
 
-def test_an_untested_part_gets_a_number_only_when_it_is_tiny():
-    assert (label(0.1, 0.3, 0.5, rules=()).label, label(0.1, 0.3, 0.5, rules=()).evidence) == (
-        "little change", "too small to matter")
-    assert label(0.1, 0.3, 2, rules=()).middle is None
+@pytest.mark.parametrize(("untested", "want"), [
+    (0.5, "little change"), (-2, "leans down"), (8, "leans up"), (0, "not connected")])
+def test_an_untested_part_alone_never_gets_a_number(untested, want):
+    r = label(0, 0, 0, untested=untested)
+    assert (r.label, r.middle) == (want, None)
+
+
+@pytest.mark.parametrize(("numbers", "untested", "want"), [
+    ((-4.5, -4, -3), -2, "leans down"),  # with it the middle passes the limit
+    ((-4.5, -4, -3), -0.2, "little change"), ((-8, -6, -5.5), 3, "leans down"), ((-8, -6, -5.5), -3, "down")])
+def test_an_untested_part_is_left_out_and_only_makes_the_label_lean(numbers, untested, want):
+    r = label(*numbers, untested=untested)
+    assert (r.label, r.low, r.middle, r.high) == (want, *numbers)
 
 
 def test_a_number_that_mostly_rests_on_a_guess_is_not_given():
@@ -249,13 +259,27 @@ def whole_area():
     ({"population": "P-1"}, 70_500 * 0.215 * -0.132),
     ({"population": "P-2"}, 26_000 * 0.215 * -0.25),
     ({"policy": "W-5"}, 3_400 * 0.75 * 0.447),
-    ({"economy": "E-5"}, 10_000 * (0.21 - 0.45) + 3_370 * (0.21 - 0.46)),
-    ({"population": "P-5"}, 2_000 * (0.215 - 0.131)),
+    ({"economy": "E-5"}, 10_000 * (0.21 - 0.45)),  # the farms only. No golf course was followed
 ])
 def test_greenness_worked_out_by_hand(choices, score):
     r = last(**choices)["greenness"]
     assert r.middle == pytest.approx(100 * score / whole_area(), abs=0.01)
     assert r.low < r.high
+
+
+def test_untested_land_gives_no_number_over_the_town():
+    # 3,370 acres of golf from 0.46 to 0.21 is 1.4 percent more, which takes the farms' 4.1 past the limit of 5
+    farms = last(economy="E-5")["greenness"]
+    assert (farms.label, "Golf" in farms.reason) == ("leans down", True)
+    for choices in ({"population": "P-5"}, {"policy": "W-2"}, {"policy": "W-4"}):
+        found = last(**choices)
+        assert {(found[n].label, found[n].middle) for n in ("greenness", "desert_birds")} == {("little change", None)}
+
+
+def test_the_most_that_basins_keep_out_of_the_washes_uses_the_high_end():
+    # P-3 has 380 acres of basins, at up to 4.16 acre feet each
+    assert last("P-2")["river_water"].low - last("P-3")["river_water"].low == pytest.approx(380 * 4.16)
+    assert "basin_soaking" in last("P-3")["river_water"].inputs
 
 
 def test_rain_hardly_moves_desert_birds():

@@ -15,9 +15,9 @@ from models.choices import Amount, Combination, Plan, load_amounts, plan
 from models.ground import with_levels
 from models.local import LocalResult, summarize_local
 from models.results import (
-    ADDS_UP,
     CHANGES_YEARS,
     LEVEL_ONLY,
+    NO_NUMBER,
     UNCERTAIN,
     Case,
     NearWells,
@@ -90,7 +90,7 @@ def run(combination: Combination, amounts: Mapping[str, Amount] | None = None) -
 
 def _not_yet(years: list[Year]) -> list[Year]:
     """A result is not connected only if nothing reaches it in any year. Before that nothing has changed yet."""
-    waiting = Result("little change", ADDS_UP, 0.0, 0.0, 0.0, "", "Nothing has changed yet.")
+    waiting = Result("little change", NO_NUMBER, None, None, None, "", "Nothing has changed yet.")
     reached = {name for y in years for name, r in y.results.items() if r.label != "not connected"}
     return [replace(y, results={name: waiting if r.label == "not connected" and name in reached else r
                                 for name, r in y.results.items()}) for y in years]

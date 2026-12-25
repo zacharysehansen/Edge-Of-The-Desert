@@ -257,9 +257,9 @@ def _about() -> dict[str, str]:
         "results.label": "up or down: the whole range is on one side of zero. leans up or leans down: the range runs both "
                          "ways, or there is no evidence for a number and only a physical reason. little change: the middle "
                          "is under " + ", ".join(f"{v:,} for {n}" for n, v in LITTLE_CHANGE.items()) + ". If the range "
-                         "passes that on one side only, it leans that way. not connected: nothing chosen reaches it.",
+                         "passes that, it leans to the longer side. not connected: nothing chosen reaches it.",
         "results.evidence": "The lowest grade of the rules behind the number: strong, likely, or too small to matter "
-                            "(the whole range is far under the limit for little change). adds "
+                            "(the whole range of the effect is under the limit for little change). adds "
                             "up water: no rule but bookkeeping. direction only: no evidence for a number.",
         "results.low": "Low end of the change. Empty where there is no evidence for a number.",
         "results.middle": "Middle of the change. Empty where there is no evidence for a number.",

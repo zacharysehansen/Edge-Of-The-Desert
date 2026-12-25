@@ -65,14 +65,14 @@ def test_new_business_land():
 
 
 def test_retired_farms_and_golf():
-    # 10,000 acres at 0.45 and 3,370 at 0.46 average 0.4525. Scrub is 0.21, industry 0.215 x 0.85 = 0.1828
+    # The number is for the farms, at 0.45. Scrub is 0.21, industry 0.215 x 0.85 = 0.1828
     scrub, industry = local(economy="E-5"), local(economy="E-4")
     place = "retired farms and golf"
     green = scrub[place, "greenness"].result
-    assert green.middle == pytest.approx(-53.6, abs=0.1)
-    # farms that closed near Tucson and Phoenix were at 0.242: 0.21 over 0.297 is 29 percent less
-    assert (green.label, green.high) == ("down", pytest.approx(-29.3, abs=0.1))
-    assert middle(industry, place, "greenness") == pytest.approx(-59.6, abs=0.1)
+    assert green.middle == pytest.approx(-53.3, abs=0.1)
+    # farms that closed near Tucson and Phoenix were at 0.242: 0.21 over 0.242 is 13 percent less
+    assert (green.label, green.high) == ("down", pytest.approx(-13.2, abs=0.1))
+    assert middle(industry, place, "greenness") == pytest.approx(-59.4, abs=0.1)
     # No closed farm's birds were followed
     assert (scrub[place, "desert_birds"].result.label, middle(scrub, place, "desert_birds")) == ("leans up", None)
     assert (industry[place, "desert_birds"].result.label, middle(industry, place, "desert_birds")) == ("leans down", None)
@@ -113,7 +113,7 @@ def test_the_file_holds_the_local_results(tmp_path):
     want = sorted((y.year, q.place, q.name, q.acres, q.result.label, q.result.evidence, q.result.low, q.result.middle,
                    q.result.high, q.result.inputs, q.result.reason) for y in run(c) for q in y.local)
     assert got == want
-    assert len(got) == 75 * 6
+    assert len(got) == 75 * 7  # homes and basins each have greenness and birds, and the river has three
 
 
 def test_a_missing_local_year_stops_the_build(tmp_path):

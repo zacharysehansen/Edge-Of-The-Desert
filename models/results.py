@@ -68,8 +68,8 @@ GROUNDWATER = ("From how the state's model of the Tucson basin answers changes i
                "rain basins.")
 WELLS_RUN_SHORT = (" In that model the city's wells deliver only about half of any extra pumping, so the rest is taken "
                    "from Avra Valley.")
-GREEN = ("Over today's town, the desert that any choice builds on and the farms that retire. From rain, building, "
-         "farms, golf, rain basins, watering and the strip along the river releases. Heat is not in it.")
+GREEN = ("Over today's town, the desert that any choice builds on and the farms that retire. From rain, building, closed "
+         "farms and rain basins. Heat is not in it.")
 BIRDS = "Desert species at a typical spot, from paving, greenness and rain. Mammals and reptiles are not in it."
 FIRE = "From the rain of the winter and the summer before. Heat is not in it."
 FIRE_LAND = (" New homes and business on the edge of town, and farms left open, lean fires up: people start most fires, and "
@@ -77,7 +77,12 @@ FIRE_LAND = (" New homes and business on the edge of town, and farms left open, 
              "in a number.")
 LARGE_FIRES = ("From heat alone. The range covers the rule and not the differences between climate models. Rain, plants "
                "and firefighting are not in it.")
-UNTESTED_SMALL = " No test backs this number. It is given because the whole range is far under the limit for little change."
+UNTESTED = {
+    "greenness": " Golf courses that close, new green space, releases and less watering are not in the number, because no "
+                 "test backs them. Where they would change the label it only leans.",
+    "desert_birds": " Birds on closed farms and golf courses, on new green space and along releases are not in the number, "
+                    "because none were followed. Where they would change the label it only leans.",
+}
 NOT_REACHED = {
     "cap_used": "Nothing chosen changes how much water the town needs or can take.",
     "stored": "Nothing chosen changes how much water is stored.",
@@ -170,55 +175,76 @@ class Spread(NamedTuple):
     moves: Mapping[str, float]
 
 
-def summarize(middle: Case, moved: Moved, assumed: Collection[str]) -> dict[str, Result]:
-    """The results of one year.
+def summarize(middle: Case, moved: Moved, assumed: Collection[str], base: Case | None = None,
+              base_moved: Moved | None = None) -> dict[str, Result]:
+    """The results of one year, against today or against the same year of another town, the base.
 
     Middle is the middle case. Moved holds it with one uncertain amount at a time at its low and its high value, which
     gives the ranges. Assumed names the amounts that no record measured.
     """
-    def result(name: str, rule: Rule, uncertain: Sequence[str], rules: Sequence[str], reason: str, **more) -> Result:
-        return make_result(name, rules, spread(rule, middle, moved, uncertain), reason, assumed, **more)
+    def result(name: str, rule: Rule, uncertain: Sequence[str], rules: Sequence[str], reason: str,
+               untested: Rule | None = None, **more) -> Result:
+        part = untested(middle) - (untested(base) if base else 0) if untested else 0.0
+        return make_result(name, rules, spread(rule, middle, moved, uncertain, base, base_moved), reason, assumed,
+                           untested=part, **more)
 
-    rain = bool(middle.summer_rain or middle.winter_rain)
-    return {
-        "cap_used": result("cap_used", lambda c: c.cap_used, UNCERTAIN_SUPPLY, [], SUPPLY, adds_up=True),
-        "stored": result("stored", lambda c: c.stored, UNCERTAIN_SUPPLY, [], SUPPLY, adds_up=True),
-        "shortage": result("shortage", lambda c: c.shortage, UNCERTAIN_SUPPLY, [], SUPPLY, adds_up=True),
+    def rain_of(c: Case | None) -> tuple[float, float]:
+        return (c.summer_rain, c.winter_rain) if c else (0, 0)
+
+    rain = rain_of(middle) != rain_of(base)
+    green = [r for r in _green_rules(middle) if not base or r not in _green_rules(base)]
+    kept = _kept_by_basins(middle, moved) - (_kept_by_basins(base, base_moved or {}) if base else 0)
+    supply = {name: result(name, rule, UNCERTAIN_SUPPLY, [], SUPPLY, adds_up=True) for name, rule in SUPPLY_RULES.items()}
+    return supply | {
         "groundwater": result("groundwater", lambda c: c.level, UNCERTAIN_GROUND,
                               ["groundwater_urban"] + ["recharge_rain"] * rain,
                               GROUNDWATER + WELLS_RUN_SHORT * (middle.near_wells.pumped_less < 0)),
         "river_water": result("river_water", river_water, UNCERTAIN_RIVER, ["storm_water"] * rain,
-                              RIVER + RIVER_BASINS * (middle.basin_acres > 0), adds_up=True,
-                              left_out=-_kept_by_basins(middle)),
-        "greenness": result("greenness", _greenness, UNCERTAIN_GREEN, _green_rules(middle), GREEN),
+                              RIVER + RIVER_BASINS * (kept > 0), adds_up=True, left_out=-kept),
+        "greenness": result("greenness", _greenness, UNCERTAIN_GREEN, green, GREEN, _untested_greenness),
         "desert_birds": result("desert_birds", _desert_birds, UNCERTAIN_BIRDS,
-                               ["birds_paving"] + ["birds_rain"] * rain + _green_rules(middle), BIRDS),
-        "wildfire": _wildfire(middle),
-        "large_fires": make_result("large_fires", ["large_fires"], Spread(middle.large_fires, {}), LARGE_FIRES, assumed),
+                               ["birds_paving", *green] + ["birds_rain"] * rain, BIRDS, _untested_birds),
+        "wildfire": _wildfire(middle, base),
+        "large_fires": make_result("large_fires", ["large_fires"], Spread(
+            NOTHING if base and base.large_fires == middle.large_fires else middle.large_fires, {}), LARGE_FIRES, assumed),
     }
 
 
+SUPPLY_RULES: dict[str, Rule] = {"cap_used": lambda c: c.cap_used, "stored": lambda c: c.stored,
+                                 "shortage": lambda c: c.shortage}
+
+
 def make_result(name: str, rules: Sequence[str], found: Spread, reason: str, assumed: Collection[str],
-                adds_up: bool = False, left_out: float = 0.0) -> Result:
+                adds_up: bool = False, left_out: float = 0.0, untested: float = 0.0) -> Result:
     """The label, and the numbers where there is evidence for them. See DESIGN_NOTES.md, how a label is given.
 
-    left_out is a part whose size is not known, at the most it could be. It widens the range.
+    left_out is a part whose size is not known, at the most it could be. It widens the range. untested is our best guess
+    of the parts that no test backs. They are never in the number, and the label only leans where they would change it.
     """
     r, limit = found.range, LITTLE_CHANGE[name]
-    if not (any(r) or left_out):
+    if not (any(r) or left_out or untested):
         return Result("not connected", NO_NUMBER, None, None, None, "", NOT_REACHED.get(name, reason))
     inputs = {n: size for n, size in found.moves.items() if size and n in assumed}
-    named = ", ".join(sorted(inputs))
-    if not (rules or adds_up) and max(abs(r.low), abs(r.high)) < limit / 3:
-        return Result("little change", "too small to matter", *r, named, reason + UNTESTED_SMALL)
+    named = ", ".join(sorted({*inputs, *(["basin_soaking"] if left_out else [])}))
+    if untested:
+        reason += UNTESTED.get(name, "")
+        if not any(r):
+            if abs(untested) < limit / 3:
+                return Result("little change", NO_NUMBER, None, None, None, named, reason)
+            return lean(untested, reason, named)
     grades = [grade(rule) for rule in rules]
     unknown = abs(left_out) + (0.0 if adds_up else math.hypot(*inputs.values()))
     if "not supported" in grades or not (rules or adds_up) or (unknown > limit and unknown >= abs(r.middle)):
-        return lean(r.middle + left_out, reason, named)
+        middle = r.middle + left_out + untested
+        return lean(middle if abs(middle) >= limit else r.low + r.high + left_out + untested, reason, named)
     r = Range(r.low + min(0.0, left_out), r.middle, r.high + max(0.0, left_out))
-    evidence = ADDS_UP if adds_up else max(
+    evidence = ADDS_UP if not rules else max(
         [g for g in grades if g != "too small to matter"] or ["too small to matter"], key=OUTCOMES.index)
-    return Result(_label(r, limit), evidence, *r, named, reason)
+    label, whole = _label(r, limit), _label(Range(*(v + untested for v in r)), limit)
+    if whole != label:
+        way = r.middle + untested
+        label = whole if whole.startswith("leans") else "leans up" if way > 0 else "leans down"
+    return Result(label, evidence, *r, named, reason)
 
 
 def lean(way: float, reason: str, inputs: str = "") -> Result:
@@ -229,10 +255,11 @@ def lean(way: float, reason: str, inputs: str = "") -> Result:
 
 
 def _label(r: Range, limit: float) -> str:
-    """A middle under the limit is little change, unless the range passes the limit on one side only."""
+    """A middle under the limit is little change, unless the range passes the limit. Then it leans to the longer side."""
     if abs(r.middle) < limit:
-        up, down = r.high >= limit, r.low <= -limit
-        return "little change" if up == down else "leans up" if up else "leans down"
+        if r.high < limit and r.low > -limit:
+            return "little change"
+        return "leans up" if r.high > -r.low else "leans down"
     way = "up" if r.middle > 0 else "down"
     return way if r.low > 0 or r.high < 0 else f"leans {way}"
 
@@ -259,14 +286,21 @@ def spread(rule: Rule, middle: Case, moved: Moved, names: Sequence[str],
     return Spread(Range(value - math.sqrt(down), value, value + math.sqrt(up)), moves)
 
 
-def _wildfire(c: Case) -> Result:
+def new_edge(c: Case) -> float:
+    """Acres of desert built on, and of farms left open. Both are land on the edge of town that could burn more."""
+    return sum(acres for acres, _ in c.built_on_desert) + c.farm_acres[0] - c.farm_acres[1]
+
+
+def _wildfire(c: Case, base: Case | None = None) -> Result:
     """Rain has a tested rule. Building on the edge of town and farms left open have only a direction, up."""
-    edge = sum(acres for acres, _ in c.built_on_desert) + c.farm_acres[0] - c.farm_acres[1]
-    rain = make_result("wildfire", ["fires_rain"], Spread(_fires(c.winter_rain, c.summer_rain_before), {}), FIRE, ())
+    edge = new_edge(c) - (new_edge(base) if base else 0)
+    same_rain = base and (c.winter_rain, c.summer_rain_before) == (base.winter_rain, base.summer_rain_before)
+    fires = NOTHING if same_rain else _fires(c.winter_rain, c.summer_rain_before)
+    rain = make_result("wildfire", ["fires_rain"], Spread(fires, {}), FIRE, ())
     if not edge:
         return rain
     if rain.label in ("not connected", "little change"):
-        return lean(1, FIRE + FIRE_LAND)
+        return lean(edge, FIRE + FIRE_LAND)
     label = "leans down" if rain.label == "down" else rain.label
     return replace(rain, label=label, reason=FIRE + FIRE_LAND)
 
@@ -283,9 +317,10 @@ def wastewater(c: Case) -> float:
     return treated * a["wastewater_to_river"] - c.recycled_water_taken
 
 
-def _kept_by_basins(c: Case) -> float:
+def _kept_by_basins(c: Case, moved: Moved) -> float:
     """The most storm water that rain basins could keep out of the washes, acre feet a year."""
-    return c.basin_acres * c.amounts["basin_soaking"]
+    most = moved["basin_soaking"][1] if "basin_soaking" in moved else c
+    return c.basin_acres * most.amounts["basin_soaking"]
 
 
 def _storm_water(c: Case) -> float:
@@ -322,14 +357,27 @@ def rain_on_greenness(c: Case) -> tuple[float, float]:
     return town, desert
 
 
-def _greenness(c: Case) -> float:
-    """Percent change in the average greenness of the fixed area."""
+def _greenness_today(a: Mapping[str, float]) -> float:
+    """Greenness score x acres over the fixed area."""
+    return (a["town_acres"] * a["green_town"] + _new_land_outside_town(a) * a["green_desert"]
+            + a["farm_acres_retired"] * a["green_farm"])
+
+
+def _closed(c: Case, land: tuple[float, float], before: float) -> float:
+    """Greenness score x acres gained where farms or golf courses close and industry or desert plants follow."""
+    a = c.amounts
+    town_rain, desert_rain = rain_on_greenness(c)
+    closed, built = land
+    industry = a["green_desert"] * (1 + a["green_building_business"]) * (1 + town_rain)
+    return built * industry + (closed - built) * a["green_old_farm"] * (1 + desert_rain) - closed * before
+
+
+def _greenness_without_farms(c: Case) -> float:
+    """Percent change in the average greenness of the fixed area, from rain, building and rain basins."""
     a = c.amounts
     town_rain, desert_rain = rain_on_greenness(c)
     desert = a["green_desert"]
     outside = _new_land_outside_town(a)
-    today = a["town_acres"] * a["green_town"] + outside * desert + a["farm_acres_retired"] * a["green_farm"]
-
     built = sum(acres for acres, _ in c.built_on_desert)
     lost_to_building = sum(acres * desert * effect for acres, effect in c.built_on_desert)
     # New land fills inside and outside town alike, and built land follows rain as the town does.
@@ -337,29 +385,26 @@ def _greenness(c: Case) -> float:
     change = lost_to_building + a["town_acres"] * a["green_town"] * town_rain
     change += (outside - built * outside_share) * desert * desert_rain
     change += (built * desert + lost_to_building) * outside_share * town_rain
-
-    industry = desert * (1 + a["green_building_business"]) * (1 + town_rain)
-    scrub = a["green_old_farm"] * (1 + desert_rain)
-    for (retired, rebuilt), before in ((c.farm_acres, a["green_farm"]), (c.golf_acres, a["green_golf"])):
-        change += rebuilt * industry + (retired - rebuilt) * scrub - retired * before
     change += c.basin_acres * a["basin_plants"] * a["green_full_cover"]
-    # Desert plants in place of pavement
-    change += c.green_space_acres * (desert * (1 + desert_rain) - a["green_paved"])
-    if c.release_added:
-        change += a["release_strip_acres"] * a["release_greening"]
+    return 100 * change / _greenness_today(a)
+
+
+def _greenness(c: Case) -> float:
+    """The same with the farms that close, which have their own test."""
+    return _greenness_without_farms(c) + 100 * _closed(
+        c, c.farm_acres, c.amounts["green_farm"]) / _greenness_today(c.amounts)
+
+
+def _untested_greenness(c: Case) -> float:
+    """Golf courses that close, new green space, the strip along the river releases, and less watering."""
+    a = c.amounts
+    change = _closed(c, c.golf_acres, a["green_golf"])
+    change += c.green_space_acres * (a["green_desert"] * (1 + rain_on_greenness(c)[1]) - a["green_paved"])
+    change += a["release_strip_acres"] * a["release_greening"] * bool(c.release_added)
     # A higher price cuts watering, which counts as that much less rain on the town.
     less_rain = c.water_saved_by_price / (a["town_acres"] * a["town_rain_feet"])
     change -= less_rain * (a["green_rain_town_summer"] + a["green_rain_town_winter"]) * a["town_acres"] * a["green_town"]
-    return 100 * change / today
-
-
-def _paving_on_birds(c: Case) -> float:
-    """Share of species gained over the fixed area."""
-    a = c.amounts
-    lost = a["birds_lost_to_paving"]
-    area = a["town_acres"] + _new_land_outside_town(a) + a["farm_acres_retired"]
-    change = sum(acres * ((1 - lost) ** (paving / 10) - 1) for acres, paving in c.paved)
-    return (change + c.green_space_acres * (1 - (1 - lost) ** 10)) / area
+    return 100 * change / _greenness_today(a)
 
 
 def rain_on_birds(c: Case) -> float:
@@ -367,10 +412,28 @@ def rain_on_birds(c: Case) -> float:
     return (c.summer_rain + c.winter_rain) / 2 * c.amounts["birds_rain"] / 100
 
 
-def _desert_birds(c: Case) -> float:
+def _birds(c: Case, paved: Sequence[tuple[float, float]], greener: float) -> float:
+    """Percent change in species over the fixed area, from acres paved by a percent, and percent more greenness."""
     a = c.amounts
-    greener = _greenness(c) / 100 * a["green_town"] / 0.1 * a["birds_greenness"]
-    return 100 * ((1 + _paving_on_birds(c)) * (1 + rain_on_birds(c)) * (1 + greener) - 1)
+    area = a["town_acres"] + _new_land_outside_town(a) + a["farm_acres_retired"]
+    lost = sum(acres * ((1 - a["birds_lost_to_paving"]) ** (paving / 10) - 1) for acres, paving in paved) / area
+    score = greener / 100 * a["green_town"] / 0.1 * a["birds_greenness"]
+    return 100 * ((1 + lost) * (1 + rain_on_birds(c)) * (1 + score) - 1)
+
+
+def _paved_desert(c: Case) -> list[tuple[float, float]]:
+    return [(acres, paving) for (acres, _), (_, paving) in zip(c.built_on_desert, c.paved, strict=True)]
+
+
+def _desert_birds(c: Case) -> float:
+    return _birds(c, _paved_desert(c), _greenness_without_farms(c))
+
+
+def _untested_birds(c: Case) -> float:
+    """What closed farms and golf, new green space, releases and less watering would add."""
+    # Taking up pavement gains what paving it would lose
+    everything = [*c.paved, (-c.green_space_acres, 100)]
+    return _birds(c, everything, _greenness(c) + _untested_greenness(c)) - _desert_birds(c)
 
 
 @lru_cache

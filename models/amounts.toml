@@ -14,7 +14,7 @@ kind = "assumed"
 [home_use]
 value = 74
 unit = "gallons per person per day"
-source = "Tucson Water conservation report, fiscal year 2023 to 2024. Held to 2100 (assumption)"
+source = "Tucson Water conservation report, fiscal year 2023 to 2024. Held to 2100, see use_cut_by_2100"
 kind = "measured"
 
 [use_cut_by_2100]
@@ -243,7 +243,7 @@ kind = "choice"
 [river_early_cut]
 value = 124000
 unit = "acre feet a year"
-source = "Federal cuts for 2027 and 2028, High Country News, November 2026. Same for wetter, middle and dry"
+source = "Federal cuts for 2027 and 2028, High Country News, November 2026. Used at every river setting but 144,000"
 kind = "measured"
 
 [river_sold_2027]
@@ -297,13 +297,13 @@ kind = "choice"
 [drought_first_year]
 value = 2041
 unit = "year"
-source = "Our assumption, dry climate only"
+source = "We set it, dry climate only"
 kind = "choice"
 
 [drought_last_year]
 value = 2050
 unit = "year"
-source = "Our assumption, dry climate only"
+source = "We set it, dry climate only"
 kind = "choice"
 
 [wastewater_share]

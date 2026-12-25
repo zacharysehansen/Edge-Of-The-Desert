@@ -48,10 +48,13 @@ def test_no_basins_changes_greenness_and_the_birds_and_groundwater_that_follow(n
     assert bare.results["greenness"].middle < usual.results["greenness"].middle
     assert bare.results["groundwater"].middle < usual.results["groundwater"].middle
     # Desert birds follow greenness, and only that: -3.6 percent of species for each 0.1
+    assert bare.water == usual.water
+    if choices[1] == "E-4":  # without basins only untested land is left, so the birds have no number
+        assert bare.results["desert_birds"].middle is None
+        return
     greener = usual.results["greenness"].middle - bare.results["greenness"].middle
     birds = usual.results["desert_birds"].middle - bare.results["desert_birds"].middle
     assert birds == pytest.approx(greener * 0.199 / 0.1 * -0.036, rel=0.1)
-    assert bare.water == usual.water
 
 
 def test_extra_runs_sit_in_their_own_tables(tmp_path):

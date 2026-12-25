@@ -18,6 +18,7 @@ from models.results import (
     Moved,
     Result,
     Rule,
+    _closed,
     lean,
     make_result,
     rain_on_birds,
@@ -44,8 +45,9 @@ GREEN_SPACE = ("Desert plants are greener than pavement. How much is not tested:
                "taken up.")
 GREEN_SPACE_BIRDS = ("Less pavement means more desert species, by the rule for paving. Land that goes from all paved to "
                      "none is far outside what that rule was tested on.")
-FARMS = (SAME_LAND + " Closed farms ended as green as the desert beside them. Closed golf courses are taken to do the "
-         "same, which was not tested.")
+FARMS = (SAME_LAND + " The number is for the farms: closed ones ended as green as the desert beside them. Golf courses "
+         "should do the same, but none were tested.")
+BASIN_BIRDS = "Basins hold more plants, for food and cover. No basin's birds were counted."
 FARM_BIRDS_OPEN = "Desert plants come back where crops and turf were. No closed farm's birds were followed."
 FARM_BIRDS_BUILT = "Industry paves most of this land. No farm's birds were followed as it was built on."
 BASINS = "Only the ground inside the basins, against the town's average today."
@@ -97,6 +99,7 @@ def summarize_local(middle: Case, moved: Moved, assumed: Collection[str]) -> lis
         add_lean(place, "desert_birds", retired, -1 if built else 1, FARM_BIRDS_BUILT if built else FARM_BIRDS_OPEN)
     if middle.basin_acres:
         add("rain basins", "greenness", middle.basin_acres, _basins, UNCERTAIN_GREEN, ["basins", *town_rain], BASINS)
+        add_lean("rain basins", "desert_birds", middle.basin_acres, 1, BASIN_BIRDS)
     if middle.release_added:
         place, strip, added = "downtown river", middle.amounts["release_strip_acres"], middle.release_added
         found.append(LocalResult(place, "river_water", strip, Result("up", ADDS_UP, added, added, added, "", RELEASED)))
@@ -124,13 +127,8 @@ def _built_birds(i: int, c: Case) -> float:
 
 
 def _retired(c: Case) -> float:
-    a = c.amounts
-    town_rain, desert_rain = rain_on_greenness(c)
-    acres, built = c.farm_acres[0] + c.golf_acres[0], c.farm_acres[1] + c.golf_acres[1]
-    before = (c.farm_acres[0] * a["green_farm"] + c.golf_acres[0] * a["green_golf"]) / acres
-    industry = a["green_desert"] * (1 + a["green_building_business"]) * (1 + town_rain)
-    after = built / acres * industry + (1 - built / acres) * a["green_old_farm"] * (1 + desert_rain)
-    return 100 * (after / before - 1)
+    before = c.amounts["green_farm"]
+    return 100 * _closed(c, c.farm_acres, before) / (c.farm_acres[0] * before)
 
 
 def _basins(c: Case) -> float:
