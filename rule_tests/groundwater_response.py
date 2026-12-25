@@ -1,8 +1,8 @@
-"""How far does the water table near the city's wells move when one flow changes? From ADWR's Tucson model.
+"""How far does the water table under the city move when one flow changes? From ADWR's Tucson model.
 
 Pumping and recharge stay as in 2024 for 75 years, then one flow is changed at a time. The answer is the difference
-between the two runs, in feet, averaged over the model's squares within 1 mile of a city well. WORKDIR is the folder
-that rule_tests.groundwater_rerun made, OUTDIR a new one.
+between the two runs, in feet, averaged over the model's squares in the Tucson urban area that are more than 2 miles
+from the Santa Cruz and Rillito rivers. WORKDIR is the folder rule_tests.groundwater_rerun made, OUTDIR a new one.
     python -m rule_tests.groundwater_response WORKDIR OUTDIR                 each flow on its own
     python -m rule_tests.groundwater_response WORKDIR OUTDIR combinations    whole combinations, against our rule
 """
@@ -50,9 +50,16 @@ def square(lon: float, lat: float) -> tuple[int, int]:
     return int(r[0]), int(c[0])
 
 
+def middles() -> tuple[np.ndarray, np.ndarray]:
+    """Longitude and latitude of the middle of every square of the model."""
+    import pyproj
+    back = pyproj.Transformer.from_crs("+proj=utm +zone=12 +ellps=GRS80 +units=us-ft", "EPSG:4326", always_xy=True)
+    r, c = np.mgrid[0:130, 0:100]
+    return back.transform(1488661.47638 + (c + .5) * 2640, 11494611.8537 + (129 - r + .5) * 2640)
+
+
 def urban_area() -> np.ndarray:
     """The model's squares whose middle is in the Tucson urban area of the 2020 Census."""
-    import pyproj
     import shapely
     from osgeo import ogr
     ogr.UseExceptions()
@@ -61,10 +68,15 @@ def urban_area() -> np.ndarray:
              if f.GetField("NAME20") == "Tucson, AZ"]
     if len(found) != 1:
         raise ValueError("the Tucson urban area was not found")
-    back = pyproj.Transformer.from_crs("+proj=utm +zone=12 +ellps=GRS80 +units=us-ft", "EPSG:4326", always_xy=True)
-    r, c = np.mgrid[0:130, 0:100]
-    lon, lat = back.transform(1488661.47638 + (c + .5) * 2640, 11494611.8537 + (129 - r + .5) * 2640)
-    return shapely.contains_xy(found[0], lon, lat)
+    return shapely.contains_xy(found[0], *middles())
+
+
+def away_from_the_river() -> np.ndarray:
+    """The urban squares more than 2 miles from the Santa Cruz and Rillito rivers."""
+    from rule_tests.groundwater_direction import river_miles
+    lon, lat = middles()
+    miles = river_miles(pd.DataFrame({"lon": lon.ravel(), "lat": lat.ravel()})).reshape(lon.shape)
+    return urban_area() & (miles > 2)
 
 
 def changes(active: np.ndarray, rech: np.ndarray, wet: np.ndarray) -> tuple[dict, np.ndarray]:
@@ -87,8 +99,7 @@ def changes(active: np.ndarray, rech: np.ndarray, wet: np.ndarray) -> tuple[dict
     print(f"city wells {len(city)}, in the state model's area {inside.sum()}, with "
           f"{city.pumped_af_since_2007[inside].sum() / city.pumped_af_since_2007.sum():.0%} of the pumping")
     share = (city.pumped_af_since_2007 * inside / city.pumped_af_since_2007[inside].sum()).to_numpy()
-    rows, cols = np.mgrid[0:active.shape[0], 0:active.shape[1]]
-    near = active & (np.min([np.hypot(rows - i, cols - j) for i, j in zip(r[inside], c[inside], strict=True)], 0) * .5 <= 1)
+    near = active & away_from_the_river()
 
     def at_city(af: float) -> list:
         return [(layer(i, j), i, j, af * w) for i, j, w in zip(r, c, share, strict=True) if w > 0]
@@ -116,7 +127,7 @@ def changes(active: np.ndarray, rech: np.ndarray, wet: np.ndarray) -> tuple[dict
     not_rain = below_plants | np.any(
         [box(b) for b in (CAVSARP, SAVSARP, PIMA_MINE, *OTHER_STORAGE, SX_FARM, SX_PROJECT)], 0)
     natural = np.where(not_rain, 0, rech)
-    print("recharge that follows rain", round(natural.sum()), "acre feet a year, near the city wells",
+    print("recharge that follows rain", round(natural.sum()), "acre feet a year, under the city away from the river",
           round(natural[near].sum()))
     none = np.zeros(active.shape)
     mine, plants = spread_over(box(PIMA_MINE), 10_000), spread_over(below_plants, 10_000)
@@ -173,9 +184,10 @@ def write(work: Path, out: Path):
 
 UNITS = {"city wells": "city wells less", "wastewater near": "wastewater, whole reach",
          "wastewater far": "wastewater, far end"}
-CHECKS = (("P-1", "none", "none", "today"), ("P-5", "E-5", "none", "today"), ("P-5", "none", "none", "dry"),
-          ("P-1", "E-4", "W-4", "middle"), ("P-4", "E-2", "W-2", "wetter"), ("none", "none", "W-1", "today"),
-          ("P-5", "none", "W-5", "today"))
+CHECKS = (("P-1", "none", "none", "today", "144"), ("today", "E-5", "none", "today", "144"),
+          ("today", "none", "none", "dry", "144"), ("today", "none", "none", "today", "22"),
+          ("P-1", "E-4", "W-4", "dry", "72"), ("P-4", "E-2", "W-2", "wetter", "124"),
+          ("none", "none", "W-1", "today", "144"), ("today", "none", "W-5", "today", "144"))
 
 
 def combination_runs(work: Path, out: Path) -> None:
@@ -228,7 +240,7 @@ def combination_runs(work: Path, out: Path) -> None:
     show = [9, 24, 49, 74]
     for choices, level in zip(CHECKS, levels[1:], strict=True):
         whole = level - levels[0]
-        print(f"{'/'.join(choices):24} years 10, 25, 50, 75: whole model {whole[show].round(1)}, our rule "
+        print(f"{'/'.join(choices):28} years 10, 25, 50, 75: whole model {whole[show].round(1)}, our rule "
               f"{want[choices][show].round(1)}, largest gap {np.abs(whole - want[choices]).max():.1f} ft")
 
 
@@ -269,7 +281,7 @@ def main(work: Path, out: Path) -> None:
     with ThreadPoolExecutor(AT_ONCE) as pool:
         done = {name: (level, whole, taken) for name, level, whole, taken in pool.map(solve, runs)}
     base = done["same"][0]
-    print("squares within a mile of city wells", int(near.sum()))
+    print("urban squares more than 2 miles from the river", int(near.sum()))
     print("held at 2024, feet since the first year, by year 10, 25, 50, 75:",
           [round(float(base[n - 1] - base[0]), 1) for n in (10, 25, 50, 75)])
     answers = {}

@@ -1,6 +1,7 @@
 """The build: one command, one SQLite file, and it stops on anything wrong."""
 
 import sqlite3
+from dataclasses import replace
 
 import pytest
 
@@ -8,7 +9,7 @@ from models.build import BuildError, build
 from models.choices import AmountError, Combination, load_amounts
 from models.totals import run
 
-TODAY = Combination("P-5", "none", "none", "today")
+TODAY = Combination("today", "none", "none", "today")
 
 
 def rows(path, sql):
@@ -53,10 +54,21 @@ def test_the_file_itself_refuses_bad_rows(tmp_path):
     con = sqlite3.connect(path)
     with pytest.raises(sqlite3.IntegrityError):
         con.execute("INSERT INTO combinations VALUES "
-                    "('x', 'P-9', 'none', 'none', 'today', 'a', 'b', 'c', 'd')")
+                    "('x', 'P-9', 'none', 'none', 'today', '144', 'a', 'b', 'c', 'd', 'e')")
     with pytest.raises(sqlite3.IntegrityError):
         con.execute("INSERT INTO water SELECT * FROM water LIMIT 1")
     con.close()
+
+
+@pytest.mark.parametrize("damage", [{"low": 9e9}, {"label": "unclear"}, {"middle": None}, {"evidence": "direction only"}])
+def test_a_bad_result_stops_the_build(tmp_path, damage):
+    def broken(c, a):
+        years = run(c, a)
+        years[-1].results["stored"] = replace(years[-1].results["stored"], **damage)
+        return years
+    with pytest.raises(BuildError, match="refused a row"):
+        build(tmp_path / "eod.sqlite", [TODAY], run=broken)
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_amounts_carry_unit_source_and_kind(tmp_path):
@@ -66,7 +78,8 @@ def test_amounts_carry_unit_source_and_kind(tmp_path):
     for name, value, low, high, unit, source, kind in got:
         assert low <= value <= high, name
         assert unit and source, name
-        assert kind in ("measured", "assumed"), name
+        assert kind in ("measured", "assumed", "choice"), name
+        assert kind != "assumed" or low < high, name
 
 
 def test_every_table_and_column_is_described(tmp_path):
@@ -111,5 +124,8 @@ def test_a_malformed_amount_is_named_in_the_error(tmp_path, line):
 
 def test_the_full_build_has_exactly_the_expected_rows(tmp_path):
     path = build(tmp_path / "eod.sqlite")
-    assert rows(path, "SELECT count(*) FROM combinations") == [(864,)]
-    assert rows(path, "SELECT count(*), count(DISTINCT combination || year) FROM water") == [(64_800, 64_800)]
+    assert rows(path, "SELECT count(*) FROM combinations") == [(3_024,)]
+    assert rows(path, "SELECT count(*), count(DISTINCT combination || year) FROM water") == [(226_800, 226_800)]
+    assert rows(path, "SELECT count(*) FROM results") == [(226_800 * 9,)]
+    assert rows(path, "SELECT count(*) FROM results WHERE label NOT IN "
+                      "('up', 'down', 'leans up', 'leans down', 'little change', 'not connected')") == [(0,)]

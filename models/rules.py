@@ -8,7 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 
 TESTS_FILE = Path(__file__).with_name("tests.toml")
-OUTCOMES = ("strong", "likely", "not supported")  # best first
+OUTCOMES = ("strong", "likely", "too small to matter", "not supported")  # best first
 
 
 @dataclass(frozen=True)

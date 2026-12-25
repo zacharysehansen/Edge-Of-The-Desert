@@ -13,10 +13,11 @@ from typing import Any
 AMOUNTS_FILE = Path(__file__).with_name("amounts.toml")
 RAIN_PATH_FILE = Path(__file__).with_name("rain_path.json")
 LARGE_FIRES_FILE = Path(__file__).with_name("large_fires.json")
-KINDS = ("measured", "assumed")
+KINDS = ("measured", "assumed", "choice")
 
 POPULATION = {
-    "none": "Ordinary growth",
+    "today": "Today's town, nothing changed",
+    "none": "Ordinary growth, 185,000 more people",
     "P-1": "500,000 more people, spread out",
     "P-2": "500,000 more people, compact",
     "P-3": "500,000 more people, compact with rain basins",
@@ -42,8 +43,13 @@ POLICY = {
 CLIMATE = {
     "today": "Today's climate",
     "wetter": "Wetter",
-    "middle": "Middle",
     "dry": "Dry",
+}
+RIVER = {
+    "144": "144,000 acre feet of Colorado River water a year",
+    "124": "124,000 acre feet of Colorado River water a year",
+    "72": "72,000 acre feet of Colorado River water a year",
+    "22": "22,000 acre feet of Colorado River water a year",
 }
 
 
@@ -69,11 +75,12 @@ class Combination:
     economy: str
     policy: str
     climate: str
+    river: str = "144"
 
     def __post_init__(self):
         for choice, known in zip(
-            (self.population, self.economy, self.policy, self.climate),
-            (POPULATION, ECONOMY, POLICY, CLIMATE),
+            (self.population, self.economy, self.policy, self.climate, self.river),
+            (POPULATION, ECONOMY, POLICY, CLIMATE, RIVER),
             strict=True,
         ):
             if choice not in known:
@@ -81,12 +88,12 @@ class Combination:
 
     @property
     def id(self) -> str:
-        return "/".join((self.population, self.economy, self.policy, self.climate))
+        return "/".join((self.population, self.economy, self.policy, self.climate, self.river))
 
     @property
-    def names(self) -> tuple[str, str, str, str]:
+    def names(self) -> tuple[str, str, str, str, str]:
         return (POPULATION[self.population], ECONOMY[self.economy],
-                POLICY[self.policy], CLIMATE[self.climate])
+                POLICY[self.policy], CLIMATE[self.climate], RIVER[self.river])
 
 
 def load_amounts(path: Path = AMOUNTS_FILE) -> dict[str, Amount]:
@@ -110,7 +117,9 @@ def load_amounts(path: Path = AMOUNTS_FILE) -> dict[str, Amount]:
         if not amount.low <= amount.value <= amount.high:
             raise AmountError(f"{name}: low, value and high are out of order")
         if amount.kind not in KINDS:
-            raise AmountError(f"{name}: kind must be measured or assumed")
+            raise AmountError(f"{name}: kind must be one of {', '.join(KINDS)}")
+        if amount.kind == "assumed" and amount.low == amount.high:
+            raise AmountError(f"{name}: an assumed amount needs a range")
         amounts[name] = amount
     if not amounts:
         raise AmountError(f"{path} holds no amounts")
@@ -180,10 +189,9 @@ class Plan:
 
 
 def plan(c: Combination, a: dict[str, float]) -> Plan:
-    """Turn the four choices into amounts and add them up."""
+    """Turn the five choices into amounts and add them up."""
     parts: dict[str, Any] = {
         "groundwater_limit": a["city_groundwater_limit"],
-        "river_from_2029": a["river_right"],
         "business_greenness": a["green_building_business"],
     }
 
@@ -207,16 +215,15 @@ def plan(c: Combination, a: dict[str, float]) -> Plan:
     paths, fires = load_rain_path(), load_large_fires()
 
     def climate(name: str, drought: bool = False) -> dict[str, Any]:
-        return {"river_cuts_begin_2027": True,
-                "river_from_2029": a[f"river_{name}"],
-                "summer_rain": a[f"summer_rain_{name}"],
+        return {"summer_rain": a[f"summer_rain_{name}"],
                 "winter_rain": a[f"winter_rain_{name}"],
                 "summer_path": paths[name]["summer"],
                 "winter_path": paths[name]["winter"],
                 "large_fires_path": fires[name],
                 "drought": drought}
 
-    population = {
+    population: dict[str, dict[str, Any]] = {
+        "today": {},
         "none": homes("people_ordinary_growth", "spread_out"),
         "P-1": homes("people_large_growth", "spread_out"),
         "P-2": homes("people_large_growth", "compact"),
@@ -249,12 +256,13 @@ def plan(c: Combination, a: dict[str, float]) -> Plan:
     climates = {
         "today": {},
         "wetter": climate("wetter"),
-        "middle": climate("middle"),
         "dry": climate("dry", drought=True),
     }
+    river = {"river_cuts_begin_2027": c.river != "144",
+             "river_from_2029": a["river_right"] if c.river == "144" else a[f"cap_{c.river}"]}
     basins = 0.0
     taken: set[str] = set()
-    for chosen in (population[c.population], economy[c.economy], policy[c.policy], climates[c.climate]):
+    for chosen in (population[c.population], economy[c.economy], policy[c.policy], climates[c.climate], river):
         basins += chosen.get("basin_acres", 0)
         clash = taken & chosen.keys()
         if clash:

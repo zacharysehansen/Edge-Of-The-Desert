@@ -1,4 +1,4 @@
-"""Feet of change in the water table near the city's wells, from how ADWR's Tucson model answers each flow.
+"""Feet of change in the water table under the city away from the rivers, from how ADWR's Tucson model answers each flow.
 
 ground_response.json holds the feet, year by year, after a lasting change of 10,000 acre feet a year in one flow, or of
 20 percent in the recharge that follows rain. rule_tests/groundwater_response.py wrote it. A yearly series of changes
@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -40,7 +39,7 @@ def flows(cases: Sequence[Case], a: Mapping[str, float]) -> np.ndarray:
     near = a["wastewater_soaks_near"]
     rows = []
     for c in cases:
-        w, river = c.near_wells, wastewater(replace(c, amounts=a))
+        w, river = c.near_wells, wastewater(c.changed(amounts=a))
         summer_share = a["summer_share_of_rain"]
         year_rain = (w.summer_rain * summer_share + w.winter_rain * (1 - summer_share)) / 100
         rain = (1 + year_rain) ** a["recharge_rain"] - 1
@@ -54,4 +53,4 @@ def with_levels(cases: Sequence[Case], a: dict[str, float]) -> list[Case]:
     """The same years with the well levels worked out from these amounts."""
     steps = np.diff(flows(cases, a), axis=0, prepend=0)
     feet = np.einsum("fts,sf->t", load_response(), steps) * a["ground_answer_size"]
-    return [replace(c, level=float(f), amounts=a) for c, f in zip(cases, feet, strict=True)]
+    return [c.changed(level=float(f), amounts=a) for c, f in zip(cases, feet, strict=True)]

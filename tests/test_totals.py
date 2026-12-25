@@ -2,6 +2,7 @@
 
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
+from itertools import combinations as combinations_of
 
 import pytest
 
@@ -9,9 +10,11 @@ from models.build import every_combination
 from models.choices import Combination, load_amounts
 from models.totals import run
 
+SIZES = (7, 6, 6, 3, 4)
 
-def one(population="P-5", economy="none", policy="none", climate="today"):
-    return {y.year: y for y in run(Combination(population, economy, policy, climate))}
+
+def one(population="today", economy="none", policy="none", climate="today", river="144"):
+    return {y.year: y for y in run(Combination(population, economy, policy, climate, river))}
 
 
 def test_todays_town_needs_what_the_city_plan_says():
@@ -26,24 +29,41 @@ def test_todays_town_needs_what_the_city_plan_says():
         assert y.homes_acres == 0
 
 
-# Climates (ticket 03)
+# Settings
 
-@pytest.mark.parametrize(("climate", "y2027", "y2028", "y2029"), [
-    ("today", 144_191, 144_191, 144_191),
-    ("wetter", 74_000, 124_000, 144_191),
-    ("middle", 74_000, 124_000, 124_000),
-    ("dry", 74_000, 124_000, 72_000),
+@pytest.mark.parametrize(("river", "y2027", "y2028", "y2029"), [
+    ("144", 144_191, 144_191, 144_191),
+    ("124", 74_000, 124_000, 124_000),
+    ("72", 74_000, 124_000, 72_000),
+    ("22", 74_000, 124_000, 22_000),
 ])
-def test_river_water_follows_the_agreed_table(climate, y2027, y2028, y2029):
-    town = one(climate=climate)
-    river = {y: town[y].water["river"].middle for y in town}
-    assert river[2026] == 144_191
-    assert (river[2027], river[2028], river[2029]) == (y2027, y2028, y2029)
-    assert all(river[y] == y2029 for y in range(2029, 2101))
+def test_river_water_follows_its_own_setting(river, y2027, y2028, y2029):
+    for climate in ("today", "dry"):
+        town = one(climate=climate, river=river)
+        got = {y: town[y].water["river"].middle for y in town}
+        assert got[2026] == 144_191
+        assert (got[2027], got[2028], got[2029]) == (y2027, y2028, y2029)
+        assert all(got[y] == y2029 for y in range(2029, 2101))
+
+
+def test_climate_does_not_change_the_water_supply():
+    assert one("P-1", climate="dry")[2100].water == one("P-1")[2100].water
+
+
+def test_there_are_3024_combinations():
+    ids = [c.id for c in every_combination()]
+    assert len(ids) == len(set(ids)) == 7 * 6 * 6 * 3 * 4 == 3_024
+
+
+def test_storage_fills_to_its_limit_and_no_further():
+    stored = [y.water["stored"] for y in one().values()]
+    assert stored[-1].middle == 3_400_000
+    assert max(s.low for s in stored) == 1_700_000  # half the assumed limit
+    assert one()[2100].water["river_left"].middle > 0
 
 
 @pytest.mark.parametrize(("climate", "summer", "winter"), [
-    ("today", 0, 0), ("wetter", 14, 18), ("middle", -7, -11), ("dry", -31, -13),
+    ("today", 0, 0), ("wetter", 14, 18), ("dry", -31, -13),
 ])
 def test_rain_starts_at_today_and_holds_from_2085(climate, summer, winter):
     town = one(climate=climate)
@@ -51,14 +71,6 @@ def test_rain_starts_at_today_and_holds_from_2085(climate, summer, winter):
     for year in range(2085, 2101):
         assert town[year].rain_summer == pytest.approx(summer)
         assert town[year].rain_winter == pytest.approx(winter)
-
-
-def test_rain_follows_the_climate_models_on_the_way():
-    # The middle five models have wetter summers until past 2056: +6.87 percent then, +2.15 in 2026.
-    # Shifted to start at zero and end at -7: about 6.87 - 2.15 x 29/59 = 5.8
-    middle = one(climate="middle")
-    assert middle[2056].rain_summer == pytest.approx(5.8, abs=0.5)
-    assert middle[2056].rain_winter < -10
 
 
 def test_drought_uses_the_drier_number_in_each_season():
@@ -70,13 +82,6 @@ def test_drought_uses_the_drier_number_in_each_season():
     assert dry[2051].rain_winter > -8
 
 
-def test_storage_fills_to_its_limit_and_no_further():
-    stored = [y.water["stored"] for y in one().values()]
-    assert stored[-1].middle == 3_400_000
-    assert max(s.high for s in stored) == 3_400_000
-    assert one()[2100].water["river_left"].middle > 0
-
-
 # Population and economy (ticket 04)
 
 @pytest.mark.parametrize(("population", "people", "acres", "basins"), [
@@ -85,6 +90,7 @@ def test_storage_fills_to_its_limit_and_no_further():
     ("P-2", 500_000, 26_000, 0),
     ("P-3", 500_000, 26_000, 380),
     ("P-4", 250_000, 13_000, 190),
+    ("today", 0, 0, 0),
     ("P-5", 0, 0, 0),
 ])
 def test_people_land_and_basins_by_2100(population, people, acres, basins):
@@ -138,9 +144,9 @@ def test_retired_farms_and_golf_are_the_same_in_both_choices():
 
 
 def test_farms_lose_the_same_share_of_river_water_as_the_city_but_not_the_sale():
-    farms = one(economy="E-5", climate="dry")
+    farms = one(economy="E-5", river="72")
     today = one(economy="E-5")
-    # 10,000 acres x 3.25 x 35 percent is river water; dry leaves 72,000 of 144,191.
+    # 10,000 acres x 3.25 x 35 percent is river water; 72,000 is left of 144,191.
     lost = today[2050].water["farm_golf_retired"].middle - farms[2050].water["farm_golf_retired"].middle
     assert lost == pytest.approx(11_375 * (1 - 72_000 / 144_191))
     full = today[2027].water["farm_golf_retired"].middle - farms[2027].water["farm_golf_retired"].middle
@@ -169,8 +175,8 @@ def test_downtown_releases_rise_to_the_permit_with_recycled_water():
 
 
 def test_capped_pumping_shows_a_shortage_instead_of_more_groundwater():
-    capped = one("P-1", policy="W-3", climate="dry")
-    free = one("P-1", climate="dry")
+    capped = one("P-1", policy="W-3", river="72")
+    free = one("P-1", river="72")
     assert max(y.water["groundwater"].high for y in capped.values()) == 7_000
     assert free[2100].water["groundwater"].middle > 7_000
     assert capped[2100].water["shortage"].middle > free[2100].water["shortage"].middle
@@ -195,14 +201,12 @@ def test_basins_reach_todays_streets_bit_by_bit():
 
 @pytest.fixture(scope="module")
 def everything():
-    combinations = every_combination()
+    """One in every seven of the 3,024, which reaches every pair of choices. The full build runs them all."""
+    combinations = [*every_combination()[::7], Combination("today", "none", "none", "today")]
+    for i, j in combinations_of(range(5), 2):
+        assert len({(c.id.split("/")[i], c.id.split("/")[j]) for c in combinations}) == SIZES[i] * SIZES[j]
     with ProcessPoolExecutor(8) as pool:
-        return dict(zip(combinations, pool.map(run, combinations, chunksize=8), strict=True))
-
-
-def test_there_are_864_combinations_of_75_years(everything):
-    assert len(everything) == 864
-    assert all([y.year for y in years] == list(range(2026, 2101)) for years in everything.values())
+        return dict(zip(combinations, pool.map(run, combinations, chunksize=4), strict=True))
 
 
 def test_limits_hold_and_ranges_are_in_order_everywhere(everything):
@@ -210,27 +214,17 @@ def test_limits_hold_and_ranges_are_in_order_everywhere(everything):
         limit = 7_000 if c.policy == "W-3" else 54_000
         for y in years:
             assert y.water["groundwater"].high <= limit, c.id
-            assert 0 <= y.water["stored"].low <= y.water["stored"].high <= 3_400_000, c.id
+            assert 0 <= y.water["stored"].low <= y.water["stored"].high <= 5_100_000, c.id
             assert all(r.low <= r.middle <= r.high for r in y.water.values()), c.id
 
 
 def test_no_choice_at_all_changes_nothing_from_todays_conditions(everything):
-    first, *rest = everything[Combination("P-5", "none", "none", "today")]
+    first, *rest = everything[Combination("today", "none", "none", "today")]
     for y in rest:
         assert (y.people, y.homes_acres, y.business_acres, y.basin_acres, y.farm_acres_retired,
                 y.rain_summer, y.rain_winter) == (762_000, 0, 0, 0, 0, 0, 0)
         assert y.water["needed"] == first.water["needed"]
         assert y.water["groundwater"] == first.water["groundwater"]
-
-
-def test_only_the_amounts_decide_the_numbers():
-    """An extra run is the same function with one amount changed."""
-    amounts = load_amounts()
-    worst = replace(amounts["river_dry"], value=22_000, low=22_000, high=22_000)
-    dry = Combination("P-1", "none", "none", "dry")
-    normal, extra = run(dry), run(dry, {**amounts, "river_dry": worst})
-    assert extra[-1].water["river"].middle == 22_000
-    assert extra[-1].water["shortage"].middle > normal[-1].water["shortage"].middle
 
 
 def test_industry_builds_on_the_retired_farms_and_open_space_does_not():
@@ -242,7 +236,7 @@ def test_industry_builds_on_the_retired_farms_and_open_space_does_not():
 def test_drought_years_come_from_the_amounts():
     amounts = load_amounts()
     later = replace(amounts["drought_first_year"], value=2045, low=2045, high=2045)
-    town = {y.year: y for y in run(Combination("P-5", "none", "none", "dry"),
+    town = {y.year: y for y in run(Combination("today", "none", "none", "dry"),
                                    {**amounts, "drought_first_year": later})}
     assert town[2044].rain_winter > -32
     assert town[2045].rain_winter == -32
@@ -252,8 +246,7 @@ def test_drought_years_come_from_the_amounts():
 
 def test_shortage_pumping_comes_from_avra_valley_not_the_city_wells():
     """The city plan draws on the Avra Valley aquifer when river water is short."""
-    dry = one("P-1", climate="dry")
-    w = dry[2100].water
+    w = one("P-1", river="72")[2100].water
     share = w["needed"].middle / (762_000 * 115 * 365 / 325_851)  # needed then over needed today
     city = 7_000 + 7_000 * (share - 1) * 0.55  # the wells deliver 0.55 of anything extra
     assert w["groundwater_city"].middle == pytest.approx(city)

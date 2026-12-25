@@ -14,7 +14,17 @@ from dataclasses import dataclass, fields, replace
 from models.choices import Amount, Combination, Plan, load_amounts, plan
 from models.ground import with_levels
 from models.local import LocalResult, summarize_local
-from models.results import CHANGES_YEARS, LEVEL_ONLY, UNCERTAIN, Case, NearWells, Range, Result, summarize
+from models.results import (
+    ADDS_UP,
+    CHANGES_YEARS,
+    LEVEL_ONLY,
+    UNCERTAIN,
+    Case,
+    NearWells,
+    Range,
+    Result,
+    summarize,
+)
 
 FIRST_YEAR, LAST_YEAR = 2026, 2100
 YEARS = range(FIRST_YEAR, LAST_YEAR + 1)
@@ -64,6 +74,7 @@ def run(combination: Combination, amounts: Mapping[str, Amount] | None = None) -
     amounts = load_amounts() if amounts is None else amounts
     cases = [_run_case(combination, _at(amounts, case)) for case in CASES]
     moved = _moved(combination, amounts, [y["case"] for y in cases[1]])
+    assumed = {name for name, amount in amounts.items() if amount.kind == "assumed"}
     years = []
     for i, (year, *three) in enumerate(zip(YEARS, *cases, strict=True)):
         water = {}
@@ -72,9 +83,17 @@ def run(combination: Combination, amounts: Mapping[str, Amount] | None = None) -
             water[name] = Range(min(values), values[1], max(values))
         land = {f.name: three[1][f.name] for f in fields(Year) if f.name not in ("year", "water", "results", "local")}
         moves = {n: (low[i], high[i]) for n, (low, high) in moved.items()}
-        years.append(Year(year=year, water=water, results=summarize([case["case"] for case in three], moves),
-                          local=summarize_local(three[1]["case"], moves), **land))
-    return years
+        years.append(Year(year=year, water=water, results=summarize(three[1]["case"], moves, assumed),
+                          local=summarize_local(three[1]["case"], moves, assumed), **land))
+    return _not_yet(years)
+
+
+def _not_yet(years: list[Year]) -> list[Year]:
+    """A result is not connected only if nothing reaches it in any year. Before that nothing has changed yet."""
+    waiting = Result("little change", ADDS_UP, 0.0, 0.0, 0.0, "", "Nothing has changed yet.")
+    reached = {name for y in years for name, r in y.results.items() if r.label != "not connected"}
+    return [replace(y, results={name: waiting if r.label == "not connected" and name in reached else r
+                                for name, r in y.results.items()}) for y in years]
 
 
 def _moved(combination: Combination, amounts: Mapping[str, Amount],
@@ -93,7 +112,7 @@ def _moved(combination: Combination, amounts: Mapping[str, Amount],
             if name in LEVEL_ONLY:
                 ends.append(with_levels(middle, changed))
             elif name not in CHANGES_YEARS and plan(combination, changed) == usual_plan:  # the totals stay as they are
-                ends.append([replace(case, amounts=changed) for case in middle])
+                ends.append([case.changed(amounts=changed) for case in middle])
             else:
                 ends.append([year["case"] for year in _run_case(combination, changed)])
         moved[name] = (ends[0], ends[1])
@@ -153,6 +172,9 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict]:
                                farm_water * a["farm_share_groundwater"], supply["groundwater"] - city_pumping,
                                summer, winter)
         case = Case(
+            cap_used=supply["river_used"] - (needed_today - a["city_groundwater_today"]),
+            stored=stored - a["stored_today"],
+            shortage=supply["shortage"],
             level=0.0,  # filled in below, from every year together
             near_wells=near_wells,
             home_water_added=(home_use - a["people_today"] * a["home_use"]) * ACRE_FEET_PER_GALLON_A_DAY,

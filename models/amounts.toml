@@ -1,11 +1,14 @@
 # Every amount the models use, with its source. Change a number here and nowhere else.
 # low and high are left out where no range was found. The models then use the one value.
 # high_eases = true marks amounts where more of it means less strain on the water supply.
+# kind: measured, assumed (always with a range) or choice (the size of a choice, which we set).
 
 [people_today]
 value = 762000
+low = 744528
+high = 780000
 unit = "people"
-source = "Tucson Water, 744,528 in 2021 (conservation report 2021, Table 2), plus five years at its pace since 2010, about 3,500 a year"
+source = "Tucson Water, 744,528 in 2021 (conservation report 2021, Table 2), plus five years at its pace since 2010, about 3,500 a year. Low: no growth since 2021. High: twice that pace"
 kind = "assumed"
 
 [home_use]
@@ -18,7 +21,7 @@ kind = "measured"
 value = 0
 unit = "share of use per person"
 source = "Use per person is held steady to 2100. An extra run lets it fall by a sixth, like the city plan's second future"
-kind = "assumed"
+kind = "choice"
 
 [other_use]
 value = 41
@@ -41,7 +44,7 @@ high = 54000
 high_eases = true
 unit = "acre feet a year"
 source = "One Water 2100 plan: over 54,000 in the city's 2023 application, Avra Valley farmland rights included. Low: 37,000 in the state's later ruling, as reported by the Arizona Daily Star. Seen only in search summaries, not read. Provisional"
-kind = "measured"
+kind = "assumed"
 
 [river_right]
 value = 144191
@@ -59,37 +62,36 @@ kind = "measured"
 
 [storage_limit]
 value = 3400000
+low = 1700000
+high = 5100000
+high_eases = true
 unit = "acre feet"
-source = "USGS WRI 90-4178: model estimate of water taken out of storage under Avra Valley, Pima and Pinal counties, 1940 to 1984. Used only for river water stored in Avra Valley, never for the wells under the city. Using it as the limit is our assumption. No legal total was found"
+source = "USGS WRI 90-4178: model estimate of water taken out of storage under Avra Valley, Pima and Pinal counties, 1940 to 1984. Used only for river water stored in Avra Valley, never for the wells under the city. Using it as the limit is our assumption. No legal total was found. Low and high are half less and half more (assumption)"
 kind = "assumed"
 
 [city_wells_most]
 value = 30474
 unit = "acre feet a year"
 source = "ADWR well records: the most groundwater the city pumped in a year since 2007 (2007). 12,753 of it is from wells with no known location. W-1 pumps city wells up to this, then Avra Valley (assumption)"
-kind = "assumed"
-
-# Population. Everyone arrives evenly to 2100.
+kind = "choice"
 
 [people_ordinary_growth]
 value = 185000
-low = 35000
-high = 264000
 unit = "people added by 2100"
-source = "One Water 2100 plan: 947,000 people in 2100, less today's 762,000. Low: the state's 2025 medium projection for Pima County, 4.6 percent by 2060, then flat. High: the service area's pace from 2010 to 2021, 3,519 a year, for 75 years"
-kind = "assumed"
+source = "One Water 2100 plan: 947,000 people in 2100, less today's 762,000. Low: the state's 2025 medium projection for Pima County, 4.6 percent by 2060, then flat. High: the service area's pace from 2010 to 2021, 3,519 a year, for 75 years. Kept at one size like every other choice. Published growth runs from 35,000 to 264,000"
+kind = "choice"
 
 [people_large_growth]
 value = 500000
 unit = "people added by 2100"
 source = "Expectation sheet, P-1 to P-3"
-kind = "assumed"
+kind = "choice"
 
 [people_small_growth]
 value = 250000
 unit = "people added by 2100"
 source = "Expectation sheet, P-4"
-kind = "assumed"
+kind = "choice"
 
 [acres_spread_out]
 value = 141
@@ -105,47 +107,49 @@ kind = "measured"
 
 [new_home_use_spread_out]
 value = 73
+low = 58
+high = 85
 unit = "gallons per person per day"
-source = "New houses, scaled down from Tucson Water use by sector, about 2008. Provisional"
+source = "Tucson Water, water use by sector, about 2008: new houses 3,000 gallons a month a person, older houses 3,500, new apartments 2,400. Scaled to today's average of 74. Low: as new apartments. High: as older houses"
 kind = "assumed"
 
 [new_home_use_compact]
-value = 73
+value = 58
+low = 58
+high = 73
 unit = "gallons per person per day"
-source = "Same as new houses (assumption). An extra run uses 58"
+source = "Tucson Water, water use by sector, about 2008: new apartments 2,400 gallons a month a person. Scaled to today's average of 74. High: as new houses"
 kind = "assumed"
 
 [basins_compact]
 value = 0.76
 unit = "acres of basin per 1,000 people"
 source = "Holds the first half inch of rain from new streets, Tucson's 2013 Green Streets goal: about 380 acres for 500,000 people"
-kind = "assumed"
-
-# Economy. All arrive evenly over 25 years.
+kind = "choice"
 
 [years_to_arrive]
 value = 25
 unit = "years"
 source = "Economy choices and higher prices arrive evenly over 25 years (assumption)"
-kind = "assumed"
+kind = "choice"
 
 [data_center_acres]
 value = 2900
 unit = "acres"
 source = "Our choice: ten data center campuses of 290 acres, the size of one Project Blue site"
-kind = "assumed"
+kind = "choice"
 
 [data_center_recycled]
 value = 9550
 unit = "acre feet a year"
 source = "Ten campuses at 955 each, from the City of Tucson's Project Blue answers, July 2025: 870 plus 1,040 for two. Planned, not metered, and the city rejected the plan"
-kind = "assumed"
+kind = "choice"
 
 [business_acres]
 value = 2780
 unit = "acres"
 source = "111 acres a year for 25 years, Tucson's commercial growth from 1985 to 2024 (Annual NLCD). Adding it on top of today's pace is our choice"
-kind = "assumed"
+kind = "choice"
 
 [ordinary_business_use]
 value = 0.46
@@ -157,19 +161,19 @@ kind = "measured"
 value = 0.2484
 unit = "acre feet per acre a year"
 source = "46 percent less than ordinary business: ENERGY STAR, 25th percentile against the median"
-kind = "assumed"
+kind = "choice"
 
 [low_water_industry_use]
 value = 3100
 unit = "acre feet a year"
 source = "Efficient business use on the farm and golf land of E-4 (DESIGN.md section 5)"
-kind = "assumed"
+kind = "choice"
 
 [farm_acres_retired]
 value = 10000
 unit = "acres"
 source = "Our choice for E-4 and E-5, not a measurement"
-kind = "assumed"
+kind = "choice"
 
 [farm_use]
 value = 3.25
@@ -201,7 +205,7 @@ kind = "measured"
 value = 0.5
 unit = "share of the year's river water"
 source = "W-1: use at most half and store the rest (our choice)"
-kind = "assumed"
+kind = "choice"
 
 [downtown_release_today]
 value = 300
@@ -234,9 +238,7 @@ kind = "assumed"
 value = 3400
 unit = "acres of basin"
 source = "Holds the first half inch of rain from today's 36,349 paved street acres, about 9 percent of them (Annual NLCD 2024)"
-kind = "assumed"
-
-# Climate
+kind = "choice"
 
 [river_early_cut]
 value = 124000
@@ -250,59 +252,29 @@ unit = "acre feet"
 source = "Water the city sold back to Lake Mead for 2027, High Country News, November 2026"
 kind = "measured"
 
-[river_wetter]
-value = 144191
-unit = "acre feet a year from 2029"
-source = "One Water 2100 plan, full right. Matching it to this climate is our assumption"
-kind = "assumed"
-
-[river_middle]
-value = 124000
-unit = "acre feet a year from 2029"
-source = "One Water 2100 plan. Matching it to this climate is our assumption"
-kind = "assumed"
-
-[river_dry]
-value = 72000
-unit = "acre feet a year from 2029"
-source = "One Water 2100 plan. Matching it to this climate is our assumption"
-kind = "assumed"
-
 [summer_rain_wetter]
 value = 14
 unit = "percent change by 2085"
-source = "LOCA2, medium emissions, 2071 to 2100 against 1985 to 2014, average of five models"
-kind = "assumed"
+source = "LOCA2, medium emissions, 2071 to 2100 against 1985 to 2014, average of five models. The five run from 0 to 20"
+kind = "choice"
 
 [winter_rain_wetter]
 value = 18
 unit = "percent change by 2085"
-source = "LOCA2, as for summer"
-kind = "assumed"
-
-[summer_rain_middle]
-value = -7
-unit = "percent change by 2085"
-source = "LOCA2, medium emissions, 2071 to 2100 against 1985 to 2014, average of five models"
-kind = "assumed"
-
-[winter_rain_middle]
-value = -11
-unit = "percent change by 2085"
-source = "LOCA2, as for summer"
-kind = "assumed"
+source = "LOCA2, as for summer. The five run from -5 to 31"
+kind = "choice"
 
 [summer_rain_dry]
 value = -31
 unit = "percent change by 2085"
-source = "LOCA2, medium emissions, 2071 to 2100 against 1985 to 2014, average of five models"
-kind = "assumed"
+source = "LOCA2, medium emissions, 2071 to 2100 against 1985 to 2014, average of five models. The five run from -48 to -14"
+kind = "choice"
 
 [winter_rain_dry]
 value = -13
 unit = "percent change by 2085"
-source = "LOCA2, as for summer"
-kind = "assumed"
+source = "LOCA2, as for summer. The five run from -33 to 0"
+kind = "choice"
 
 [summer_rain_drought]
 value = -5
@@ -320,19 +292,19 @@ kind = "measured"
 value = 2085
 unit = "year"
 source = "Middle of 2071 to 2100, the years the climate models were averaged over. The path until then is the models' own (rule_tests/rain_path.py)"
-kind = "assumed"
+kind = "choice"
 
 [drought_first_year]
 value = 2041
 unit = "year"
 source = "Our assumption, dry climate only"
-kind = "assumed"
+kind = "choice"
 
 [drought_last_year]
 value = 2050
 unit = "year"
 source = "Our assumption, dry climate only"
-kind = "assumed"
+kind = "choice"
 
 [wastewater_share]
 value = 0.61
@@ -372,9 +344,11 @@ source = "As for summer"
 kind = "measured"
 
 [wastewater_to_river]
-value = 0.62
+value = 0.63
+low = 0.62
+high = 0.65
 unit = "share of treated wastewater"
-source = "Pima County, 2024: 39,462 of 63,253 acre feet went to the river, 31 percent to the city's recycled water and 7 percent elsewhere"
+source = "Pima County reports for 2016, 2017, 2023 and 2024: 65, 62, 64 and 62 percent went to the river"
 kind = "measured"
 
 [paving_spread_out]
@@ -410,12 +384,12 @@ source = "Tucson urban area, 2020 Census"
 kind = "measured"
 
 [pima_mine_road_share]
-value = 0.15
+value = 0.158
+low = 0.125
+high = 0.184
 unit = "share of the city's river water"
-source = "Put underground at Pima Mine Road in 2024: 22,001 acre feet (CAP) of 144,191. That it shrinks in step with the river water is our assumption"
+source = "All water stored at Pima Mine Road over 144,191, average of 2018 to 2024 (CAP reports): 18,078 to 26,550 acre feet a year. That it shrinks in step with the river water is our assumption"
 kind = "assumed"
-
-# Greenness, May to October satellite score (NDVI)
 
 [new_land_in_town]
 value = 32461
@@ -437,8 +411,10 @@ kind = "measured"
 
 [green_farm]
 value = 0.45
+low = 0.242
+high = 0.45
 unit = "greenness score"
-source = "Landsat, 2020 to 2024, working farms"
+source = "Landsat, 2020 to 2024, working farms. Low: what farms near Phoenix, Pinal County and Tucson had just before they closed"
 kind = "measured"
 
 [green_golf]
@@ -449,15 +425,17 @@ kind = "measured"
 
 [green_old_farm]
 value = 0.21
+low = 0.162
+high = 0.21
 unit = "greenness score"
-source = "Landsat, 2020 to 2024, farms from 1990 that are scrub now. Also used for closed golf courses (assumption)"
+source = "Landsat, 2020 to 2024, farms from 1990 that are scrub now. Farms that closed ended as green as the desert beside them. Also used for closed golf courses, which were not tested. Low: the farms near Phoenix, Pinal County and Tucson that closed since 1987"
 kind = "measured"
 
 [golf_acres]
 value = 3370
 unit = "acres"
 source = "22 courses at 153 acres, the average of 30 courses in town on OpenStreetMap. The 22 is from an undated Tucson Weekly article"
-kind = "assumed"
+kind = "choice"
 
 [green_building_spread_out]
 value = -0.132
@@ -540,9 +518,7 @@ kind = "measured"
 value = 0.0146
 unit = "acres of basin per acre of new business land"
 source = "As in compact neighborhoods, 0.76 acres of basin for 52 acres. Streets on business land have not been measured"
-kind = "assumed"
-
-# Estimates: rules that have not passed a test, or have none
+kind = "choice"
 
 [city_wells_follow_demand]
 value = 1
@@ -550,8 +526,8 @@ low = 0
 high = 1.7
 high_eases = true
 unit = "times the change in demand"
-source = "How far pumping at the city's own wells follows demand. 1 keeps their share of the supply, which had the smallest error on 2016 to 2024 records. 0 keeps today's amount, nearly as good. High is their largest five year share (0.12) over today's"
-kind = "measured"
+source = "The city wells keep their share of supply (assumption). The city decides this, so no record can settle it. Low and high are from yearly pumping since 2007"
+kind = "assumed"
 
 [recharge_rain]
 value = 1.25
@@ -567,28 +543,12 @@ unit = "share of the year's rain that falls from June to September"
 source = "PRISM rain over the recharge area"
 kind = "measured"
 
-[june_miles_per_flow]
-value = 0.43
-low = 0.31
-high = 0.7
-unit = "miles for each cubic foot per second"
-source = "16.1 river miles between the Cortaro and Trico Road gages, over the 23 to 52 cubic feet per second that soaked in between them (middle 37). The rule failed its tests"
-kind = "measured"
-
-[fires_per_1000_acres]
-value = 0.045
-low = 0.01
-high = 0.075
-unit = "percent of large fires for each 1,000 acres that can burn"
-source = "Homes and land rule on 677 squares, 1992 to 2024, with P-1's homes added. The homes rule failed its test"
-kind = "measured"
-
 [birds_rain]
-value = 0.066
-low = -0.048
-high = 0.147
+value = -0.002
+low = -0.1
+high = 0.041
 unit = "percent more desert bird species for each 1 percent more rain in the year before"
-source = "eBird lists, April to June, 2008 to 2023. Failed its test"
+source = "eBird, six desert cities, 2008 to 2023: 62,978 lists"
 kind = "measured"
 
 [release_strip_acres]
@@ -653,7 +613,7 @@ kind = "measured"
 value = 2000
 unit = "acres"
 source = "P-5, our choice: pavement taken up and planted with desert plants that live on rain, evenly to 2100"
-kind = "assumed"
+kind = "choice"
 
 [green_paved]
 value = 0.131
@@ -665,10 +625,10 @@ kind = "measured"
 
 [basin_soaking]
 value = 3.12
-low = 2.25
+low = 0.0
 high = 4.16
 unit = "acre feet a year past the plant roots for each acre of rain basin"
-source = "Daily water balance with airport rain and temperature, 1985 to 2024 (rule_tests/basin_soaking.py). 51 percent of the water caught, 37 to 68. Not measured in Tucson"
+source = "Daily water balance with airport rain and temperature, 1985 to 2024 (rule_tests/basin_soaking.py). 51 percent of the water caught, 37 to 68. Not measured in Tucson. Low end is zero, because no basin in a desert city has been measured"
 kind = "assumed"
 
 [basin_soaked_anyway]
@@ -679,22 +639,6 @@ unit = "share of that water that would have soaked in along washes without the b
 source = "Not known. The ends are our guess"
 kind = "assumed"
 
-[natives_lost_to_paving]
-value = 0.015
-low = 0.003
-high = 0.029
-unit = "share of native bird species for each 10 points more paving"
-source = "19,216 complete eBird lists near Tucson away from rivers, April to June, 2002 to 2023, 309 native species. Only the fitted result is kept here"
-kind = "measured"
-
-[natives_greenness]
-value = 0.167
-low = 0.127
-high = 0.225
-unit = "share more native bird species for each 0.1 more greenness"
-source = "The same rule and lists as natives_lost_to_paving"
-kind = "measured"
-
 [river_birds_release]
 value = 0.152
 low = -0.061
@@ -702,3 +646,29 @@ high = 0.318
 unit = "share more river species on a bird list"
 source = "eBird lists along the downtown Santa Cruz, January 2013 to May 2019 against July 2019 on, compared with dry channels. The same 5 and 39 places before and after"
 kind = "measured"
+
+[business_wastewater_share]
+value = 0.25
+low = 0.0
+high = 0.5
+unit = "share of business water that reaches the two treatment plants"
+source = "Records could not settle it in two tests. High: the share businesses use indoors apart from cooling (Tucson Water, about 2008)"
+kind = "assumed"
+
+[cap_124]
+value = 124000
+unit = "acre feet a year from 2029"
+source = "The early cut the city already faces, kept"
+kind = "choice"
+
+[cap_72]
+value = 72000
+unit = "acre feet a year from 2029"
+source = "Federal final study, July 2026, appendix C, priority model: Tucson keeps 71,977 when the lower basin is short 1.0 million acre feet"
+kind = "choice"
+
+[cap_22]
+value = 22000
+unit = "acre feet a year from 2029"
+source = "The same table: Tucson keeps 22,194 when the lower basin is short 1.5 million acre feet"
+kind = "choice"

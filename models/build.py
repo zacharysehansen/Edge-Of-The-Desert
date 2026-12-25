@@ -19,10 +19,10 @@ from itertools import product
 from pathlib import Path
 
 from models import totals
-from models.choices import CLIMATE, ECONOMY, KINDS, POLICY, POPULATION, Amount, Combination, load_amounts
+from models.choices import CLIMATE, ECONOMY, KINDS, POLICY, POPULATION, RIVER, Amount, Combination, load_amounts
 from models.extra import EXTRA_RUNS
 from models.local import LOCAL_RESULTS, PLACES
-from models.results import DIRECTIONS, RESULTS, STATUSES, Result
+from models.results import EVIDENCE, LABELS, LITTLE_CHANGE, NO_NUMBER, RESULTS, Result
 from models.rules import OUTCOMES, load_tests
 from models.totals import WATER, YEARS
 
@@ -37,7 +37,7 @@ class BuildError(RuntimeError):
 
 
 def every_combination() -> list[Combination]:
-    return [Combination(*c) for c in product(POPULATION, ECONOMY, POLICY, CLIMATE)]
+    return [Combination(*c) for c in product(POPULATION, ECONOMY, POLICY, CLIMATE, RIVER)]
 
 
 def build(path: Path = DEFAULT_PATH, combinations: Iterable[Combination] | None = None,
@@ -58,18 +58,24 @@ def build(path: Path = DEFAULT_PATH, combinations: Iterable[Combination] | None 
         try:
             # The draft is thrown away if anything stops the build, so it needs no journal
             con.executescript("PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF; PRAGMA cache_size = -1000000;")
+            # The rules for each row are checked in _check, all at once, which takes a fifth of the time
+            con.execute("PRAGMA ignore_check_constraints = ON")
             con.executescript(_schema())
-            con.executemany("INSERT INTO combinations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                            [(c.id, c.population, c.economy, c.policy, c.climate, *c.names) for c in combinations])
+            con.executemany("INSERT INTO combinations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            [(c.id, c.population, c.economy, c.policy, c.climate, c.river, *c.names) for c in combinations])
             jobs = [("", c, amounts) for c in combinations]
             for extra in EXTRA_RUNS:
                 changed = extra.change(amounts)
                 jobs += [(extra.name, c, changed) for c in combinations if extra.applies(c)]
             jobs.sort(key=lambda job: (job[0], job[1].id))  # in the order of the file, which is much faster to write
+            notes: dict[tuple[str, str], int] = {}
             for tables in _run_all(run, jobs):
                 for name, rows in tables.items():
+                    if not name.endswith("water"):  # the last two columns repeat a lot, so each pair is kept once
+                        rows = [(*row[:-2], notes.setdefault(row[-2:], len(notes))) for row in rows]
                     if rows:
                         con.executemany(f"INSERT INTO {name} VALUES ({', '.join('?' * len(rows[0]))})", rows)
+            con.executemany("INSERT INTO notes VALUES (?, ?, ?)", [(n, *pair) for pair, n in notes.items()])
             con.executemany("INSERT INTO amounts VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                             [(a.name, a.value, a.low, a.high, a.unit, a.source, a.kind, a.high_eases)
                              for a in amounts.values()])
@@ -102,7 +108,7 @@ def _rows(run: Callable, extra: str, c: Combination, amounts: Mapping[str, Amoun
     tables = {f"{table}water": [(*first, y.year, *(v for name in WATER for v in y.water[name])) for y in years],
               f"{table}results": [(*first, y.year, name, *_values(r)) for y in years
                                   for name, r in sorted(y.results.items())]}
-    if not extra:  # the local results are kept for the 864 only
+    if not extra:  # the local results are kept for the main table only
         tables["local_results"] = [(c.id, y.year, q.place, q.name, q.acres, *_values(q.result)) for y in years
                                    for q in sorted(y.local, key=lambda q: (q.place, q.name))]
     return tables
@@ -110,10 +116,17 @@ def _rows(run: Callable, extra: str, c: Combination, amounts: Mapping[str, Amoun
 
 def _values(r: Result) -> tuple:
     # The same few reasons repeat in every year. Interned, each is sent between processes once
-    return r.low, r.middle, r.high, r.direction, int(r.sure), r.status, sys.intern(r.reason)
+    return r.label, r.evidence, r.low, r.middle, r.high, sys.intern(r.inputs), sys.intern(r.reason)
 
 
 def _check(con: sqlite3.Connection, combinations: list[Combination]) -> None:
+    con.execute("PRAGMA ignore_check_constraints = OFF")
+    bad = con.execute("PRAGMA quick_check(1)").fetchone()[0]
+    if bad != "ok":
+        raise BuildError(f"the database refused a row: {bad}")
+    loose = con.execute("PRAGMA foreign_key_check").fetchone()
+    if loose:
+        raise BuildError(f"a row in {loose[0]} points to a row in {loose[2]} that is not there")
     ids = [c.id for c in combinations]
     runs = [("", "combination", "", i) for i in ids]
     runs += [("extra_", "run || ' ' || combination", r.name + " ", c.id)
@@ -142,13 +155,14 @@ def _known(column: str, choices: Iterable[str]) -> str:
     return f"{column} TEXT NOT NULL CHECK ({column} IN ({', '.join(repr(c) for c in choices)}))"
 
 
-_VALUES = f"""low REAL NOT NULL, middle REAL NOT NULL, high REAL NOT NULL,
-        {_known('direction', DIRECTIONS)},
-        sure INTEGER NOT NULL CHECK (sure IN (0, 1)),
-        {_known('status', STATUSES)},
-        reason TEXT NOT NULL CHECK (reason <> ''),
+_VALUES = f"""{_known('label', LABELS)},
+        {_known('evidence', EVIDENCE)},
+        low REAL, middle REAL, high REAL,
+        note INTEGER NOT NULL REFERENCES notes,
+        CHECK ((evidence = '{NO_NUMBER}') = (middle IS NULL)),
+        CHECK ((low IS NULL) = (middle IS NULL) AND (high IS NULL) = (middle IS NULL)),
         CHECK (low <= middle AND middle <= high),
-        CHECK (direction = CASE WHEN middle > 0 THEN 'up' WHEN middle < 0 THEN 'down' ELSE 'no change' END)"""
+        CHECK (label <> 'up' OR low > 0), CHECK (label <> 'down' OR high < 0)"""
 
 
 def _yearly_tables(prefix: str) -> str:
@@ -177,17 +191,18 @@ def _yearly_tables(prefix: str) -> str:
 
 def _schema() -> str:
     return f"""
-    PRAGMA foreign_keys = ON;
     CREATE TABLE combinations (
         combination TEXT PRIMARY KEY,
         {_known('population', POPULATION)},
         {_known('economy', ECONOMY)},
         {_known('policy', POLICY)},
         {_known('climate', CLIMATE)},
+        {_known('river', RIVER)},
         population_name TEXT NOT NULL, economy_name TEXT NOT NULL,
-        policy_name TEXT NOT NULL, climate_name TEXT NOT NULL,
-        UNIQUE (population, economy, policy, climate)
+        policy_name TEXT NOT NULL, climate_name TEXT NOT NULL, river_name TEXT NOT NULL,
+        UNIQUE (population, economy, policy, climate, river)
     ) STRICT;
+    CREATE TABLE notes (note INTEGER PRIMARY KEY, inputs TEXT NOT NULL, reason TEXT NOT NULL CHECK (reason <> '')) STRICT;
     {_yearly_tables("")}
     {_yearly_tables("extra_")}
     CREATE TABLE local_results (
@@ -231,7 +246,7 @@ def _about() -> dict[str, str]:
         "low, middle and high": "Each combination is run three times: an easy case, a middle case and a hard "
                                 "case. Water adds up inside each case, not down the low or high columns.",
         "combinations": "One row for each combination of choices.",
-        "combinations.combination": "The four choices joined by slashes. Used in the other tables.",
+        "combinations.combination": "The five choices joined by slashes. Used in the other tables.",
         "water": "One row for each combination and year: where the town's water came from.",
         "water.combination": "The combination, as in the combinations table.",
         "water.year": "Calendar year.",
@@ -239,15 +254,21 @@ def _about() -> dict[str, str]:
         "results.combination": "The combination, as in the combinations table.",
         "results.year": "Calendar year.",
         "results.result": "Which result. " + " ".join(f"{n}: {m}." for n, m in RESULTS.items()),
-        "results.low": "Low end of the change.",
-        "results.middle": "Middle of the change, the expected value.",
-        "results.high": "High end of the change.",
-        "results.direction": "up, down or no change, from the middle value.",
-        "results.sure": "1 if the whole range points the same way. "
-                        "0 if it runs both ways, or is zero.",
-        "results.status": "The lowest grade of the rules behind it: strong or likely. estimate if Tucson records do not "
-                          "support one of them, or it was never tested.",
-        "results.reason": "Where the number or direction comes from and what it leaves out.",
+        "results.label": "up or down: the whole range is on one side of zero. leans up or leans down: the range runs both "
+                         "ways, or there is no evidence for a number and only a physical reason. little change: the middle "
+                         "is under " + ", ".join(f"{v:,} for {n}" for n, v in LITTLE_CHANGE.items()) + ". If the range "
+                         "passes that on one side only, it leans that way. not connected: nothing chosen reaches it.",
+        "results.evidence": "The lowest grade of the rules behind the number: strong, likely, or too small to matter "
+                            "(the whole range is far under the limit for little change). adds "
+                            "up water: no rule but bookkeeping. direction only: no evidence for a number.",
+        "results.low": "Low end of the change. Empty where there is no evidence for a number.",
+        "results.middle": "Middle of the change. Empty where there is no evidence for a number.",
+        "results.high": "High end of the change. Empty where there is no evidence for a number.",
+        "results.note": "Number of the note in the notes table.",
+        "notes": "The assumed inputs and the reason behind each result. Many results share one.",
+        "notes.note": "Number of the note.",
+        "notes.inputs": "The assumed inputs that move the result. They are in the amounts table with their ranges.",
+        "notes.reason": "Where the number or direction comes from and what it leaves out.",
         "tests": "Every test of a rule against Tucson records, with its grade.",
         "tests.name": "What was tested.",
         "tests.rule": "The rule tested. A retry has the same rule as the first try.",
@@ -258,7 +279,8 @@ def _about() -> dict[str, str]:
         "tests.date": "Day of the test.",
         "tests.outcome": "strong: on records the rule was not built on, its error was smaller than a simple guess, "
                          "with the 95 percent range above zero. likely: smaller, and in at least 80 percent of "
-                         "resamples. "
+                         "resamples. too small to matter: the whole range of the effect is under the limit for little "
+                         "change. "
                          "not supported: the rest.",
         "amounts": "Every amount the models use.",
         "amounts.name": "Name of the amount in the code.",
@@ -267,7 +289,7 @@ def _about() -> dict[str, str]:
         "amounts.high": "The high value. Same as value where no range was found.",
         "amounts.unit": "Unit of value, low and high.",
         "amounts.source": "Where the amount came from.",
-        "amounts.kind": "measured or assumed.",
+        "amounts.kind": "measured, assumed (always with a range), or choice (a size we set).",
         "amounts.high_eases": "1 if a high value means less strain on the water supply, 0 if more.",
         "about": "Facts about this file, and what each table and column means.",
         "about.fact": "The fact, or the table or column described.",
@@ -278,15 +300,15 @@ def _about() -> dict[str, str]:
     about["local_results.place"] = "Where. " + " ".join(f"{n}: {m}." for n, m in PLACES.items())
     about["local_results.result"] = "Which result. " + " ".join(f"{n}: {m}." for n, m in LOCAL_RESULTS.items())
     about["local_results.acres"] = "Size of the place that year, in the middle case."
-    for column in ("combination", "year", "low", "middle", "high", "direction", "sure", "status", "reason"):
+    for column in ("combination", "year", "label", "evidence", "low", "middle", "high", "note"):
         about[f"local_results.{column}"] = about[f"results.{column}"]
-    for choice in ("population", "economy", "policy", "climate"):
+    for choice in ("population", "economy", "policy", "climate", "river"):
         about[f"combinations.{choice}"] = f"Code of the {choice} choice."
         about[f"combinations.{choice}_name"] = f"Plain name of the {choice} choice."
     for name, meaning in WATER.items():
         for end, which in ENDS.items():
             about[f"water.{name}_{end}"] = f"{meaning}. The {which}."
-    extra = "The extra runs, which change one amount and are not part of the 864. " + " ".join(
+    extra = "The extra runs, which change one amount, in today's climate with no water policy. " + " ".join(
         f"{r.name}: {r.meaning}." for r in EXTRA_RUNS)
     for table in ("water", "results"):
         about[f"extra_{table}"] = f"{extra} Same columns as {table}, plus the run."

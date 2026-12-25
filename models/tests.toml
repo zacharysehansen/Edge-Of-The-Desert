@@ -338,3 +338,75 @@ pass_mark = "Error smaller than every place the same, in squares not seen"
 found = "2,720 places in 71 squares. Error 1.9 percent smaller (0.4 to 3.6), so it holds but explains little"
 date = "2026-12-24"
 outcome = "strong"
+
+["Groundwater at urban wells more than 2 miles from the rivers"]
+rule = "groundwater_urban"
+result = "groundwater"
+pass_mark = "The usual grades: error smaller than no change on years after those the model was fitted to. The records had been looked at before, so this is not a blind test"
+found = "2011 to 2021: 59 cases in 43 squares. Error 20 percent smaller than no change (9 to 41). All years since 1960: 253 cases, 42 percent smaller (29 to 54)"
+date = "2026-12-25"
+outcome = "strong"
+
+["Business water and wastewater, one share with homes"]
+rule = "wastewater_business"
+result = "river_water"
+pass_mark = "Error smaller than wastewater from home water alone"
+found = "Error twice as large, in every resample. The state's business water also drops by 40 percent from 2011 to 2016, probably a change in what is counted"
+date = "2026-12-25"
+outcome = "not supported"
+
+["Business water and wastewater, 1989 to 2008 (retry)"]
+rule = "wastewater_business"
+result = "river_water"
+pass_mark = "Error smaller than wastewater from home water alone, built on 1989 to 1998, checked on 1999 to 2008"
+found = "Error the same. Smaller in 51 percent of resamples. The share for business water could not be told from zero (-0.37 to 0.30)"
+date = "2026-12-25"
+outcome = "not supported"
+
+["Fires near town follow land that can burn, six cities (retry)"]
+rule = "fires_homes"
+result = "wildfire"
+pass_mark = "Error smaller than fires follow all land, in 9 km blocks not seen"
+found = "3,865 squares, 1,537 fires. Error 1 percent larger. Smaller in 32 percent of resamples"
+date = "2026-12-25"
+outcome = "not supported"
+
+["Fires near town follow land that can burn and building, 15 cities not seen (retry)"]
+rule = "fires_homes"
+result = "wildfire"
+pass_mark = "Error smaller than fires follow all land, in 15 desert cities the shape was not built on"
+found = "5,742 squares, 3,340 fires. Error 5 percent larger. Smaller in 1.5 percent of resamples. In both sets of cities squares that are partly built have the most fires"
+date = "2026-12-25"
+outcome = "not supported"
+
+["Desert birds and rain, six cities (retry)"]
+rule = "birds_rain"
+result = "desert_birds"
+pass_mark = "Error smaller than each city's own trend, in years not seen"
+found = "62,978 lists. Error the same. Smaller in 0.3 percent of resamples"
+date = "2026-12-25"
+outcome = "not supported"
+
+["Desert birds and rain, how large the effect can be"]
+rule = "birds_rain"
+result = "desert_birds"
+pass_mark = "Set after the retry failed: the whole 95 percent range stays under 5 percent for the most rain any climate here loses or gains"
+found = "10 percent more rain changes the species counted by -1.0 to 0.4 percent. For 31 percent less rain that is at most 3 percent"
+date = "2026-12-25"
+outcome = "too small to matter"
+
+["Closed farms lose a fixed amount of greenness"]
+rule = "closed_farms_fixed"
+result = "greenness"
+pass_mark = "Error smaller than no change, near Phoenix, Pinal County and Tucson"
+found = "36,968 acres in 503 squares and years, 2 blanks. Greenness fell in every period, from 0.242 to 0.162. The fixed fall of 0.24 made the error 58 percent larger"
+date = "2026-12-25"
+outcome = "not supported"
+
+["Closed farms end as green as the desert beside them (retry, valleys not seen)"]
+rule = "closed_farms"
+result = "greenness"
+pass_mark = "Error smaller than no change, in the Rio Grande, lower Colorado, Imperial and Coachella valleys"
+found = "17,755 acres in 444 squares and years, 8 blanks. Error 56 percent smaller (47 to 63). From 0.296 to 0.194, with the desert beside them at 0.154"
+date = "2026-12-25"
+outcome = "strong"
