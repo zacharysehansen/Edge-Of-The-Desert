@@ -54,7 +54,7 @@ def test_the_file_itself_refuses_bad_rows(tmp_path):
     con = sqlite3.connect(path)
     with pytest.raises(sqlite3.IntegrityError):
         con.execute("INSERT INTO combinations VALUES "
-                    "('x', 'P-9', 'none', 'none', 'today', '144', 'a', 'b', 'c', 'd', 'e')")
+                    "('x', 'P-9', 'none', 'none', 'today', '144', 'today', 'a', 'b', 'c', 'd', 'e', 'f')")
     with pytest.raises(sqlite3.IntegrityError):
         con.execute("INSERT INTO water SELECT * FROM water LIMIT 1")
     con.close()
@@ -124,8 +124,8 @@ def test_a_malformed_amount_is_named_in_the_error(tmp_path, line):
 
 def test_the_full_build_has_exactly_the_expected_rows(tmp_path):
     path = build(tmp_path / "eod.sqlite")
-    assert rows(path, "SELECT count(*) FROM combinations") == [(3_024,)]
-    assert rows(path, "SELECT count(*), count(DISTINCT combination || year) FROM water") == [(226_800, 226_800)]
-    assert rows(path, "SELECT count(*) FROM results") == [(226_800 * 9,)]
+    assert rows(path, "SELECT count(*) FROM combinations") == [(6_048,)]
+    assert rows(path, "SELECT count(*), count(DISTINCT combination || year) FROM water") == [(453_600, 453_600)]
+    assert rows(path, "SELECT count(*) FROM results") == [(453_600 * 11,)]
     assert rows(path, "SELECT count(*) FROM results WHERE label NOT IN "
                       "('up', 'down', 'leans up', 'leans down', 'little change', 'not connected')") == [(0,)]

@@ -6,14 +6,15 @@ same amount of Colorado River water. Each uncertain amount moves in both towns a
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from functools import lru_cache
+from itertools import product
 from pathlib import Path
 
-from models.choices import CLIMATE, ECONOMY, POLICY, POPULATION, RIVER, Combination, load_amounts
+from models.choices import CLIMATE, ECONOMY, POLICY, POPULATION, RIVER, WELLS, Combination, load_amounts
 from models.local import LocalResult, summarize_local
 from models.results import ADDS_UP, LITTLE_CHANGE, NO_NUMBER, SUPPLY_RULES, Case, Moved, Result, summarize
-from models.totals import _at, _moved, _run_case
+from models.totals import Year, _at, _moved, _run_case, run
 
 FILE = Path(__file__).parent.parent / "SUMMARY.md"
 GROWING = "none"
@@ -23,16 +24,17 @@ CHOICES: dict[str, dict[str, str]] = {
     **{w: {"population": GROWING, "policy": w} for w in POLICY if w != "none"},
     **{c: {"climate": c} for c in CLIMATE if c != "today"},
 }
-UNITS = {"cap_used": "", "stored": "", "shortage": "", "groundwater": " ft", "river_water": ""}
+UNITS = {"cap_used": "", "stored": "", "shortage": "", "groundwater": " ft", "avra_groundwater": " ft", "river_water": ""}
 WATER_COLUMNS = {"cap_used": "Colorado River water used", "stored": "Water in storage", "shortage": "Shortage",
-                 "groundwater": "Groundwater under the city", "river_water": "River flow in a year"}
+                 "groundwater": "Groundwater under the city",
+                 "avra_groundwater": "Groundwater under Avra Valley", "river_water": "River flow in a year"}
 LAND_COLUMNS = {"greenness": "Greenness", "desert_birds": "Desert birds"}
 FIRE_COLUMNS = {"wildfire": "Fires near town", "large_fires": "Large mountain fires"}
 
 
-def combination(chosen: Mapping[str, str], river: str) -> Combination:
+def combination(chosen: Mapping[str, str], river: str, wells: str = "today") -> Combination:
     return Combination(**{"population": "today", "economy": "none", "policy": "none", "climate": "today", **chosen},
-                       river=river)
+                       river=river, wells=wells)
 
 
 @lru_cache(maxsize=None)
@@ -84,6 +86,29 @@ def _amount(v: float, unit: str = "") -> str:
     return f"{v:.0f}" if unit == "year" else f"{v:,.7g}"
 
 
+def first_year(years: list[Year], test: Callable[[Year], bool]) -> str:
+    """The first year a town meets the test in the middle case."""
+    return next((str(y.year) for y in years if test(y)), "never")
+
+
+def futures() -> list[list[str]]:
+    """Each river future with a town that stays the same, grows as usual or grows a lot, against today's conditions."""
+    rows, todays_wells = [], list[Year]()
+    for river, town, wells in product(RIVER, ("today", GROWING, "P-1"), WELLS):
+        years = run(combination({"population": town}, river, wells))
+        end = years[-1].results
+        gap = first_year(years, lambda y: y.water["shortage"].middle >= 1_000)
+        if wells == "today":
+            todays_wells = years
+        if wells == "valley" and all(y.water["shortage"].high < 1_000 for y in todays_wells):
+            continue  # today's wells are enough
+        rows.append([RIVER[river].split(":")[0], POPULATION[town], WELLS[wells],
+                     first_year(years, lambda y: y.water["stored"].middle < 1_000), gap,
+                     *(cell(n, end[n], UNITS.get(n, "")) for n in
+                       ("shortage", "over_limit", "groundwater", "avra_groundwater"))])
+    return rows
+
+
 def write(path: Path = FILE) -> Path:
     amounts = load_amounts()
     water: dict[str, list[list[str]]] = {}
@@ -98,6 +123,8 @@ def write(path: Path = FILE) -> Path:
             town, places = effect(combination(chosen, river), base)
             rows.append([_name(code), *(cell(n, town[n], UNITS[n]) for n in WATER_COLUMNS)])
             for n, r in [*town.items(), *((q.name, q.result) for q in places)]:
+                if n == "over_limit":  # only in the towns that keep pumping, which have their own table
+                    continue
                 inputs.setdefault(n, set()).update(i for i in r.inputs.split(", ") if i)
                 if r.evidence == NO_NUMBER:
                     kind = "Not connected" if r.label == "not connected" else "Direction only, or too small to tell"
@@ -124,9 +151,15 @@ def write(path: Path = FILE) -> Path:
         "physical reason and no number. "
         "**little change**: under 1,000 acre feet, 5 feet, 5 percent for greenness and birds, or 10 percent for fires, "
         "range included. **not connected**: nothing in the choice reaches it. The range is in brackets.",
+        "## The four futures of Colorado River water", "Every future has the real cuts of 2027 and 2028. They part in 2029, "
+        "and nobody can say which is likely. Against today's conditions. A town that never needs new wells is shown once."
+        " Under Avra Valley the numbers before about 2060 are rough.",
+        _table(["After 2028", "Town", "Wells", "Storage empty", "First year short", "Shortage in 2100",
+                "Pumped past the legal limit in 2100", "Groundwater under the city in 2100",
+                "Groundwater under Avra Valley in 2100"], futures()),
         "## Water, with 144,000 acre feet of Colorado River water a year", _table(head, water["144"]),
         "## Water, with 72,000 acre feet a year", _table(head, water["72"]),
-        "## Less Colorado River water on its own", "Today's town, against the same town with 144,000 acre feet.",
+        "## Less Colorado River water on its own", "Today's town, against the same town where the cuts end after 2028.",
         _table(["Colorado River water", *WATER_COLUMNS.values()], levels),
         "## Land, birds and fires", "The same at every amount of Colorado River water.",
         _table(["Choice", "Greenness, land that changes", "Greenness, whole town", "Birds, land that changes",

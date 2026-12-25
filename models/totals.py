@@ -12,7 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, fields, replace
 
 from models.choices import Amount, Combination, Plan, load_amounts, plan
-from models.ground import with_levels
+from models.ground import avra_delivers, with_levels
 from models.local import LocalResult, summarize_local
 from models.results import (
     CHANGES_YEARS,
@@ -41,6 +41,7 @@ WATER = {
     "groundwater": "Groundwater the city pumped in all, acre feet",
     "groundwater_city": "The part pumped from wells under the city, acre feet",
     "groundwater_avra": "The part pumped from Avra Valley, west of the city, acre feet",
+    "groundwater_over": "The part pumped past the legal limit, acre feet",
     "shortage": "Water needed that nothing supplied, acre feet",
     "stored": "Water in storage at the end of the year, acre feet",
     "recycled": "Recycled water put to new use by data centers or downtown releases, acre feet",
@@ -147,7 +148,18 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict]:
         usual = min(p.groundwater_limit, a["city_groundwater_today"] * (
             1 + a["city_wells_follow_demand"] * (needed / needed_today - 1)))
         supply = share_out(needed, river, stored, usual,
-                           p.groundwater_limit, a["storage_limit"], p.river_share_first)
+                           p.groundwater_limit, a["storage_limit"], p.river_share_first,
+                           p.new_wells and not p.cap_holds)
+        city_pumping = min(supply["groundwater"], max(usual, p.city_wells_limit))
+        # In the state's model the city's wells deliver only part of any extra pumping. Avra Valley makes up the rest.
+        city_pumping -= max(0.0, city_pumping - a["city_groundwater_today"]) * (1 - a["city_wells_deliver"])
+        avra_asked = supply["groundwater"] - city_pumping
+        avra = min(avra_asked, avra_delivers(avra_asked, p.new_wells) * a["avra_wells_deliver"])
+        if avra < avra_asked:  # share out the year again with only the groundwater that the wells deliver
+            supply = share_out(needed, river, stored, usual, city_pumping + avra, a["storage_limit"], p.river_share_first)
+            city_pumping = min(city_pumping, supply["groundwater"])
+            avra = supply["groundwater"] - city_pumping
+        supply["groundwater_over"] = max(0.0, supply["groundwater"] - p.groundwater_limit)
         stored = supply["stored"]
         recycled = p.data_center_recycled * arrived + p.downtown_release_added
         if recycled > a["recycled_water_unsold"]:
@@ -164,18 +176,18 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict]:
         farm_acres_built = p.farm_acres_built * arrived
         golf_acres_built = p.golf_acres_built * arrived
         basin_acres = p.basin_acres * by_2100 + p.business_basin_acres * arrived
-        city_pumping = min(supply["groundwater"], max(usual, p.city_wells_limit))
-        # In the state's model the city's wells deliver only part of any extra pumping. Avra Valley makes up the rest.
-        city_pumping -= max(0.0, city_pumping - a["city_groundwater_today"]) * (1 - a["city_wells_deliver"])
         near_wells = NearWells(a["city_groundwater_today"] - city_pumping, golf, p.downtown_release_added,
                                (before_sale - a["river_right"]) * a["pima_mine_road_share"],
-                               farm_water * a["farm_share_groundwater"], supply["groundwater"] - city_pumping,
+                               farm_water * a["farm_share_groundwater"], 0.0 if p.new_wells else avra,
+                               avra if p.new_wells else 0.0, supply["river_to_storage"] - supply["from_storage"],
                                summer, winter)
         case = Case(
             cap_used=supply["river_used"] - (needed_today - a["city_groundwater_today"]),
             stored=stored - a["stored_today"],
             shortage=supply["shortage"],
-            level=0.0,  # filled in below, from every year together
+            over_limit=supply["groundwater_over"],
+            level=0.0,  # this and the next are filled in below, from every year together
+            avra_level=0.0,
             near_wells=near_wells,
             home_water_added=(home_use - a["people_today"] * a["home_use"]) * ACRE_FEET_PER_GALLON_A_DAY,
             business_water_added=p.business_drinking_water * arrived,
@@ -192,6 +204,7 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict]:
             green_space_acres=p.green_space_acres * by_2100,
             large_fires=_large_fires(year, p),
             release_added=p.downtown_release_added,
+            stores_first=p.river_share_first < 1,
             price_cut=p.price_cut * arrived,
             water_saved_by_price=home_use * p.price_cut * arrived / (1 - p.price_cut * arrived) * ACRE_FEET_PER_GALLON_A_DAY,
             summer_rain=summer,
@@ -210,7 +223,8 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict]:
             "needed": needed,
             **supply,
             "groundwater_city": city_pumping,
-            "groundwater_avra": supply["groundwater"] - city_pumping,
+            "groundwater_avra": avra,
+            "avra_asked": avra_asked,
             "recycled": recycled,
             "farm_golf_retired": farm_water - river_lost + golf,
             "farm_golf_groundwater_retired": farm_water * a["farm_share_groundwater"] + golf,
@@ -222,7 +236,7 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict]:
 
 def _river(year: int, p: Plan, a: dict[str, float]) -> tuple[float, float]:
     """The city's river water, before and after the one sale already made."""
-    if not p.river_cuts_begin_2027 or year < 2027:
+    if year < 2027:
         return a["river_right"], a["river_right"]
     if year == 2027:
         return a["river_early_cut"], a["river_early_cut"] - a["river_sold_2027"]
@@ -262,13 +276,14 @@ def _on_path(year: int, path: tuple[float, ...], end: float, done: float) -> flo
 
 def share_out(needed: float, river: float, stored: float, usual_groundwater: float,
               groundwater_limit: float, storage_limit: float,
-              river_share_first: float = 1.0) -> dict[str, float]:
+              river_share_first: float = 1.0, past_limit: bool = False) -> dict[str, float]:
     """Meet one year's need in the agreed order and store the river water left over.
 
     Usual groundwater, river water, stored water, then groundwater to the limit. When only
     a share of the river water is used first, groundwater to the limit comes straight after
     it, then the rest of the river water, then stored water. River water that storage has no
-    room for is used in place of any groundwater past the usual amount.
+    room for is used in place of any groundwater past the usual amount. Groundwater past the
+    limit, where the town drills new wells, comes last and meets what nothing else could.
     """
     used = {"river": 0.0, "stored": 0.0, "groundwater": 0.0}
     limits = {"river": river, "stored": stored, "groundwater": groundwater_limit}
@@ -282,6 +297,9 @@ def share_out(needed: float, river: float, stored: float, usual_groundwater: flo
         take = max(0.0, min(missing, min(up_to, limits[source]) - used[source]))
         used[source] += take
         missing -= take
+    over = missing if past_limit else 0.0
+    used["groundwater"] += over
+    missing -= over
     room = storage_limit - (stored - used["stored"])
     to_storage = min(river - used["river"], room)
     spare = river - used["river"] - to_storage
@@ -295,6 +313,7 @@ def share_out(needed: float, river: float, stored: float, usual_groundwater: flo
         "river_left": river - used["river"] - to_storage,
         "from_storage": used["stored"],
         "groundwater": used["groundwater"],
+        "groundwater_over": over,
         "shortage": missing,
         "stored": stored - used["stored"] + to_storage,
     }

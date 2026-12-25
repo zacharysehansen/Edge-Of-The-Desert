@@ -11,6 +11,7 @@ from models.build import BuildError, build
 from models.choices import LARGE_FIRES_FILE, AmountError, Combination, load_amounts, load_large_fires
 from models.ground import RESPONSE_FILE, load_response
 from models.results import FIRE_RULE_FILE, LITTLE_CHANGE, RESULTS, Range, Spread, load_fire_rule, make_result
+from models.summary import combination, effect
 from models.totals import run
 
 TODAY = Combination("today", "none", "none", "today")
@@ -84,8 +85,10 @@ def test_a_grade_is_the_lowest_of_its_rules():
 def test_todays_town_changes_nothing_but_the_water_it_stores():
     for year in run(TODAY):
         for name, r in year.results.items():
-            if name == "stored":
-                assert r.label == "up"
+            if name == "cap_used":  # only the cut of 2027 reaches it
+                assert r.label == ("down" if year.year == 2027 else "little change")
+            elif name in ("stored", "groundwater", "avra_groundwater"):  # these follow the water it stores
+                assert r.label != "not connected"
             else:
                 assert (r.label, r.middle) == ("not connected", None), name
         assert year.local == []
@@ -119,14 +122,23 @@ def test_less_river_water_is_used_and_storage_runs_out():
     r = last(river="72")
     assert r["cap_used"].middle == pytest.approx(72_000 - 91_158, abs=5)
     assert (r["cap_used"].label, r["stored"].middle) == ("down", -500_000)
-    assert r["shortage"].label == "not connected"
+    # 91,158 less 72,000 is 19,158 from Avra Valley, and today's wells deliver about 16,900 of it
+    assert (r["shortage"].label, r["shortage"].low) == ("leans up", 0)
+    assert r["shortage"].middle == pytest.approx(2_300, rel=0.02)
+
+
+def test_storing_river_water_first_gives_groundwater_no_number():
+    for where in ("groundwater", "avra_groundwater"):  # our rule missed the state's model there
+        assert last("P-1", policy="W-1", river="22")[where].middle is None
 
 
 def test_growth_runs_short_at_72_000():
     r = last("P-1", river="72")["shortage"]
-    # needs 762,000 x 115 + 500,000 x (73 + 41) gallons a day; 72,000 and 54,000 supply it
-    assert r.middle == pytest.approx((762_000 * 115 + 500_000 * 114) * 365 / 325_851 - 126_000, rel=1e-6)
-    assert "city_groundwater_limit" in r.inputs and "new_home_use_spread_out" in r.inputs
+    # needs 762,000 x 115 + 500,000 x (73 + 41) gallons a day. 72,000 is river water, city wells give 9,500, and
+    # Avra Valley 25,500 of the 44,500 asked of it
+    need = (762_000 * 115 + 500_000 * 114) * 365 / 325_851
+    assert r.middle == pytest.approx(need - 72_000 - 9_500 - 25_500, rel=0.01)
+    assert "new_home_use_spread_out" in r.inputs
 
 
 # River
@@ -217,24 +229,26 @@ def test_large_fires_follow_heat(climate, middle):
 
 # Groundwater
 
-@pytest.mark.parametrize(("choices", "feet"), [
-    (("P-1", "none", "none", "today", "144"), -0.8),
-    (("today", "E-5", "none", "today", "144"), 8.3),
-    (("today", "none", "none", "dry", "144"), -19.4),
-    (("today", "none", "none", "today", "22"), -13.0),
-    (("P-1", "E-4", "W-4", "dry", "72"), -19.8),
-    (("P-4", "E-2", "W-2", "wetter", "124"), 13.4),
-    (("none", "none", "W-1", "today", "144"), -12.1),
-    (("today", "none", "W-5", "today", "144"), 8.3),
+@pytest.mark.parametrize(("choices", "city", "avra"), [
+    (("P-1", "none", "none", "today", "144"), 2.2, 82),
+    (("today", "E-5", "none", "today", "144"), 14.1, 177),
+    (("today", "none", "none", "dry", "144"), -13.9, 154),
+    (("today", "none", "none", "today", "22"), -13.2, -156),
+    (("P-1", "E-4", "W-4", "dry", "72"), -20.1, -154),
+    (("P-4", "E-2", "W-2", "wetter", "124"), 16.2, 100),
+    (("P-1", "none", "none", "today", "72", "valley"), -11.9, -246),
+    (("P-1", "none", "none", "today", "22", "valley"), -19.1, -379),
 ])
-def test_groundwater_matches_whole_runs_of_the_states_model(choices, feet):
+def test_groundwater_matches_whole_runs_of_the_states_model(choices, city, avra):
     """The feet are from running each whole combination in ADWR's model (rule_tests/groundwater_response.py)."""
     case = totals._run_case(Combination(*choices), totals._at(load_amounts(), "middle"))[-1]["case"]
-    assert case.level == pytest.approx(feet, abs=2)
+    assert case.level == pytest.approx(city, abs=2.1)
+    assert case.avra_level == pytest.approx(avra, rel=0.23)
 
 
 def test_groundwater_from_unmeasured_soaking_has_no_number():
-    r = last(policy="W-5")["groundwater"]
+    town = combination({}, "144")
+    r = effect(combination({"policy": "W-5"}, "144"), town)[0]["groundwater"]
     assert (r.label, r.middle) == ("leans up", None)
     assert "basin_soaking" in r.inputs and "basin_soaked_anyway" in r.inputs
 

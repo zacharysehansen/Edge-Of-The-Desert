@@ -63,8 +63,8 @@ def test_extra_runs_sit_in_their_own_tables(tmp_path):
     got = set(con.execute("SELECT DISTINCT run, combination FROM extra_results"))
     want = {(r.name, i.id) for r in EXTRA_RUNS for i in c if r.applies(i)}
     assert got == want == set(con.execute("SELECT DISTINCT run, combination FROM extra_water"))
-    assert con.execute("SELECT count(*) FROM extra_results").fetchone()[0] == len(want) * 75 * 9
-    assert con.execute("SELECT count(*) FROM results").fetchone()[0] == 2 * 75 * 9
+    assert con.execute("SELECT count(*) FROM extra_results").fetchone()[0] == len(want) * 75 * 11
+    assert con.execute("SELECT count(*) FROM results").fetchone()[0] == 2 * 75 * 11
     con.close()
 
 

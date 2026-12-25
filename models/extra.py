@@ -1,4 +1,5 @@
-"""Runs outside the main table: the same entry point with an amount changed, in today's climate with no water policy."""
+"""Runs outside the main table: the same entry point with an amount changed, in today's climate, with no water policy
+and no pumping past the limit."""
 
 from __future__ import annotations
 
@@ -16,7 +17,7 @@ class ExtraRun:
     reaches: Callable[[Combination], bool]  # the combinations the change can reach
 
     def applies(self, c: Combination) -> bool:
-        return c.policy == "none" and c.climate == "today" and self.reaches(c)
+        return c.policy == "none" and c.climate == "today" and c.wells == "today" and self.reaches(c)
 
     def change(self, amounts: Mapping[str, Amount]) -> dict[str, Amount]:
         """The amounts with this run's values, each a choice held at one value."""

@@ -19,7 +19,7 @@ from itertools import product
 from pathlib import Path
 
 from models import totals
-from models.choices import CLIMATE, ECONOMY, KINDS, POLICY, POPULATION, RIVER, Amount, Combination, load_amounts
+from models.choices import CLIMATE, ECONOMY, KINDS, POLICY, POPULATION, RIVER, WELLS, Amount, Combination, load_amounts
 from models.extra import EXTRA_RUNS
 from models.local import LOCAL_RESULTS, PLACES
 from models.results import EVIDENCE, LABELS, LITTLE_CHANGE, NO_NUMBER, RESULTS, Result
@@ -37,7 +37,7 @@ class BuildError(RuntimeError):
 
 
 def every_combination() -> list[Combination]:
-    return [Combination(*c) for c in product(POPULATION, ECONOMY, POLICY, CLIMATE, RIVER)]
+    return [Combination(*c) for c in product(POPULATION, ECONOMY, POLICY, CLIMATE, RIVER, WELLS)]
 
 
 def build(path: Path = DEFAULT_PATH, combinations: Iterable[Combination] | None = None,
@@ -61,8 +61,8 @@ def build(path: Path = DEFAULT_PATH, combinations: Iterable[Combination] | None 
             # The rules for each row are checked in _check, all at once, which takes a fifth of the time
             con.execute("PRAGMA ignore_check_constraints = ON")
             con.executescript(_schema())
-            con.executemany("INSERT INTO combinations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                            [(c.id, c.population, c.economy, c.policy, c.climate, c.river, *c.names) for c in combinations])
+            con.executemany("INSERT INTO combinations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            [(c.id, *c.codes, *c.names) for c in combinations])
             jobs = [("", c, amounts) for c in combinations]
             for extra in EXTRA_RUNS:
                 changed = extra.change(amounts)
@@ -198,9 +198,11 @@ def _schema() -> str:
         {_known('policy', POLICY)},
         {_known('climate', CLIMATE)},
         {_known('river', RIVER)},
+        {_known('wells', WELLS)},
         population_name TEXT NOT NULL, economy_name TEXT NOT NULL,
         policy_name TEXT NOT NULL, climate_name TEXT NOT NULL, river_name TEXT NOT NULL,
-        UNIQUE (population, economy, policy, climate, river)
+        wells_name TEXT NOT NULL,
+        UNIQUE (population, economy, policy, climate, river, wells)
     ) STRICT;
     CREATE TABLE notes (note INTEGER PRIMARY KEY, inputs TEXT NOT NULL, reason TEXT NOT NULL CHECK (reason <> '')) STRICT;
     {_yearly_tables("")}
@@ -246,7 +248,7 @@ def _about() -> dict[str, str]:
         "low, middle and high": "Each combination is run three times: an easy case, a middle case and a hard "
                                 "case. Water adds up inside each case, not down the low or high columns.",
         "combinations": "One row for each combination of choices.",
-        "combinations.combination": "The five choices joined by slashes. Used in the other tables.",
+        "combinations.combination": "The six choices joined by slashes. Used in the other tables.",
         "water": "One row for each combination and year: where the town's water came from.",
         "water.combination": "The combination, as in the combinations table.",
         "water.year": "Calendar year.",
@@ -302,14 +304,14 @@ def _about() -> dict[str, str]:
     about["local_results.acres"] = "Size of the place that year, in the middle case."
     for column in ("combination", "year", "label", "evidence", "low", "middle", "high", "note"):
         about[f"local_results.{column}"] = about[f"results.{column}"]
-    for choice in ("population", "economy", "policy", "climate", "river"):
+    for choice in ("population", "economy", "policy", "climate", "river", "wells"):
         about[f"combinations.{choice}"] = f"Code of the {choice} choice."
         about[f"combinations.{choice}_name"] = f"Plain name of the {choice} choice."
     for name, meaning in WATER.items():
         for end, which in ENDS.items():
             about[f"water.{name}_{end}"] = f"{meaning}. The {which}."
-    extra = "The extra runs, which change one amount, in today's climate with no water policy. " + " ".join(
-        f"{r.name}: {r.meaning}." for r in EXTRA_RUNS)
+    extra = ("The extra runs, which change one amount, in today's climate, with no water policy and no pumping past the "
+             "limit. " + " ".join(f"{r.name}: {r.meaning}." for r in EXTRA_RUNS))
     for table in ("water", "results"):
         about[f"extra_{table}"] = f"{extra} Same columns as {table}, plus the run."
         about[f"extra_{table}.run"] = "Name of the extra run."

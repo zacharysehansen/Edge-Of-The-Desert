@@ -5,6 +5,8 @@ between the two runs, in feet, averaged over the model's squares in the Tucson u
 from the Santa Cruz and Rillito rivers. WORKDIR is the folder rule_tests.groundwater_rerun made, OUTDIR a new one.
     python -m rule_tests.groundwater_response WORKDIR OUTDIR                 each flow on its own
     python -m rule_tests.groundwater_response WORKDIR OUTDIR combinations    whole combinations, against our rule
+    python -m rule_tests.groundwater_response CURVES AVRA save               write models/ground_response.json from the
+                                                                             folders of the first run and of avra_pumping
 """
 
 import json
@@ -32,7 +34,7 @@ from rule_tests.groundwater_rerun import (
     cell,
 )
 
-YEARS, STEPS, AT_ONCE = 75, 4, 6
+YEARS, STEPS, AT_ONCE = 75, 4, 10
 DAYS = 365.25
 SOLVER = Path(".venv/modflow/mfnwt")
 
@@ -77,6 +79,13 @@ def away_from_the_river() -> np.ndarray:
     lon, lat = middles()
     miles = river_miles(pd.DataFrame({"lon": lon.ravel(), "lat": lat.ravel()})).reshape(lon.shape)
     return urban_area() & (miles > 2)
+
+
+def under_avra(active: np.ndarray) -> np.ndarray:
+    """The model's squares in Avra Valley."""
+    m = np.zeros(active.shape, bool)
+    m[AVRA] = True
+    return m & active
 
 
 def changes(active: np.ndarray, rech: np.ndarray, wet: np.ndarray) -> tuple[dict, np.ndarray]:
@@ -130,6 +139,7 @@ def changes(active: np.ndarray, rech: np.ndarray, wet: np.ndarray) -> tuple[dict
     print("recharge that follows rain", round(natural.sum()), "acre feet a year, under the city away from the river",
           round(natural[near].sum()))
     none = np.zeros(active.shape)
+    valley = np.argwhere(under_avra(active))
     mine, plants = spread_over(box(PIMA_MINE), 10_000), spread_over(below_plants, 10_000)
     return {
         "same": ([], none),
@@ -145,6 +155,8 @@ def changes(active: np.ndarray, rech: np.ndarray, wet: np.ndarray) -> tuple[dict
         "wastewater, far end": ([], spread_over(far_end, 10_000)),
         "Avra Valley wells": (
             [(q.l, q.r, q.c, 10_000 * q.af / recovery.af.sum()) for q in recovery.itertuples()], none),
+        "Avra Valley new wells": ([(int(np.argmax(wet[:, i, j])), i, j, 10_000 / len(valley)) for i, j in valley], none),
+        "Avra Valley storage": ([], spread_over(box(CAVSARP) | box(SAVSARP), 10_000)),
         "rain recharge": ([], .2 * natural),
         "rain recharge less": ([], -.2 * natural),
         "together": (at_city(10_000), -mine + plants - .2 * natural),
@@ -182,12 +194,45 @@ def write(work: Path, out: Path):
             m.rch.nrchop, wet)
 
 
+def save(curves: Path, avra: Path) -> None:
+    """Feet for 10,000 acre feet a year more water in the ground, and what Avra Valley's wells deliver."""
+    answers, pumping = json.loads((curves / "answers.json").read_text()), json.loads((avra / "avra.json").read_text())
+    wells, asked = ("today", "city's wells"), (10_000, 20_000, 30_000, 47_000, 80_000, 130_000)
+    delivery = {"asked": [0, *asked]} | {
+        key: [0, *(round(float(np.mean(pumping[f"{place} {q}"]["delivered"])), 1) for q in asked)]
+        for key, place in (wells, ("valley", "whole valley"))}
+    out = {"about": ABOUT}
+    for name, area in (("feet", "city"), ("feet_avra", "avra")):
+        a = {k: np.array(v) for k, v in answers[area].items()}
+        rows = {"city wells": 2 * a["city wells less"], "wastewater near": a["wastewater, whole reach"],
+                "wastewater far": a["wastewater, far end"],
+                "rain recharge": (a["rain recharge"] - a["rain recharge less"]) / 2,
+                "Avra Valley wells": -a["Avra Valley wells"] * 10_000 / delivery["today"][1],
+                "Avra Valley new wells": -a["Avra Valley new wells"] * 10_000 / delivery["valley"][1]}
+        rows |= {k: a[k] for k in ("Pima Mine Road", "golf", "farms", "downtown release", "street basins",
+                                   "Avra Valley storage")}
+        out[name] = {k: [round(float(q), 4) for q in v] for k, v in rows.items()}
+    out["avra_delivery"] = delivery
+    Path("models/ground_response.json").write_text(json.dumps(out))
+
+
+ABOUT = ("Feet of change in the water table, 1 to 75 years after a lasting change of 10,000 acre feet a year more water in "
+         "the ground (rain recharge: 20 percent more). feet: under the urban area more than 2 miles from the Santa Cruz "
+         "and Rillito rivers. feet_avra: under Avra Valley. ADWR's Tucson model, pumping and recharge held at 2024. City "
+         "wells: twice the answer to 5,000 less pumping, because the model could not deliver all of an increase at these "
+         "wells. avra_delivery: acre feet a year that Avra Valley's wells deliver, on average over 75 years, for each "
+         "amount asked of them. today: the city's well sites. valley: wells over all of it.")
 UNITS = {"city wells": "city wells less", "wastewater near": "wastewater, whole reach",
          "wastewater far": "wastewater, far end"}
 CHECKS = (("P-1", "none", "none", "today", "144"), ("today", "E-5", "none", "today", "144"),
           ("today", "none", "none", "dry", "144"), ("today", "none", "none", "today", "22"),
           ("P-1", "E-4", "W-4", "dry", "72"), ("P-4", "E-2", "W-2", "wetter", "124"),
-          ("none", "none", "W-1", "today", "144"), ("today", "none", "W-5", "today", "144"))
+          ("none", "none", "W-1", "today", "144"), ("today", "none", "W-5", "today", "144"),
+          ("today", "none", "none", "today", "144"), ("P-1", "none", "none", "today", "72"),
+          ("P-1", "none", "none", "today", "72", "valley"), ("today", "none", "none", "today", "22", "valley"),
+          ("P-1", "none", "none", "today", "22"), ("P-1", "none", "none", "today", "22", "valley"),
+          ("none", "none", "none", "today", "22"), ("none", "none", "none", "today", "22", "valley"),
+          ("P-1", "none", "W-1", "today", "22"), ("P-1", "none", "W-1", "today", "22", "valley"))
 
 
 def combination_runs(work: Path, out: Path) -> None:
@@ -198,18 +243,27 @@ def combination_runs(work: Path, out: Path) -> None:
     out.mkdir(parents=True, exist_ok=False)
     new, active, wells, options, rech, nrchop, wet = write(work, out)
     parts, near = changes(active, rech * CELL * DAYS / FT3 * active, wet)
-    amounts, want = _at(load_amounts(), "middle"), {}
+    amounts, want, avra, got_avra, city = _at(load_amounts(), "middle"), {}, {}, {}, {}
+    in_valley = under_avra(active)
     for n, choices in enumerate([None, *CHECKS]):
         by_year = np.zeros((YEARS, len(FLOWS)))
         if choices:
-            cases = [y["case"] for y in _run_case(Combination(*choices), amounts)]
-            by_year, want[choices] = flows(cases, amounts), np.array([c.level for c in cases])
+            years = _run_case(Combination(*choices), amounts)
+            cases = [y["case"] for y in years]
+            by_year = flows(cases, amounts)
+            want[choices] = np.array([[c.level for c in cases], [c.avra_level for c in cases]])
+            # Ask for all the town wants. The state's model delivers what it can
+            at = FLOWS.index("Avra Valley new wells" if choices[-1] == "valley" else "Avra Valley wells")
+            by_year[:, at] = [-y["avra_asked"] / 10_000 for y in years]
+            avra[choices] = sum(y["avra_asked"] for y in years)
+            got_avra[choices] = sum(y["groundwater_avra"] for y in years)
+            city[choices] = sum(-c.near_wells.pumped_less for c in cases)
         well_rows, recharge = {}, {}
         for year, amount in enumerate(by_year):
             rows, more = [], rech.copy()
             for name, share in zip(FLOWS, amount, strict=True):
                 some_wells, some_rech = parts[UNITS.get(name, name)]
-                sign = 2 if name == "city wells" else -1 if name == "Avra Valley wells" else 1
+                sign = 2 if name == "city wells" else -1 if name.startswith("Avra Valley") and "wells" in name else 1
                 if name == "city wells" and share < 0:  # ask for all of it: the state's model delivers what it can
                     share = share / amounts["city_wells_deliver"]
                 rows += [(k, i, j, af * sign * share) for k, i, j, af in some_wells]
@@ -228,20 +282,33 @@ def combination_runs(work: Path, out: Path) -> None:
         new.change_model_ws(str(out / f"run_{n:02d}"), reset_external=True)
         new.write_input()
 
-    def solve(n: int) -> np.ndarray:
+    def solve(n: int) -> tuple[np.ndarray, np.ndarray, float]:
         folder = out / f"run_{n:02d}"
         q = subprocess.run([str(SOLVER.resolve()), "future.nam"], cwd=folder, capture_output=True, text=True)
         if "Normal termination" not in q.stdout:
             raise RuntimeError(f"run {n}: the model stopped early: {q.stdout[-400:]}")
         h = flopy.utils.HeadFile(str(folder / "future.hds"))
-        return np.array([np.nanmean(top_level(h.get_data(kstpkper=k))[near]) for k in h.get_kstpkper()])
+        tops = [top_level(h.get_data(kstpkper=k)) for k in h.get_kstpkper()]
+        text = (folder / "future.list").read_text(errors="replace")
+        pumped = float(re.findall(r"WELLS\s+=\s*([\d.E+]+)", text)[-2]) / FT3
+        levels = np.array([[np.nanmean(t[near]), np.nanmean(t[in_valley])] for t in tops])
+        if levels.shape != (YEARS, 2) or not np.isfinite(levels).all():
+            raise ValueError(f"run {n}: levels are missing")
+        return levels[:, 0], levels[:, 1], pumped
     with ThreadPoolExecutor(AT_ONCE) as pool:
         levels = list(pool.map(solve, range(len(CHECKS) + 1)))
     show = [9, 24, 49, 74]
-    for choices, level in zip(CHECKS, levels[1:], strict=True):
-        whole = level - levels[0]
-        print(f"{'/'.join(choices):28} years 10, 25, 50, 75: whole model {whole[show].round(1)}, our rule "
-              f"{want[choices][show].round(1)}, largest gap {np.abs(whole - want[choices]).max():.1f} ft")
+    for choices, (level, valley, pumped) in zip(CHECKS, levels[1:], strict=True):
+        print("/".join(choices))
+        for name, whole, ours, least, share in (("city", level - levels[0][0], want[choices][0], 2, .1),
+                                                ("Avra Valley", valley - levels[0][1], want[choices][1], 15, .2)):
+            gap, room = np.abs(whole - ours)[show], np.maximum(least, share * np.abs(whole[show]))
+            print(f"  {name:12} years 10, 25, 50, 75: whole model {whole[show].round(1)}, our rule {ours[show].round(1)} "
+                  f"{'pass' if (gap <= room).all() else 'FAIL'}")
+        if avra[choices] > 5_000 * YEARS:  # what is left after the city wells' own part
+            got = pumped - levels[0][2] - city[choices]
+            print(f"  delivered    asked {avra[choices]:,.0f}, whole model {got:,.0f}, our rule {got_avra[choices]:,.0f} "
+                  f"{'pass' if .7 <= got / got_avra[choices] <= 1.3 else 'FAIL'}")
 
 
 def main(work: Path, out: Path) -> None:
@@ -271,23 +338,26 @@ def main(work: Path, out: Path) -> None:
         if "Normal termination" not in q.stdout:
             raise RuntimeError(f"{name}: the model stopped early: {q.stdout[-400:]}")
         h = flopy.utils.HeadFile(str(folder / "future.hds"))
-        level = np.array([np.nanmean(top_level(h.get_data(kstpkper=k))[near]) for k in h.get_kstpkper()])
+        tops = [top_level(h.get_data(kstpkper=k)) for k in h.get_kstpkper()]
+        level = np.array([[np.nanmean(t[where]) for t in tops] for where in (near, under_avra(active))])
         whole = np.array([top_level(h.get_data(kstpkper=h.get_kstpkper()[-1]))])
         text = (folder / "future.list").read_text(errors="replace")
         out_wells = float(re.findall(r"WELLS\s+=\s*([\d.E+]+)", text)[-2])
-        if len(level) != YEARS or not np.isfinite(level).all():
+        if level.shape != (2, YEARS) or not np.isfinite(level).all():
             raise ValueError(f"{name}: levels are missing")
         return name, level, whole, out_wells / FT3
     with ThreadPoolExecutor(AT_ONCE) as pool:
         done = {name: (level, whole, taken) for name, level, whole, taken in pool.map(solve, runs)}
-    base = done["same"][0]
+    base, base_avra = done["same"][0]
     print("urban squares more than 2 miles from the river", int(near.sum()))
     print("held at 2024, feet since the first year, by year 10, 25, 50, 75:",
           [round(float(base[n - 1] - base[0]), 1) for n in (10, 25, 50, 75)])
-    answers = {}
-    for name, (level, _, taken) in done.items():
+    answers, answers_avra = {}, {}
+    for name, ((level, avra), _, taken) in done.items():
         if name != "same":
             answers[name] = (level - base).round(4).tolist()
+            answers_avra[name] = (avra - base_avra).round(3).tolist()
+            print(f"{name:26} under Avra Valley {[round(answers_avra[name][n - 1], 1) for n in (1, 10, 25, 50, 75)]}")
             asked = sum(max(w[3], 0) for w in runs[name][0]) * YEARS
             print(f"{name:26} feet by year 1, 10, 25, 50, 75: "
                   f"{[round(answers[name][n - 1], 2) for n in (1, 10, 25, 50, 75)]}"
@@ -296,8 +366,9 @@ def main(work: Path, out: Path) -> None:
     parts += answers["rain recharge less"]
     print("four changes added up", parts[[9, 24, 49, 74]].round(2), "run together",
           np.array(answers["together"])[[9, 24, 49, 74]])
-    (out / "answers.json").write_text(json.dumps(answers))
+    (out / "answers.json").write_text(json.dumps({"city": answers, "avra": answers_avra}))
 
 
 if __name__ == "__main__":
-    (combination_runs if sys.argv[3:] == ["combinations"] else main)(Path(sys.argv[1]), Path(sys.argv[2]))
+    (combination_runs if sys.argv[3:] == ["combinations"] else
+     save if sys.argv[3:] == ["save"] else main)(Path(sys.argv[1]), Path(sys.argv[2]))

@@ -410,3 +410,19 @@ pass_mark = "Error smaller than no change, in the Rio Grande, lower Colorado, Im
 found = "17,755 acres in 444 squares and years, 8 blanks. Error 56 percent smaller (47 to 63). From 0.296 to 0.194, with the desert beside them at 0.154"
 date = "2026-12-25"
 outcome = "strong"
+
+["Groundwater under Avra Valley from the state's model"]
+rule = "groundwater_avra"
+result = "avra_groundwater"
+pass_mark = "The usual grades: error smaller than no change from 2011 to 2021, after the years the model was fitted to"
+found = "14 cases in 14 squares. Error 34 percent smaller than no change (15 to 53), but a rise of 50 feet where wells rose 100. All years since 1961: 66 cases, 44 percent smaller (32 to 54)"
+date = "2026-12-25"
+outcome = "strong"
+
+["Our groundwater rule against the state's model, storing river water first"]
+rule = "groundwater_storing"
+result = "groundwater"
+pass_mark = "In years 10, 25, 50 and 75, within 2 feet or a tenth under the city, and 15 feet or a fifth under Avra Valley"
+found = "Three towns with W-1. Up to 3 feet off under the city in the first 50 years, and up to 49 under Avra Valley"
+date = "2026-12-25"
+outcome = "not supported"

@@ -46,10 +46,14 @@ CLIMATE = {
     "dry": "Dry",
 }
 RIVER = {
-    "144": "144,000 acre feet of Colorado River water a year",
-    "124": "124,000 acre feet of Colorado River water a year",
-    "72": "72,000 acre feet of Colorado River water a year",
-    "22": "22,000 acre feet of Colorado River water a year",
+    "144": "Cuts end after 2028: 144,000 acre feet of Colorado River water a year",
+    "124": "Cuts stay as they are: 124,000 acre feet a year",
+    "72": "Large cut: 72,000 acre feet a year from 2029",
+    "22": "Severe cut: 22,000 acre feet a year from 2029",
+}
+WELLS = {
+    "today": "Today's wells, inside the legal limit",
+    "valley": "New wells across Avra Valley, past the legal limit",
 }
 
 
@@ -76,24 +80,25 @@ class Combination:
     policy: str
     climate: str
     river: str = "144"
+    wells: str = "today"
 
     def __post_init__(self):
-        for choice, known in zip(
-            (self.population, self.economy, self.policy, self.climate, self.river),
-            (POPULATION, ECONOMY, POLICY, CLIMATE, RIVER),
-            strict=True,
-        ):
+        for choice, known in zip(self.codes, (POPULATION, ECONOMY, POLICY, CLIMATE, RIVER, WELLS), strict=True):
             if choice not in known:
                 raise ValueError(f"unknown choice {choice!r}, expected one of {', '.join(known)}")
 
     @property
-    def id(self) -> str:
-        return "/".join((self.population, self.economy, self.policy, self.climate, self.river))
+    def codes(self) -> tuple[str, ...]:
+        return self.population, self.economy, self.policy, self.climate, self.river, self.wells
 
     @property
-    def names(self) -> tuple[str, str, str, str, str]:
+    def id(self) -> str:
+        return "/".join(self.codes)
+
+    @property
+    def names(self) -> tuple[str, ...]:
         return (POPULATION[self.population], ECONOMY[self.economy],
-                POLICY[self.policy], CLIMATE[self.climate], RIVER[self.river])
+                POLICY[self.policy], CLIMATE[self.climate], RIVER[self.river], WELLS[self.wells])
 
 
 def load_amounts(path: Path = AMOUNTS_FILE) -> dict[str, Amount]:
@@ -177,9 +182,10 @@ class Plan:
     river_share_first: float = 1
     groundwater_limit: float = 0
     city_wells_limit: float = 0  # 0: the city wells pump their usual amount and Avra Valley the rest
-    # Climate
-    river_cuts_begin_2027: bool = False
+    cap_holds: bool = False  # a promise not to pump more, kept even when the town is short
     river_from_2029: float = 0
+    new_wells: bool = False  # over all of Avra Valley, pumping past the legal limit
+    # Climate
     summer_rain: float = 0
     winter_rain: float = 0
     drought: bool = False
@@ -189,7 +195,7 @@ class Plan:
 
 
 def plan(c: Combination, a: dict[str, float]) -> Plan:
-    """Turn the five choices into amounts and add them up."""
+    """Turn the six choices into amounts and add them up."""
     parts: dict[str, Any] = {
         "groundwater_limit": a["city_groundwater_limit"],
         "business_greenness": a["green_building_business"],
@@ -249,7 +255,7 @@ def plan(c: Combination, a: dict[str, float]) -> Plan:
                 "city_wells_limit": a["city_wells_most"]},
         "W-2": {"downtown_release_added":
                 a["downtown_release_permit"] - a["downtown_release_today"]},
-        "W-3": {"groundwater_limit": a["city_groundwater_today"]},
+        "W-3": {"groundwater_limit": a["city_groundwater_today"], "cap_holds": True},
         "W-4": {"price_cut": a["price_cut_in_home_use"]},
         "W-5": {"basin_acres": a["basins_todays_streets"]},
     }
@@ -258,11 +264,11 @@ def plan(c: Combination, a: dict[str, float]) -> Plan:
         "wetter": climate("wetter"),
         "dry": climate("dry", drought=True),
     }
-    river = {"river_cuts_begin_2027": c.river != "144",
-             "river_from_2029": a["river_right"] if c.river == "144" else a[f"cap_{c.river}"]}
+    river = {"river_from_2029": a["river_right"] if c.river == "144" else a[f"cap_{c.river}"]}
+    wells = {"new_wells": c.wells == "valley"}
     basins = 0.0
     taken: set[str] = set()
-    for chosen in (population[c.population], economy[c.economy], policy[c.policy], climates[c.climate], river):
+    for chosen in (population[c.population], economy[c.economy], policy[c.policy], climates[c.climate], river, wells):
         basins += chosen.get("basin_acres", 0)
         clash = taken & chosen.keys()
         if clash:

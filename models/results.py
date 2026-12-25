@@ -23,8 +23,10 @@ RESULTS = {
     "cap_used": "Colorado River water the town drinks that year, change in acre feet",
     "stored": "Water the city has in storage at the end of the year, change in acre feet",
     "shortage": "Water needed that nothing supplies, acre feet a year",
+    "over_limit": "Groundwater the city pumps past its legal limit, acre feet a year",
     "groundwater": "Water table under the urban area more than 2 miles from the Santa Cruz and Rillito rivers, change in "
                    "feet",
+    "avra_groundwater": "Water table under Avra Valley, change in feet",
     "river_water": "Treated wastewater and storm water in the Santa Cruz River and its washes, change in acre feet a year",
     "greenness": "Summer greenness from satellites (NDVI) over the town and the land around it that any choice builds on, "
                  "percent change",
@@ -33,7 +35,8 @@ RESULTS = {
     "large_fires": "Fires of 1,000 acres or more a year within 100 km, nearly all in the mountains and open country more "
                    "than 20 km from town, percent change",
 }
-LITTLE_CHANGE = {"cap_used": 1_000, "stored": 1_000, "shortage": 1_000, "groundwater": 5, "river_water": 1_000,
+LITTLE_CHANGE = {"cap_used": 1_000, "stored": 1_000, "shortage": 1_000, "over_limit": 1_000, "groundwater": 5,
+                 "avra_groundwater": 5, "river_water": 1_000,
                  "greenness": 5, "desert_birds": 5, "river_birds": 5, "wildfire": 10, "large_fires": 10}
 LABELS = ("up", "down", "leans up", "leans down", "little change", "not connected")
 ADDS_UP, NO_NUMBER = "adds up water", "direction only"
@@ -43,14 +46,14 @@ FIRE_RULE_FILE = Path(__file__).with_name("wildfire_rule.json")
 # The amounts with a range that each result depends on
 PEOPLES_WATER = ("new_home_use_spread_out", "new_home_use_compact", "price_cut_in_home_use")
 CHANGES_YEARS = ("city_wells_follow_demand", "city_wells_deliver", "people_today", "other_use", "storage_limit",
-                 "stored_today", "pima_mine_road_share")  # changes the totals and not the plan
-LEVEL_ONLY = ("ground_answer_size", "recharge_rain", "wastewater_soaks_near", "wastewater_share", "wastewater_to_river",
-              "business_wastewater_share", "basin_soaking", "basin_soaked_anyway")
+                 "stored_today", "pima_mine_road_share", "avra_wells_deliver")  # changes the totals and not the plan
+LEVEL_ONLY = ("ground_answer_size", "avra_answer_size", "recharge_rain", "wastewater_soaks_near", "wastewater_share",
+              "wastewater_to_river", "business_wastewater_share", "basin_soaking", "basin_soaked_anyway")
 UNCERTAIN_SUPPLY = (*PEOPLES_WATER, "people_today", "other_use", "storage_limit", "stored_today", "city_groundwater_limit",
-                    "city_wells_follow_demand")
+                    "city_wells_follow_demand", "city_wells_deliver", "avra_wells_deliver")
 UNCERTAIN_RIVER = (*PEOPLES_WATER, "people_today", "wastewater_share", "wastewater_to_river", "business_wastewater_share",
                    "storm_rain_summer", "storm_rain_winter")
-UNCERTAIN_GROUND = (*UNCERTAIN_SUPPLY, "city_wells_deliver", "pima_mine_road_share", *LEVEL_ONLY)
+UNCERTAIN_GROUND = (*UNCERTAIN_SUPPLY, "pima_mine_road_share", *LEVEL_ONLY)
 UNCERTAIN_GREEN = (
     *PEOPLES_WATER, "people_today", "green_building_spread_out", "green_building_compact", "green_building_business",
     "green_rain_town_summer", "green_rain_town_winter", "green_rain_desert_summer", "green_rain_desert_winter",
@@ -59,13 +62,18 @@ UNCERTAIN_GREEN = (
 UNCERTAIN_BIRDS = ("birds_lost_to_paving", "birds_rain", "birds_greenness", *UNCERTAIN_GREEN)
 UNCERTAIN = tuple(dict.fromkeys(UNCERTAIN_GROUND + UNCERTAIN_RIVER + UNCERTAIN_BIRDS + ("river_birds_release",)))
 
-SUPPLY = "Each year's need is met from usual groundwater, river water, stored water and then more groundwater."
+SUPPLY = ("Each year's need is met from usual groundwater, river water, stored water and then more groundwater, up to the "
+          "legal limit. New wells across Avra Valley can go past it. Avra Valley's wells deliver "
+          "only what they deliver in the state's model.")
 RIVER = "From treated wastewater, and from storm water that follows the rain of each season."
 RIVER_BASINS = (" The basins would also keep some storm water out of the washes. How much is not known, so it widens the "
                 "range and is not in the middle value.")
 GROUNDWATER = ("From how the state's model of the Tucson basin answers changes in pumping by the city, farms and golf, in "
-               "water stored at Pima Mine Road, in wastewater and water released downtown, and in recharge from rain and "
-               "rain basins.")
+               "water stored at Pima Mine Road and in Avra Valley, in wastewater and water released downtown, and in "
+               "recharge from rain and rain basins.")
+AVRA = ("From how the state's model of the Tucson basin answers pumping in Avra Valley, river water stored there and taken "
+        "out, and the flows that also reach the city. Against a valley where as much is put in as is taken out. The state's "
+        "model showed half the rise that wells there measured from 2011 to 2021, so the range is wide.")
 WELLS_RUN_SHORT = (" In that model the city's wells deliver only about half of any extra pumping, so the rest is taken "
                    "from Avra Valley.")
 GREEN = ("Over today's town, the desert that any choice builds on and the farms that retire. From rain, building, closed "
@@ -87,7 +95,9 @@ NOT_REACHED = {
     "cap_used": "Nothing chosen changes how much water the town needs or can take.",
     "stored": "Nothing chosen changes how much water is stored.",
     "shortage": "The town's supply covers its need in every year.",
+    "over_limit": "The town never pumps past its legal limit.",
     "groundwater": "Nothing chosen changes pumping, or the water that soaks into the ground.",
+    "avra_groundwater": "Nothing chosen changes what is pumped, stored or soaks in there.",
     "river_water": "Nothing chosen changes the rain or how much wastewater reaches the river. Releasing water downtown "
                    "only moves it along the river.",
     "greenness": "Nothing chosen changes rain, plants or buildings.",
@@ -125,7 +135,9 @@ class NearWells(NamedTuple):
     released: float
     pima_mine_road: float
     farms: float
-    avra_pumped: float
+    avra_pumped: float  # from today's wells
+    avra_new_wells: float  # from wells over the whole valley
+    avra_stored: float  # river water put in less what was taken out
     summer_rain: float
     winter_rain: float
 
@@ -137,7 +149,9 @@ class Case:
     cap_used: float  # acre feet, against today
     stored: float
     shortage: float
-    level: float  # feet, against today
+    over_limit: float  # acre feet a year pumped past the legal limit
+    level: float  # feet, against today, under the city
+    avra_level: float
     near_wells: NearWells
     home_water_added: float  # acre feet, against today
     business_water_added: float
@@ -152,6 +166,7 @@ class Case:
     green_space_acres: float
     large_fires: Range
     release_added: float
+    stores_first: bool  # W-1: pumps before it uses all its river water
     price_cut: float
     water_saved_by_price: float  # acre feet a year
     paved: Sequence[tuple[float, float]]  # acres, and percent of them paved
@@ -185,20 +200,27 @@ def summarize(middle: Case, moved: Moved, assumed: Collection[str], base: Case |
     def result(name: str, rule: Rule, uncertain: Sequence[str], rules: Sequence[str], reason: str,
                untested: Rule | None = None, **more) -> Result:
         part = untested(middle) - (untested(base) if base else 0) if untested else 0.0
-        return make_result(name, rules, spread(rule, middle, moved, uncertain, base, base_moved), reason, assumed,
-                           untested=part, **more)
+        found = spread(rule, middle, moved, uncertain, base, base_moved)
+        if not base and name in ("shortage", "over_limit"):  # there is none today, so they cannot be under zero
+            found = found._replace(range=Range(*(max(0.0, v) for v in found.range)))
+        if not base and name == "avra_groundwater":  # water cannot rise past the land
+            found = found._replace(range=Range(*(min(middle.amounts["avra_depth_today"], v) for v in found.range)))
+        return make_result(name, rules, found, reason, assumed, untested=part, **more)
 
     def rain_of(c: Case | None) -> tuple[float, float]:
         return (c.summer_rain, c.winter_rain) if c else (0, 0)
 
     rain = rain_of(middle) != rain_of(base)
     green = [r for r in _green_rules(middle) if not base or r not in _green_rules(base)]
+    storing = ["groundwater_storing"] * middle.stores_first
     kept = _kept_by_basins(middle, moved) - (_kept_by_basins(base, base_moved or {}) if base else 0)
     supply = {name: result(name, rule, UNCERTAIN_SUPPLY, [], SUPPLY, adds_up=True) for name, rule in SUPPLY_RULES.items()}
     return supply | {
         "groundwater": result("groundwater", lambda c: c.level, UNCERTAIN_GROUND,
-                              ["groundwater_urban"] + ["recharge_rain"] * rain,
+                              ["groundwater_urban"] + ["recharge_rain"] * rain + storing,
                               GROUNDWATER + WELLS_RUN_SHORT * (middle.near_wells.pumped_less < 0)),
+        "avra_groundwater": result("avra_groundwater", lambda c: c.avra_level, UNCERTAIN_GROUND,
+                                   ["groundwater_avra"] + ["recharge_rain"] * rain + storing, AVRA),
         "river_water": result("river_water", river_water, UNCERTAIN_RIVER, ["storm_water"] * rain,
                               RIVER + RIVER_BASINS * (kept > 0), adds_up=True, left_out=-kept),
         "greenness": result("greenness", _greenness, UNCERTAIN_GREEN, green, GREEN, _untested_greenness),
@@ -211,7 +233,7 @@ def summarize(middle: Case, moved: Moved, assumed: Collection[str], base: Case |
 
 
 SUPPLY_RULES: dict[str, Rule] = {"cap_used": lambda c: c.cap_used, "stored": lambda c: c.stored,
-                                 "shortage": lambda c: c.shortage}
+                                 "shortage": lambda c: c.shortage, "over_limit": lambda c: c.over_limit}
 
 
 def make_result(name: str, rules: Sequence[str], found: Spread, reason: str, assumed: Collection[str],

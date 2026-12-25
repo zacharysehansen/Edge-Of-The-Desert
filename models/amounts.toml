@@ -243,7 +243,7 @@ kind = "choice"
 [river_early_cut]
 value = 124000
 unit = "acre feet a year"
-source = "Federal cuts for 2027 and 2028, High Country News, November 2026. Used at every river setting but 144,000"
+source = "Federal cuts for 2027 and 2028, High Country News, November 2026. Used at every river setting"
 kind = "measured"
 
 [river_sold_2027]
@@ -672,3 +672,26 @@ value = 22000
 unit = "acre feet a year from 2029"
 source = "The same table: Tucson keeps 22,194 when the lower basin is short 1.5 million acre feet"
 kind = "choice"
+
+[avra_wells_deliver]
+value = 1
+low = 0.7
+high = 1.3
+high_eases = true
+unit = "times the acre feet a year that Avra Valley's wells deliver in the state's model"
+source = "ADWR's model, rule_tests/avra_pumping.py. Asked for 47,000 a year, the city's well sites delivered 18,000 to 33,000 in the years from the 10th to the 75th, against 26,000 on average"
+kind = "measured"
+
+[avra_answer_size]
+value = 1
+low = 0.65
+high = 2
+unit = "times the state model's answer under Avra Valley"
+source = "Measured over modeled ten year changes at Avra Valley wells, rule_tests/avra_levels.py: 0.65 from 1961, 1.6 from 2001, 2.0 from 2011"
+kind = "measured"
+
+[avra_depth_today]
+value = 212
+unit = "feet down to the water under Avra Valley, the most it can rise"
+source = "ADWR well readings, median of 102 wells in Avra Valley since 2018. One well in ten is under 171 and one in ten over 314"
+kind = "measured"
