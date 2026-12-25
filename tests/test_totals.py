@@ -13,14 +13,15 @@ def one(population="P-5", economy="none", policy="none", climate="today"):
     return {y.year: y for y in run(Combination(population, economy, policy, climate))}
 
 
-def test_todays_town_needs_about_94000_acre_feet_every_year():
+def test_todays_town_needs_what_the_city_plan_says():
     town = one()
     assert list(town) == list(range(2026, 2101))
     for y in town.values():
-        assert y.water["needed"].middle == pytest.approx(94_000, rel=0.001)
+        # One Water 2100: 127,000 acre feet in 2100 is 29,000 more than today.
+        assert y.water["needed"].middle == pytest.approx(98_000, rel=0.005)
         assert y.water["groundwater"].middle == 7_000
         assert y.water["shortage"].high == 0
-        assert y.people == 736_000
+        assert y.people == 762_000
         assert y.homes_acres == 0
 
 
@@ -75,7 +76,7 @@ def test_storage_fills_to_its_limit_and_no_further():
 # Population and economy (ticket 04)
 
 @pytest.mark.parametrize(("population", "people", "acres", "basins"), [
-    ("none", 390_000, 55_000, 0),
+    ("none", 185_000, 26_000, 0),
     ("P-1", 500_000, 71_000, 0),
     ("P-2", 500_000, 26_000, 0),
     ("P-3", 500_000, 26_000, 380),
@@ -84,10 +85,10 @@ def test_storage_fills_to_its_limit_and_no_further():
 ])
 def test_people_land_and_basins_by_2100(population, people, acres, basins):
     town = one(population)
-    assert town[2100].people - 736_000 == pytest.approx(people)
+    assert town[2100].people - 762_000 == pytest.approx(people)
     assert town[2100].homes_acres == pytest.approx(acres, rel=0.01)
     assert town[2100].basin_acres == pytest.approx(basins)
-    assert town[2026].people - 736_000 == pytest.approx(people / 75)
+    assert town[2026].people - 762_000 == pytest.approx(people / 75)
 
 
 def test_compact_homes_with_and_without_basins_differ_only_in_basins():
@@ -96,9 +97,9 @@ def test_compact_homes_with_and_without_basins_differ_only_in_basins():
         assert a.basin_acres < b.basin_acres
 
 
-def test_half_a_million_people_need_about_63300_acre_feet_more():
+def test_half_a_million_people_need_about_63800_acre_feet_more():
     extra = one("P-1")[2100].water["needed"].middle - one()[2100].water["needed"].middle
-    assert extra == pytest.approx(63_300, rel=0.001)
+    assert extra == pytest.approx(63_800, rel=0.001)
 
 
 def test_business_choices_share_land_and_differ_in_water():
@@ -149,7 +150,7 @@ def test_storing_half_the_river_water_pumps_more_groundwater():
     for y in policy.values():
         w = y.water
         assert w["groundwater"].high <= 54_000
-        if w["groundwater"].middle < 54_000:
+        if w["groundwater"].middle < 54_000 and w["stored"].middle < 3_400_000:
             assert w["river_used"].middle <= w["river"].middle / 2 + 0.01
     assert policy[2026].water["groundwater"].middle > 7_000
     # At the limit it goes back to river water instead of running short.
@@ -173,7 +174,7 @@ def test_capped_pumping_shows_a_shortage_instead_of_more_groundwater():
 
 def test_price_lowers_home_use_by_the_tested_amount_over_25_years():
     today, priced = one(), one(policy="W-4")
-    home_use = 736_000 * 74 * 365 / 325_851
+    home_use = 762_000 * 74 * 365 / 325_851
     for year, share in ((2030, 5 / 25), (2050, 1), (2100, 1)):
         cut = today[year].water["needed"].middle - priced[year].water["needed"].middle
         assert cut == pytest.approx(0.07 * share * home_use)
@@ -211,7 +212,7 @@ def test_no_choice_at_all_changes_nothing_from_todays_conditions(everything):
     first, *rest = everything[Combination("P-5", "none", "none", "today")]
     for y in rest:
         assert (y.people, y.homes_acres, y.business_acres, y.basin_acres, y.farm_acres_retired,
-                y.rain_summer, y.rain_winter) == (736_000, 0, 0, 0, 0, 0, 0)
+                y.rain_summer, y.rain_winter) == (762_000, 0, 0, 0, 0, 0, 0)
         assert y.water["needed"] == first.water["needed"]
         assert y.water["groundwater"] == first.water["groundwater"]
 
@@ -239,3 +240,32 @@ def test_drought_years_come_from_the_amounts():
                                    {**amounts, "drought_first_year": later})}
     assert town[2044].rain_winter > -32
     assert town[2045].rain_winter == -32
+
+
+# Where the pumping happens (audit, December 24, 2026)
+
+def test_shortage_pumping_comes_from_avra_valley_not_the_city_wells():
+    """The city plan draws on the Avra Valley aquifer when river water is short."""
+    dry = one("P-1", climate="dry")
+    assert all(y.water["groundwater_city"].high == 7_000 for y in dry.values())
+    assert dry[2100].water["groundwater_avra"].middle == 54_000 - 7_000
+
+
+def test_storing_river_water_pumps_the_city_wells_first():
+    w = one("P-1", policy="W-1")[2060].water
+    assert w["groundwater_city"].middle == pytest.approx(30_474)
+    assert w["groundwater_avra"].middle > 0
+
+
+def test_city_and_avra_pumping_add_up_everywhere(everything):
+    for c, years in everything.items():
+        for y in years:
+            both = y.water["groundwater_city"].middle + y.water["groundwater_avra"].middle
+            assert both == pytest.approx(y.water["groundwater"].middle), c.id
+
+
+def test_no_extra_pumping_while_river_water_goes_unused(everything):
+    for c, years in everything.items():
+        for y in years:
+            if y.water["river_left"].middle > 0.01:
+                assert y.water["groundwater"].middle <= 7_000.01, (c.id, y.year)

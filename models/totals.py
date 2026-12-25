@@ -25,7 +25,9 @@ WATER = {
     "river_to_storage": "Colorado River water stored underground that year, acre feet",
     "river_left": "Colorado River water not taken because storage was full, acre feet",
     "from_storage": "Stored water used that year, acre feet",
-    "groundwater": "City groundwater pumped, acre feet",
+    "groundwater": "Groundwater the city pumped in all, acre feet",
+    "groundwater_city": "The part pumped from wells under the city, acre feet",
+    "groundwater_avra": "The part pumped from Avra Valley, west of the city, acre feet",
     "shortage": "Water needed that nothing supplied, acre feet",
     "stored": "Water in storage at the end of the year, acre feet",
     "recycled": "Recycled water put to new use by data centers or downtown releases, acre feet",
@@ -118,6 +120,8 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict[str, f
             "rain_winter": winter,
             "needed": needed,
             **supply,
+            "groundwater_city": min(supply["groundwater"], p.city_wells_limit),
+            "groundwater_avra": max(0.0, supply["groundwater"] - p.city_wells_limit),
             "recycled": recycled,
             "farm_golf_retired": farm_water - river_lost + golf,
             "farm_golf_groundwater_retired": farm_water * a["farm_share_groundwater"] + golf,
@@ -152,7 +156,8 @@ def share_out(needed: float, river: float, stored: float, usual_groundwater: flo
 
     Usual groundwater, river water, stored water, then groundwater to the limit. When only
     a share of the river water is used first, groundwater to the limit comes straight after
-    it, then the rest of the river water, then stored water.
+    it, then the rest of the river water, then stored water. River water that storage has no
+    room for is used in place of any groundwater past the usual amount.
     """
     used = {"river": 0.0, "stored": 0.0, "groundwater": 0.0}
     limits = {"river": river, "stored": stored, "groundwater": groundwater_limit}
@@ -168,6 +173,10 @@ def share_out(needed: float, river: float, stored: float, usual_groundwater: flo
         missing -= take
     room = storage_limit - (stored - used["stored"])
     to_storage = min(river - used["river"], room)
+    spare = river - used["river"] - to_storage
+    swap = min(spare, max(0.0, used["groundwater"] - usual_groundwater))
+    used["river"] += swap
+    used["groundwater"] -= swap
     out = {
         "river": river,
         "river_used": used["river"],

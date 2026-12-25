@@ -3,10 +3,10 @@
 # high_eases = true marks amounts where more of it means less strain on the water supply.
 
 [people_today]
-value = 736000
+value = 762000
 unit = "people"
-source = "Worked out: drinking water delivered over use per person (DESIGN.md section 4). Tucson Water gives 744,528 for 2021"
-kind = "measured"
+source = "Tucson Water, 744,528 in 2021 (conservation report 2021, Table 2), plus five years at its pace since 2010, about 3,500 a year"
+kind = "assumed"
 
 [home_use]
 value = 74
@@ -15,11 +15,11 @@ source = "Tucson Water conservation report, fiscal year 2023 to 2024. Held to 21
 kind = "measured"
 
 [other_use]
-value = 40
-low = 38.4
-high = 46
+value = 41
+low = 36
+high = 45
 unit = "gallons per person per day"
-source = "Shops, offices and losses: the provisional total of 114 less home use of 74. Low: the Star's 2024 loss figures give 92,700 acre feet, 112.4 in all. High: One Water 2100 plan, recent average of 120 in all"
+source = "Shops, offices and losses: total use less home use of 74. Total is 115 (110 to 119), the average and ends of 2018 to 2021 (ADWR pumping over Tucson Water's population) and 2024 (Arizona Daily Star supply figure). The 130 in the 2023 to 2024 conservation report is not used: it would need about 110,000 acre feet, and the city supplied about 92,700 in 2024"
 kind = "measured"
 
 [city_groundwater_today]
@@ -30,8 +30,11 @@ kind = "measured"
 
 [city_groundwater_limit]
 value = 54000
+low = 37000
+high = 54000
+high_eases = true
 unit = "acre feet a year"
-source = "One Water 2100 plan, page 52"
+source = "One Water 2100 plan: over 54,000 in the city's 2023 application, Avra Valley farmland rights included. Low: 37,000 in the state's later ruling, as reported by the Arizona Daily Star. Seen only in search summaries, not read. Provisional"
 kind = "measured"
 
 [river_right]
@@ -51,15 +54,23 @@ kind = "measured"
 [storage_limit]
 value = 3400000
 unit = "acre feet"
-source = "USGS WRI 90-4178: water taken out of storage under Avra Valley in Pima County, 1940 to 1984. Using that emptied space as the limit is our assumption. No legal total was found"
+source = "USGS WRI 90-4178: model estimate of water taken out of storage under Avra Valley, Pima and Pinal counties, 1940 to 1984. Used only for river water stored in Avra Valley, never for the wells under the city. Using it as the limit is our assumption. No legal total was found"
+kind = "assumed"
+
+[city_wells_most]
+value = 30474
+unit = "acre feet a year"
+source = "ADWR well records: the most groundwater the city pumped in a year since 2007 (2007). 12,753 of it is from wells with no known location. W-1 pumps city wells up to this, then Avra Valley (assumption)"
 kind = "assumed"
 
 # Population. Everyone arrives evenly to 2100.
 
 [people_ordinary_growth]
-value = 390000
+value = 185000
+low = 35000
+high = 264000
 unit = "people added by 2100"
-source = "5,200 a year, the service area's pace from 2000 to 2021 (Tucson Water), for 75 years"
+source = "One Water 2100 plan: 947,000 people in 2100, less today's 762,000. Low: the state's 2025 medium projection for Pima County, 4.6 percent by 2060, then flat. High: the service area's pace from 2010 to 2021, 3,519 a year, for 75 years"
 kind = "assumed"
 
 [people_large_growth]
