@@ -20,8 +20,8 @@ def both(name, *choices):
 
 
 def test_the_runs_are_the_ones_in_the_design():
-    assert set(RUNS) == {"lower use", "compact homes at 58 gallons", "air cooled data centers", "no basins",
-                         "worst river case"}
+    assert set(RUNS) == {"lower use", "compact homes at 58 gallons", "air cooled data centers", "P-4 without basins",
+                         "E-3 and E-4 without basins", "worst river case"}
 
 
 def test_use_falls_by_a_sixth_by_2100_and_today_stays_the_same():
@@ -44,9 +44,11 @@ def test_air_cooled_data_centers_leave_water_in_the_river():
     assert dry.results["river_water"].middle == pytest.approx(-20)
 
 
-@pytest.mark.parametrize("choices", [("P-4", "none"), ("P-5", "E-3"), ("P-5", "E-4")])
-def test_no_basins_changes_only_greenness(choices):
-    usual, bare = both("no basins", *choices, "none", "today")
+@pytest.mark.parametrize(("name", "choices"), [
+    ("P-4 without basins", ("P-4", "none")), ("E-3 and E-4 without basins", ("P-5", "E-3")),
+    ("E-3 and E-4 without basins", ("P-5", "E-4"))])
+def test_no_basins_changes_only_greenness(name, choices):
+    usual, bare = both(name, *choices, "none", "today")
     assert bare.basin_acres == 0 < usual.basin_acres
     assert bare.results["greenness"].middle < usual.results["greenness"].middle
     assert bare.results["wildlife"] == usual.results["wildlife"]
@@ -67,3 +69,13 @@ def test_extra_runs_sit_in_their_own_tables(tmp_path):
     assert con.execute("SELECT count(*) FROM extra_results").fetchone()[0] == len(want) * 75 * 6
     assert con.execute("SELECT count(*) FROM results").fetchone()[0] == 2 * 75 * 6
     con.close()
+
+
+def test_leaving_out_business_basins_keeps_the_basins_of_new_homes():
+    _, bare = both("E-3 and E-4 without basins", "P-3", "E-3", "none", "today")
+    assert bare.basin_acres == pytest.approx(380)
+
+
+def test_business_basins_arrive_with_the_business():
+    years = {y.year: y for y in run(Combination("P-5", "E-3", "none", "today"))}
+    assert years[2050].basin_acres == pytest.approx(2_780 * 0.0146)

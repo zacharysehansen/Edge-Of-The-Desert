@@ -513,3 +513,9 @@ value = 0.0146
 unit = "acres of basin per acre of new business land"
 source = "As in compact neighborhoods, 0.76 acres of basin for 52 acres. Streets on business land have not been measured"
 kind = "assumed"
+
+[ground_change_too_small]
+value = 0.05
+unit = "share of today's city pumping"
+source = "Our choice. A smaller average change near the city is shown as no change"
+kind = "assumed"

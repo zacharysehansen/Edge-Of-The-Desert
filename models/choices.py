@@ -130,6 +130,8 @@ class Plan:
     golf_groundwater_retired: float = 0
     golf_acres_retired: float = 0
     golf_acres_built: float = 0
+    business_basin_acres: float = 0
+    business_greenness: float = 0  # change against the desert it replaces
     price_cut: float = 0
     # From the first year
     new_home_use: float = 0
@@ -153,6 +155,7 @@ def plan(c: Combination, a: dict[str, float]) -> Plan:
         "groundwater_limit": a["city_groundwater_limit"],
         "river_from_2029": a["river_right"],
         "city_wells_limit": a["city_groundwater_today"],
+        "business_greenness": a["green_building_business"],
     }
 
     def homes(people: str, kind: str, basins: bool = False) -> dict[str, Any]:
@@ -193,9 +196,9 @@ def plan(c: Combination, a: dict[str, float]) -> Plan:
                 "data_center_recycled": a["data_center_recycled"]},
         "E-2": business("ordinary_business_use"),
         "E-3": {**business("efficient_business_use"),
-                "basin_acres": a["business_acres"] * a["basins_business"]},
+                "business_basin_acres": a["business_acres"] * a["basins_business"]},
         "E-4": {**retired, "farm_acres_built": a["farm_acres_retired"], "golf_acres_built": a["golf_acres"],
-                "basin_acres": (a["farm_acres_retired"] + a["golf_acres"]) * a["basins_business"],
+                "business_basin_acres": (a["farm_acres_retired"] + a["golf_acres"]) * a["basins_business"],
                 "business_drinking_water": a["low_water_industry_use"]},
         "E-5": retired,
     }

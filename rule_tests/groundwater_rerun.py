@@ -99,8 +99,18 @@ def avra_storage():
         credits = at(lambda z: "LTS" in z and "RECOVER" in z)
         site = at(lambda z: z.startswith("FACILITY PERMIT") or z == "DELIVERY FACILITY")
         year = int(re.search(r"20\d\d", ws.title)[0])
-        num = lambda q, i: q[i] if isinstance(q[i], (int, float)) else 0  # noqa: E731
-        for q in rows[top + 1:]:
+
+        def num(q, i, year=year):
+            """The amount in one cell. An empty cell or a dash means none; any other text stops the run."""
+            if isinstance(q[i], (int, float)):
+                return q[i]
+            if q[i] is None or str(q[i]).strip() in ("", "-"):
+                return 0
+            raise ValueError(f"{year}: not an amount: {q[i]!r}")
+        body = rows[top + 1:]
+        if str(body[0][came]).strip() == "(+)":  # a second header row with the sign of each column
+            body = body[1:]
+        for q in body:
             k = {"578806": "CAV", "211276": "SAV"}.get(re.sub(r"^7\d-", "", str(q[site]))[:6])
             v = num(q, came) - num(q, lost)
             if k:

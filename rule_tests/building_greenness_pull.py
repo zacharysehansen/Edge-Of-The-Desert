@@ -142,6 +142,8 @@ def main(no_golf: bool = False) -> None:
     print(d.groupby("kind").agg(squares=("x", "size"), acres=("acres", "sum")).round())
     print("mean paving by kind",
           {k: round(float(np.average(v.paved, weights=v.acres)), 1) for k, v in d.dropna().groupby("kind")})
+    if d.isna().any().any() or d.duplicated(["x", "y", "kind"]).any():
+        raise ValueError("blank or repeated rows, nothing saved")
     d.to_csv(OUT_NO_GOLF if no_golf else OUT, index=False)
 
 

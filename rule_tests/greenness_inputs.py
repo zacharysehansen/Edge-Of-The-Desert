@@ -84,8 +84,8 @@ def main(part: str) -> None:
         got = [p for some in ex.map(cover, range(10)) for p in some]
     good = np.array([p for p in got if None not in p], float)
     print("cover points", len(got), "blank", len(got) - len(good), "impossible", int(((good < -0.2) | (good > 1)).sum()))
-    if len(good) < 0.95 * len(got):
-        raise ValueError("too many blank cover points")
+    if len(good) < len(got) or ((good < -0.2) | (good > 1)).any():
+        raise ValueError("blank or impossible cover points")
     rng = np.random.default_rng(0)
     slopes = [np.polyfit(*good[i].T, 1)[0] for i in rng.integers(0, len(good), (1000, len(good)))]
     print("greenness for full plant cover", np.polyfit(*good.T, 1).round(3), np.percentile(slopes, [2.5, 97.5]).round(3),

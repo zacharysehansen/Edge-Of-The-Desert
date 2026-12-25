@@ -14,6 +14,7 @@ OUTCOMES = ("passed", "failed")
 @dataclass(frozen=True)
 class RuleTest:
     name: str
+    rule: str
     result: str
     pass_mark: str
     found: str
@@ -35,5 +36,6 @@ def load_tests(path: Path = TESTS_FILE) -> tuple[RuleTest, ...]:
     return tuple(tests)
 
 
-def passed(result: str) -> bool:
-    return any(t.result == result and t.outcome == "passed" for t in load_tests())
+def passed(rule: str) -> bool:
+    """Whether this rule passed, at the first try or the retry."""
+    return any(t.rule == rule and t.outcome == "passed" for t in load_tests())

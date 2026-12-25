@@ -76,9 +76,9 @@ def test_fires_follow_rain(climate, low, middle, high, high_moves):
     assert r.high == pytest.approx(high, abs=high_moves)
 
 
-def test_homes_alone_give_wildfire_a_direction_and_no_number():
+def test_homes_alone_leave_wildfire_unclear():
     r = last("P-1")["wildfire"]
-    assert (r.status, r.direction, r.middle) == ("direction only", "up", None)
+    assert (r.status, r.direction, r.middle) == ("direction only", "unclear", None)
     assert "homes" in r.reason.lower()
 
 
@@ -205,3 +205,67 @@ def test_rain_basins_are_the_only_difference_in_greenness_between_p2_and_p3():
 def test_industry_on_old_farms_and_golf_paves_them():
     # 13,370 acres at 85.2 percent paved: 51.8 percent fewer species there, over 279,790 acres
     assert last(economy="E-4")["wildlife"].middle == pytest.approx(-2.5, abs=0.05)
+
+
+def test_a_range_covers_effects_that_pull_apart():
+    # Building takes about 3.4 percent away (2.6 to 4.6) and wetter rain adds about 3 (2.1 to 4.1),
+    # so which one wins is not known.
+    r = last("P-1", climate="wetter")["greenness"]
+    assert r.low < -1 and r.high > 0
+    assert r.direction == "unclear"
+
+
+def test_releases_downtown_wet_more_of_the_river_in_june():
+    assert last(policy="W-2")["river_june_miles"].direction == "up"
+
+
+@pytest.mark.parametrize(("rule", "choices"), [
+    ("greenness_building", ("P-1", "none", "none", "today")),
+    ("basins", ("P-5", "none", "W-5", "today")),
+    ("greenness_rain_town", ("P-5", "none", "none", "dry")),
+])
+def test_each_rule_needs_its_own_pass(monkeypatch, rule, choices):
+    monkeypatch.setattr("models.results.passed", lambda name: name != rule)
+    r = last(*choices)["greenness"]
+    assert (r.status, r.middle) == ("direction only", None)
+    assert last("P-5", "E-5")["greenness"].status == "number"
+
+
+def test_a_damaged_fire_rule_is_refused(tmp_path):
+    import json
+
+    from models.results import FIRE_RULE_FILE, load_fire_rule
+    good = json.loads(FIRE_RULE_FILE.read_text())
+    for damage in ({"winter_mm": good["winter_mm"][:23]}, {"draws": good["draws"][:5]},
+                   {"fit": [float("nan"), 1, 1]}):
+        bad = tmp_path / "rule.json"
+        bad.write_text(json.dumps({**good, **damage}))
+        with pytest.raises(ValueError, match="fire rule"):
+            load_fire_rule(bad)
+
+
+@pytest.mark.parametrize("economy", ["E-2", "E-3"])
+def test_business_land_leaves_greenness_unclear(economy):
+    # 2,780 acres x 0.215 over 58,841, for a change of -100 to +63 percent
+    r = last(economy=economy)["greenness"]
+    assert (r.low, r.high) == pytest.approx((-1.0, 0.6), abs=0.1)
+    assert r.direction == "unclear"
+
+
+def test_every_uncertain_amount_reaches_the_ranges():
+    """Moving one amount inside the ranges gives the same as running everything again with it moved."""
+    from dataclasses import replace
+
+    from models import results, totals
+    from models.choices import load_amounts
+    amounts = load_amounts()
+    for choices in (("none", "E-2", "W-5", "dry"), ("P-1", "E-4", "W-4", "wetter"), ("P-4", "E-1", "W-2", "middle")):
+        c = Combination(*choices)
+        middle = [y["case"] for y in totals._run_case(c, totals._at(amounts, "middle"))]
+        moved = totals._moved(c, amounts, middle)
+        for name, ends in moved.items():
+            for value, cases in zip((amounts[name].low, amounts[name].high), ends, strict=True):
+                fixed = {**amounts, name: replace(amounts[name], value=value, low=value, high=value)}
+                again = totals._run_case(c, totals._at(fixed, "middle"))[-1]["case"]
+                for rule in (results._wastewater, results._birds, results._greenness):
+                    assert rule(cases[-1]) == pytest.approx(rule(again)), (choices, name, rule.__name__)

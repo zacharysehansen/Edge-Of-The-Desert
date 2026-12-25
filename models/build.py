@@ -62,8 +62,8 @@ def build(path: Path = DEFAULT_PATH, combinations: Iterable[Combination] | None 
             con.executemany("INSERT INTO amounts VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                             [(a.name, a.value, a.low, a.high, a.unit, a.source, a.kind, a.high_eases)
                              for a in amounts.values()])
-            con.executemany("INSERT INTO tests VALUES (?, ?, ?, ?, ?, ?)",
-                            [(t.name, t.result, t.pass_mark, t.found, t.date, t.outcome) for t in load_tests()])
+            con.executemany("INSERT INTO tests VALUES (?, ?, ?, ?, ?, ?, ?)",
+                            [(t.name, t.rule, t.result, t.pass_mark, t.found, t.date, t.outcome) for t in load_tests()])
             con.executemany("INSERT INTO about VALUES (?, ?)", _about().items())
             con.commit()
             _check(con, combinations)
@@ -157,7 +157,7 @@ def _schema() -> str:
     {_yearly_tables("")}
     {_yearly_tables("extra_")}
     CREATE TABLE tests (
-        name TEXT PRIMARY KEY, result TEXT NOT NULL, pass_mark TEXT NOT NULL,
+        name TEXT PRIMARY KEY, rule TEXT NOT NULL, result TEXT NOT NULL, pass_mark TEXT NOT NULL,
         found TEXT NOT NULL, date TEXT NOT NULL,
         {_known('outcome', OUTCOMES)}
     ) STRICT;
@@ -199,13 +199,14 @@ def _about() -> dict[str, str]:
         "results.low": "Low end of the change. Empty when the result is direction only.",
         "results.middle": "Middle of the change. Empty when the result is direction only.",
         "results.high": "High end of the change. Empty when the result is direction only.",
-        "results.direction": "up, down, no change, or unclear.",
+        "results.direction": "up, down, no change, or unclear when the range runs both ways or the records do not say.",
         "results.status": "number, or direction only when no rule for it passed a test in Tucson.",
         "results.reason": "Where the number or direction comes from and what it leaves out.",
         "tests": "Every test of a rule against Tucson records, passed or failed.",
         "tests.name": "What was tested.",
+        "tests.rule": "The rule tested. A retry has the same rule as the first try.",
         "tests.result": "The result or amount the rule is for.",
-        "tests.pass_mark": "What counted as a pass, set before the test was run.",
+        "tests.pass_mark": "What counted as a pass. Where none was set before the test, it says so.",
         "tests.found": "What the test found.",
         "tests.date": "Day of the test.",
         "tests.outcome": "passed or failed.",

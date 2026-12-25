@@ -27,9 +27,10 @@ EXTRA_RUNS = (
              {"new_home_use_compact": 58}, lambda c: c.population in ("P-2", "P-3", "P-4")),
     ExtraRun("air cooled data centers", "Data centers use about 20 acre feet of recycled water a year, not 1,910",
              {"data_center_recycled": 20}, lambda c: c.economy == "E-1"),
-    ExtraRun("no basins", "P-4, E-3 and E-4 without their rain basins",
-             {"basins_compact": 0, "basins_business": 0},
-             lambda c: c.population == "P-4" or c.economy in ("E-3", "E-4")),
+    ExtraRun("P-4 without basins", "P-4 without its rain basins",
+             {"basins_compact": 0}, lambda c: c.population == "P-4"),
+    ExtraRun("E-3 and E-4 without basins", "E-3 and E-4 without their rain basins",
+             {"basins_business": 0}, lambda c: c.economy in ("E-3", "E-4")),
     ExtraRun("worst river case", "The dry climate with 22,000 acre feet of river water a year from 2029, not 72,000",
              {"river_dry": 22_000}, lambda c: c.climate == "dry"),
 )

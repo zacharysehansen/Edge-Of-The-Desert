@@ -2,16 +2,17 @@
 
 Each combination is run three times: an easy case, the middle and a hard case, where
 every amount that has a range sits at the end that puts less or more strain on the
-supply. Each case adds up on its own. Low and high are the ends of the three.
+supply. Each case adds up on its own. Low and high of the water are the ends of the three.
+The results have their own ranges: see summarize in results.py.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 
 from models.choices import Amount, Combination, Plan, load_amounts, plan
-from models.results import Case, Range, Result, summarize
+from models.results import UNCERTAIN, Case, Range, Result, summarize
 
 FIRST_YEAR, LAST_YEAR = 2026, 2100
 YEARS = range(FIRST_YEAR, LAST_YEAR + 1)
@@ -59,16 +60,38 @@ def run(combination: Combination, amounts: Mapping[str, Amount] | None = None) -
     """Yearly water and land for one combination, 2026 to 2100."""
     amounts = load_amounts() if amounts is None else amounts
     cases = [_run_case(combination, _at(amounts, case)) for case in CASES]
+    moved = _moved(combination, amounts, [y["case"] for y in cases[1]])
     years = []
-    for year, *three in zip(YEARS, *cases, strict=True):
+    for i, (year, *three) in enumerate(zip(YEARS, *cases, strict=True)):
         water = {}
         for name in WATER:
             values = [case[name] for case in three]
             water[name] = Range(min(values), values[1], max(values))
         land = {f.name: three[1][f.name] for f in fields(Year) if f.name not in ("year", "water", "results")}
-        results = summarize([case["case"] for case in three])
+        results = summarize([case["case"] for case in three], {n: (low[i], high[i]) for n, (low, high) in moved.items()})
         years.append(Year(year=year, water=water, results=results, **land))
     return years
+
+
+def _moved(combination: Combination, amounts: Mapping[str, Amount],
+           middle: list[Case]) -> dict[str, tuple[list[Case], list[Case]]]:
+    """The middle case again with one uncertain amount at a time at its low and its high value."""
+    usual = _at(amounts, "middle")
+    usual_plan = plan(combination, usual)
+    moved = {}
+    for name in UNCERTAIN:
+        amount = amounts[name]
+        if amount.low == amount.high:
+            continue
+        ends = []
+        for value in (amount.low, amount.high):
+            changed = {**usual, name: value}
+            if plan(combination, changed) == usual_plan:  # the totals stay as they are
+                ends.append([replace(case, amounts=changed) for case in middle])
+            else:
+                ends.append([year["case"] for year in _run_case(combination, changed)])
+        moved[name] = (ends[0], ends[1])
+    return moved
 
 
 def _at(amounts: Mapping[str, Amount], case: str) -> dict[str, float]:
@@ -112,6 +135,7 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict]:
         business_acres = p.business_acres * arrived
         farm_acres_built = p.farm_acres_built * arrived
         golf_acres_built = p.golf_acres_built * arrived
+        basin_acres = p.basin_acres * by_2100 + p.business_basin_acres * arrived
         city_pumping = min(supply["groundwater"], p.city_wells_limit)
         ground += ((before_sale - a["river_right"]) * a["pima_mine_road_share"] + golf
                    - (city_pumping - a["city_groundwater_today"]))
@@ -125,10 +149,10 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict]:
             paved=((homes_acres, p.new_home_paving),
                    (business_acres + farm_acres_built + golf_acres_built, a["paving_business"])),
             built_on_desert=((homes_acres, p.new_home_greenness),
-                             (business_acres, a["green_building_business"])),
+                             (business_acres, p.business_greenness)),
             farm_acres=(farm_acres, farm_acres_built),
             golf_acres=(p.golf_acres_retired * arrived, golf_acres_built),
-            basin_acres=p.basin_acres * by_2100,
+            basin_acres=basin_acres,
             release_added=p.downtown_release_added,
             price_cut=p.price_cut * arrived,
             summer_rain=summer,
@@ -141,7 +165,7 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict]:
             "business_acres": business_acres,
             "farm_acres_retired": farm_acres,
             "farm_acres_built": farm_acres_built,
-            "basin_acres": p.basin_acres * by_2100,
+            "basin_acres": basin_acres,
             "rain_summer": summer,
             "rain_winter": winter,
             "needed": needed,

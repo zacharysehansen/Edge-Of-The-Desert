@@ -64,6 +64,14 @@ def main(name: str = "building_squares") -> None:
     for k, v, lo, hi in zip(KINDS, fit(t), *np.percentile(many, [2.5, 97.5], axis=0), strict=True):
         print(f"kind {k}: {v:+.1%} ({lo:+.1%} to {hi:+.1%}), {(t[k] * t.acres).sum():,.0f} acres")
 
+    blocks = pd.read_csv("data/raw/v5/greenness/new_blocks_paving.csv")  # from new_land_paving.py
+    dense = blocks[(blocks.HOUSING20 / (blocks.area / 4046.8564)).between(6, 10, "left")]
+    mixes = {"all land built 2001 to 2020": [0.16, 0.33, 0.49, 0.03],
+             "compact": [dense[f"c{k}"].sum() / dense.area.sum() for k in KINDS], "business": [0, 0, 0, 1]}
+    for label, mix in mixes.items():
+        lo, hi = np.percentile(many @ mix, [2.5, 97.5])
+        print(f"{label}: {fit(t) @ mix:+.1%} ({lo:+.1%} to {hi:+.1%})")
+
 
 if __name__ == "__main__":
     main(*sys.argv[1:])
