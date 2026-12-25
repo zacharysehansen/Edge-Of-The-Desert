@@ -374,3 +374,9 @@ value = 228971
 unit = "acres"
 source = "Tucson urban area, 2020 Census"
 kind = "measured"
+
+[pima_mine_road_share]
+value = 0.15
+unit = "share of the city's river water"
+source = "Put underground at Pima Mine Road in 2024: 22,001 acre feet (CAP) of 144,191. That it shrinks in step with the river water is our assumption"
+kind = "assumed"

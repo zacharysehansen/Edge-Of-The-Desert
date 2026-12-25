@@ -17,6 +17,7 @@ import numpy as np
 from models.rules import passed
 
 RESULTS = {
+    "groundwater": "Water table near the wells where the city pumps groundwater, feet",
     "river_water": "Treated wastewater in the Santa Cruz River, change in acre feet a year",
     "river_june_miles": "Miles of the Santa Cruz River flowing in June",
     "wildlife": "Desert bird species at a typical spot, percent change",
@@ -28,6 +29,10 @@ DIRECTIONS = ("up", "down", "no change", "unclear")
 STORM_WATER = ("Treated wastewater only. Storm water would go {} with the rain, but both rules for how much "
                "failed their tests, so it is not in the number.")
 NO_STORM_CHANGE = "Treated wastewater only. Storm water stays at its measured average."
+GROUND_TOO_LITTLE = 0.05  # share of today's city pumping. Our choice
+GROUNDWATER = ("From pumping at the city's own wells, golf courses that stop pumping, and river water put underground at "
+               "Pima Mine Road, added up since 2026. Avra Valley and farms are not counted. The state's model showed a 20.7 foot rise where "
+               "28.6 was measured, so there is no number.")
 JUNE = ("Follows the wastewater in the river. The rule for miles failed its tests: the riverbed soaked up "
         "anywhere from 23 to 52 cubic feet per second, with no pattern that held.")
 FIRE = "From the rain of the winter and the summer before."
@@ -59,6 +64,7 @@ class Result:
 class Case:
     """What the results need from one year of one case."""
 
+    ground_added: float  # acre feet a year near the city since 2026, on average, against today
     home_water_added: float  # acre feet, against today
     recycled_water_taken: float  # acre feet that no longer reach the river
     winter_rain: float  # percent change from today
@@ -79,7 +85,9 @@ def summarize(cases: Sequence[Case]) -> dict[str, Result]:
         wildfire = Result("up", "direction only", FIRE_HOMES_ONLY)
     else:
         wildfire = _number("wildfire", fires, FIRE + (FIRE_HOMES if middle.homes_added else ""))
+    water_table = _ends([_groundwater(c) for c in cases])
     return {
+        "groundwater": Result(_direction(water_table), "direction only", GROUNDWATER),
         "river_water": _number("river_water", river, storm),
         "river_june_miles": Result(_direction(river), "direction only", JUNE),
         "wildlife": _number("wildlife", _ends([_birds(c) for c in cases]), BIRDS),
@@ -103,6 +111,12 @@ def _direction(r: Range) -> str:
     if r.low < 0 < r.high:
         return "unclear"
     return "up" if r.high > 0 else "down"
+
+
+def _groundwater(c: Case) -> float:
+    """Water added to the ground near the city since 2026, or zero when it is too little to call."""
+    too_little = GROUND_TOO_LITTLE * c.amounts["city_groundwater_today"]
+    return c.ground_added if abs(c.ground_added) >= too_little else 0.0
 
 
 def _wastewater(c: Case) -> float:

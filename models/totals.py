@@ -83,7 +83,7 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict]:
     p = plan(combination, a)
     stored = a["stored_today"]
     years: list[dict] = []
-    summer = 0.0
+    summer = ground = 0.0
     for year in YEARS:
         by_2100 = (year - FIRST_YEAR + 1) / len(YEARS)
         arrived = min(1.0, (year - FIRST_YEAR + 1) / a["years_to_arrive"])
@@ -110,7 +110,11 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict]:
         homes_acres = p.homes_acres * by_2100
         business_acres = p.business_acres * arrived
         farm_acres_built = p.farm_acres_built * arrived
+        city_pumping = min(supply["groundwater"], p.city_wells_limit)
+        ground += ((before_sale - a["river_right"]) * a["pima_mine_road_share"] + golf
+                   - (city_pumping - a["city_groundwater_today"]))
         case = Case(
+            ground_added=ground / (year - FIRST_YEAR + 1),
             home_water_added=(home_use - a["people_today"] * a["home_use"]) * ACRE_FEET_PER_GALLON_A_DAY,
             recycled_water_taken=p.data_center_recycled * arrived,
             winter_rain=winter,
@@ -131,7 +135,7 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict]:
             "rain_winter": winter,
             "needed": needed,
             **supply,
-            "groundwater_city": min(supply["groundwater"], p.city_wells_limit),
+            "groundwater_city": city_pumping,
             "groundwater_avra": max(0.0, supply["groundwater"] - p.city_wells_limit),
             "recycled": recycled,
             "farm_golf_retired": farm_water - river_lost + golf,

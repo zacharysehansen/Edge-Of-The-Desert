@@ -148,3 +148,22 @@ def test_a_missing_result_stops_the_build(tmp_path):
         return years
     with pytest.raises(BuildError, match="results"):
         build(tmp_path / "eod.sqlite", [TODAY], run=broken)
+
+
+# Groundwater near the city (ticket 12)
+
+def test_groundwater_never_shows_a_number_because_its_test_failed():
+    for c in (("P-1", "E-2", "W-1", "dry"), ("none", "E-5", "W-3", "wetter")):
+        for year in run(Combination(*c)):
+            r = year.results["groundwater"]
+            assert (r.status, r.low, r.middle, r.high) == ("direction only", None, None, None)
+
+
+@pytest.mark.parametrize(("choices", "direction"), [
+    (("P-5", "none", "W-1", "today"), "down"),  # pumps the city wells instead of using river water
+    (("P-5", "none", "none", "dry"), "down"),  # less river water to soak in at Pima Mine Road
+    (("P-5", "E-5", "none", "today"), "up"),  # golf courses stop pumping
+    (("P-1", "none", "none", "today"), "no change"),  # growth is met from Avra Valley, not the city wells
+])
+def test_groundwater_near_the_city_follows_pumping_and_recharge(choices, direction):
+    assert last(*choices)["groundwater"].direction == direction

@@ -83,3 +83,17 @@ pass_mark = "Error smaller than every place the same, 95 percent range above zer
 found = "626 spots. Error 19.6 percent smaller (11.7 larger to 42.7 smaller)"
 date = "2026-12-24"
 outcome = "failed"
+
+["State groundwater model"]
+result = "groundwater"
+pass_mark = "Rise from 2011 to 2024 between 23 and 39 feet"
+found = "16.4 feet, against 28.6 measured"
+date = "2026-12-24"
+outcome = "failed"
+
+["State groundwater model, rerun with measured recharge"]
+result = "groundwater"
+pass_mark = "Rise from 2011 to 2024 between 23 and 39 feet"
+found = "20.7 feet, against 28.6 measured at 245 wells. Most of the gap is at 32 wells southwest of downtown, where the state's own published run is already 28 feet too low in 2010"
+date = "2026-12-24"
+outcome = "failed"
