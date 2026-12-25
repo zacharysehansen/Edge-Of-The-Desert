@@ -50,6 +50,23 @@ def square(lon: float, lat: float) -> tuple[int, int]:
     return int(r[0]), int(c[0])
 
 
+def urban_area() -> np.ndarray:
+    """The model's squares whose middle is in the Tucson urban area of the 2020 Census."""
+    import pyproj
+    import shapely
+    from osgeo import ogr
+    ogr.UseExceptions()
+    source = ogr.Open("data/raw/v5/census_ua/tl_2023_us_uac20.shp")
+    found = [shapely.from_wkb(bytes(f.GetGeometryRef().ExportToWkb())) for f in source.GetLayer()
+             if f.GetField("NAME20") == "Tucson, AZ"]
+    if len(found) != 1:
+        raise ValueError("the Tucson urban area was not found")
+    back = pyproj.Transformer.from_crs("+proj=utm +zone=12 +ellps=GRS80 +units=us-ft", "EPSG:4326", always_xy=True)
+    r, c = np.mgrid[0:130, 0:100]
+    lon, lat = back.transform(1488661.47638 + (c + .5) * 2640, 11494611.8537 + (129 - r + .5) * 2640)
+    return shapely.contains_xy(found[0], lon, lat)
+
+
 def changes(active: np.ndarray, rech: np.ndarray, wet: np.ndarray) -> tuple[dict, np.ndarray]:
     """Each change as wells (layer, row, column, acre feet a year pumped) and recharge (acre feet a year by square)."""
     town = adwr_wells()
@@ -112,6 +129,7 @@ def changes(active: np.ndarray, rech: np.ndarray, wet: np.ndarray) -> tuple[dict
         "golf": ([(q.l, q.r, q.c, -10_000 * q.af / turf.af.sum()) for q in turf.itertuples()], none),
         "farms": ([(q.l, q.r, q.c, -10_000 * q.af / farms.af.sum()) for q in farms.itertuples()], none),
         "downtown release": ([], spread_over(downtown, 10_000)),
+        "street basins": ([], spread_over(urban_area(), 10_000)),
         "wastewater, whole reach": ([], plants),
         "wastewater, far end": ([], spread_over(far_end, 10_000)),
         "Avra Valley wells": (
@@ -156,7 +174,8 @@ def write(work: Path, out: Path):
 UNITS = {"city wells": "city wells less", "wastewater near": "wastewater, whole reach",
          "wastewater far": "wastewater, far end"}
 CHECKS = (("P-1", "none", "none", "today"), ("P-5", "E-5", "none", "today"), ("P-5", "none", "none", "dry"),
-          ("P-1", "E-4", "W-4", "middle"), ("P-4", "E-2", "W-2", "wetter"), ("none", "none", "W-1", "today"))
+          ("P-1", "E-4", "W-4", "middle"), ("P-4", "E-2", "W-2", "wetter"), ("none", "none", "W-1", "today"),
+          ("P-5", "none", "W-5", "today"))
 
 
 def combination_runs(work: Path, out: Path) -> None:
@@ -179,6 +198,8 @@ def combination_runs(work: Path, out: Path) -> None:
             for name, share in zip(FLOWS, amount, strict=True):
                 some_wells, some_rech = parts[UNITS.get(name, name)]
                 sign = 2 if name == "city wells" else -1 if name == "Avra Valley wells" else 1
+                if name == "city wells" and share < 0:  # ask for all of it: the state's model delivers what it can
+                    share = share / amounts["city_wells_deliver"]
                 rows += [(k, i, j, af * sign * share) for k, i, j, af in some_wells]
                 more = more + some_rech * share * FT3 / CELL / DAYS
             z = np.zeros(len(wells) + len(rows), dtype=wells.dtype).view(np.recarray)
@@ -249,7 +270,7 @@ def main(work: Path, out: Path) -> None:
         done = {name: (level, whole, taken) for name, level, whole, taken in pool.map(solve, runs)}
     base = done["same"][0]
     print("squares within a mile of city wells", int(near.sum()))
-    print("held at 2024, feet since the first year, by year 10, 25, 50, 75:", 
+    print("held at 2024, feet since the first year, by year 10, 25, 50, 75:",
           [round(float(base[n - 1] - base[0]), 1) for n in (10, 25, 50, 75)])
     answers = {}
     for name, (level, _, taken) in done.items():

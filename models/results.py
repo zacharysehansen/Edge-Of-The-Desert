@@ -1,7 +1,7 @@
 """One year of one combination in, its results out: the change from today's conditions held fixed.
 
-Every result has a value and a range. It is marked tested only when every rule it uses is recorded as passed in
-tests.toml, and estimate otherwise.
+Every result has a value and a range. Its status is the lowest grade in tests.toml of the rules it uses: strong, likely,
+or estimate when one of them is not supported or was never tested.
 """
 
 from __future__ import annotations
@@ -16,15 +16,18 @@ from typing import NamedTuple
 
 import numpy as np
 
-from models.rules import passed
+from models.rules import grade
 
 RESULTS = {
     "groundwater": "Water table near the wells where the city pumps groundwater, change in feet",
     "river_water": "Treated wastewater and storm water in the Santa Cruz River and its washes, change in acre feet a year",
     "river_june_miles": "Miles of the Santa Cruz River flowing in June, change in miles",
     "greenness": "Summer greenness from satellites (NDVI) over one fixed area, percent change",
-    "wildlife": "Desert bird species at a typical spot, percent change",
+    "wildlife": "Native bird species of all kinds at a typical spot, percent change",
+    "desert_birds": "Desert bird species at a typical spot, percent change",
     "wildfire": "Fires of 10 acres or more a year in town and within 20 km, percent change",
+    "large_fires": "Fires of 1,000 acres or more a year within 100 km, nearly all in the mountains and open country more "
+                   "than 20 km from town, percent change",
 }
 ACRE_FEET_A_YEAR = 723.97  # of one cubic foot per second
 FIRE_RULE_FILE = Path(__file__).with_name("wildfire_rule.json")
@@ -32,42 +35,51 @@ FIRE_RULE_FILE = Path(__file__).with_name("wildfire_rule.json")
 UNCERTAIN_RIVER = ("people_ordinary_growth", "price_cut_in_home_use", "wastewater_share")
 UNCERTAIN_JUNE = ("june_miles_per_flow",)
 UNCERTAIN_FIRE = ("people_ordinary_growth", "fires_per_1000_acres")
-CHANGES_YEARS = ("city_wells_follow_demand",)  # changes the totals and not the plan
-LEVEL_ONLY = ("ground_answer_size", "recharge_rain_summer", "recharge_rain_winter", "wastewater_soaks_near",
-              "wastewater_share")
+CHANGES_YEARS = ("city_wells_follow_demand", "city_wells_deliver")  # changes the totals and not the plan
+LEVEL_ONLY = ("ground_answer_size", "recharge_rain", "wastewater_soaks_near", "wastewater_share", "basin_soaking",
+              "basin_soaked_anyway")
 UNCERTAIN_GROUND = ("people_ordinary_growth", "price_cut_in_home_use", *CHANGES_YEARS, *LEVEL_ONLY)
 UNCERTAIN_STORM = ("storm_rain_summer", "storm_rain_winter")
 UNCERTAIN_GREEN: tuple[str, ...] = (
     "people_ordinary_growth", "green_building_spread_out", "green_building_compact", "green_building_business",
     "green_rain_town_summer", "green_rain_town_winter", "green_rain_desert_summer", "green_rain_desert_winter",
-    "basin_plants", "green_full_cover", "price_cut_in_home_use", "release_greening")
-UNCERTAIN_BIRDS = ("birds_lost_to_paving", "birds_rain", "birds_greenness", *UNCERTAIN_GREEN)
+    "basin_plants", "green_full_cover", "price_cut_in_home_use", "release_greening", "green_paved")
+UNCERTAIN_BIRDS = ("natives_lost_to_paving", "natives_greenness", *UNCERTAIN_GREEN)
+UNCERTAIN_DESERT_BIRDS = ("birds_lost_to_paving", "birds_rain", "birds_greenness", *UNCERTAIN_GREEN)
 UNCERTAIN = tuple(dict.fromkeys(
     UNCERTAIN_RIVER + UNCERTAIN_GROUND + UNCERTAIN_JUNE + UNCERTAIN_FIRE + UNCERTAIN_STORM + UNCERTAIN_BIRDS
-    + UNCERTAIN_GREEN))
-STATUSES = ("tested", "estimate")
+    + UNCERTAIN_DESERT_BIRDS + UNCERTAIN_GREEN + ("river_birds_release",)))
+STATUSES = ("strong", "likely", "estimate")  # best first
 DIRECTIONS = ("up", "down", "no change")
 
 ESTIMATE = " An estimate: {}"
-TODAY = "Today's conditions held fixed, so nothing changes."
 NOT_IN_RULE = "No change expected, because nothing in these choices is in the rule. That was not tested. "
 RIVER = "From treated wastewater, and from storm water that follows the rain of each season."
+RIVER_BASINS = ESTIMATE.format("the basins would also keep some storm water out of the washes. How much is not known, so "
+                               "it is left out.")
 RIVER_BUSINESS = ESTIMATE.format("water used by new businesses is taken to reach the river as home water does.")
-WELLS_RUN_SHORT = (" In the state's model the city's wells cannot deliver this much more water, so the real fall would be "
-                   "smaller and some of the water would have to come from elsewhere.")
+WELLS_RUN_SHORT = (" In the state's model the city's wells deliver only about half of any extra pumping, so the rest is "
+                   "taken from Avra Valley.")
 GROUNDWATER = ("From how the state's model of the Tucson basin answers changes in pumping by the city, farms and golf, in "
-               "water stored at Pima Mine Road, in wastewater and water released downtown, and in recharge from rain."
-               + ESTIMATE.format("the state's model got the direction right in 82 percent of cases from 2011 to 2021, but "
-                                 "that is not clearly better than the last five years' direction, and it misses sizes."))
+               "water stored at Pima Mine Road, in wastewater and water released downtown, and in recharge from rain. "
+               "That model got the direction right in 82 percent of cases near the river from 2011 to 2021. The feet are "
+               "much less certain than the direction.")
+BASINS_SOAK = ESTIMATE.format("the water soaking in from rain basins is worked out from daily rain. It has not been "
+                              "measured.")
 JUNE = ("From the wastewater in the river and water released downtown."
         + ESTIMATE.format("the riverbed soaked up anywhere from 23 to 52 cubic feet per second, with no pattern that held."))
 FIRE = "From the rain of the winter and the summer before, and land that can no longer burn or now can."
 FIRE_LAND = ESTIMATE.format("the rule for homes and land did not beat its test.")
 GREEN = ("Over today's town, the desert that any choice builds on and the farms that retire. From rain, building, "
          "farms, golf, rain basins, watering and the strip along the river releases. Heat is not in it.")
+GREEN_SPACE = ESTIMATE.format("the greenness of pavement is read off a line through places at most 80 percent paved.")
 GREEN_ESTIMATE = ESTIMATE.format("the effect of releases failed its test, and less watering is counted as less rain.")
-BIRDS = ("Desert species at a typical spot, from paving, greenness and rain. The rule for paving and greenness passed "
-         "between places but failed over time. River birds, mammals and reptiles are not in it.")
+BIRDS = ("All native species at a typical spot, from paving and greenness. The rule compares places and explains only a "
+         "small part of the differences between them. Mammals and reptiles are not in it.")
+DESERT_BIRDS = ("Desert species at a typical spot, from paving, greenness and rain. The rule for paving and greenness is "
+                "strong between places and only likely over time.")
+LARGE_FIRES = ("From heat alone. The range covers the rule and not the differences between climate models. Rain, plants "
+               "and firefighting are not in it.")
 BIRDS_GREEN = ESTIMATE.format("it uses the greenness result, which is an estimate here.")
 FARMS = ESTIMATE.format("land that changed is compared with other land seen today. No farm or golf course was followed as "
                         "it closed.")
@@ -91,9 +103,7 @@ class Result:
 
     @property
     def sure(self) -> bool:
-        """Whether the whole range points the same way. A zero is sure only when it was tested."""
-        if self.low == self.high == 0:
-            return self.status == "tested"
+        """Whether the whole range points the same way. A zero is never sure, because no test has checked it."""
         return self.low > 0 or self.high < 0
 
 
@@ -116,18 +126,18 @@ class Case:
 
     level: float  # feet, against today
     near_wells: NearWells
-    todays_conditions: bool  # nothing was chosen, so nothing changes
     home_water_added: float  # acre feet, against today
     business_water_added: float
     recycled_water_taken: float  # acre feet that no longer reach the river
     winter_rain: float  # percent change from today
     summer_rain_before: float
     summer_rain: float
-    homes_added: bool
     built_on_desert: Sequence[tuple[float, float]]  # acres, and change in greenness against the desert
     farm_acres: tuple[float, float]  # retired, and the part of them built on
     golf_acres: tuple[float, float]
     basin_acres: float
+    green_space_acres: float
+    large_fires: Range
     release_added: float
     price_cut: float
     water_saved_by_price: float  # acre feet a year
@@ -145,8 +155,6 @@ def summarize(cases: Sequence[Case], moved: Moved) -> dict[str, Result]:
     low and its high value, which gives the ranges.
     """
     middle = cases[1]
-    if middle.todays_conditions:
-        return {name: Result("no change", "tested", TODAY, 0.0, 0.0, 0.0) for name in RESULTS}
 
     def result(rule: Callable[[Case], float], names: Sequence[str], rules: Sequence[str], reason: str,
                untested: str = "") -> Result:
@@ -154,32 +162,39 @@ def summarize(cases: Sequence[Case], moved: Moved) -> dict[str, Result]:
 
     rain = bool(middle.summer_rain or middle.winter_rain)
     retired = middle.farm_acres[0] > 0
+    estimated_green = ((GREEN_ESTIMATE if middle.release_added or middle.price_cut else "") + FARMS * retired
+                       + GREEN_SPACE * (middle.green_space_acres > 0))
     fires = spread(_fire_land, middle, moved, UNCERTAIN_FIRE)
     results = {
-        "groundwater": result(lambda c: c.level, UNCERTAIN_GROUND, [], GROUNDWATER,
-                              WELLS_RUN_SHORT if middle.near_wells.pumped_less < -5_000 else " "),
+        "groundwater": result(lambda c: c.level, UNCERTAIN_GROUND, _ground_rules(middle),
+                              GROUNDWATER + WELLS_RUN_SHORT * (middle.near_wells.pumped_less < 0),
+                              BASINS_SOAK if middle.basin_acres else ""),
         "river_water": result(lambda c: wastewater(c) + _storm_water(c), UNCERTAIN_RIVER + UNCERTAIN_STORM,
-                              ["wastewater"] + ["storm_water"] * rain, RIVER,
-                              RIVER_BUSINESS if middle.business_water_added else ""),
+                              ["wastewater"] + ["storm_water"] * rain + ["water_price"] * (middle.price_cut > 0), RIVER,
+                              RIVER_BUSINESS * (middle.business_water_added > 0) + RIVER_BASINS * (middle.basin_acres > 0)),
         "river_june_miles": result(_june_miles, UNCERTAIN_RIVER + UNCERTAIN_JUNE, [], JUNE, " "),
         "greenness": result(_greenness, UNCERTAIN_GREEN, _green_rules(middle), GREEN,
-                            (GREEN_ESTIMATE if middle.release_added or middle.price_cut else "") + FARMS * retired),
-        "wildlife": result(_birds, UNCERTAIN_BIRDS, ["birds_paving"], BIRDS,
-                           BIRDS_RAIN if rain
-                           else BIRDS_GREEN if middle.release_added or middle.price_cut or retired else ""),
+                            estimated_green),
+        "wildlife": result(_birds, UNCERTAIN_BIRDS, ["natives_paving", *_green_rules(middle)], BIRDS,
+                           BIRDS_GREEN if estimated_green else ""),
+        "desert_birds": result(_desert_birds, UNCERTAIN_DESERT_BIRDS, ["birds_paving", *_green_rules(middle)], DESERT_BIRDS,
+                               BIRDS_RAIN if rain else BIRDS_GREEN if estimated_green else ""),
         "wildfire": make_result(["fires_rain"],
                                 _with_land(_fires(middle.winter_rain, middle.summer_rain_before), fires), FIRE,
                                 FIRE_LAND if fires.middle else ""),
+        "large_fires": make_result(["large_fires"], middle.large_fires, LARGE_FIRES),
     }
     return {name: _explain_zero(r) for name, r in results.items()}
 
 
 def make_result(rules: Sequence[str], r: Range, reason: str, untested: str = "") -> Result:
-    """Tested only if every rule behind it passed and nothing untested was added."""
-    failed = [rule for rule in rules if not passed(rule)]
+    """The lowest grade of the rules behind it, or an estimate where anything untested was added."""
+    grades = {rule: grade(rule) for rule in rules}
+    failed = [rule for rule, g in grades.items() if g == "not supported"]
     if failed:
-        reason += f" An estimate: a rule has not passed its test: {', '.join(failed)}."
-    return Result(_direction(r), "estimate" if failed or untested else "tested", reason + untested.rstrip(), *r)
+        reason += f" An estimate: records do not support a rule it uses: {', '.join(failed)}."
+    status = "estimate" if failed or untested or not rules else "likely" if "likely" in grades.values() else "strong"
+    return Result(_direction(r), status, reason + untested, *r)
 
 
 def _explain_zero(r: Result) -> Result:
@@ -244,8 +259,14 @@ def _storm_water(c: Case) -> float:
 
 def _new_land_outside_town(a: Mapping[str, float]) -> float:
     """Acres of desert outside town that some combination builds on. The rest of the new land is inside it."""
-    most = a["people_large_growth"] / 1000 * a["acres_spread_out"] + a["business_acres"]
+    most = a["people_large_growth"] / 1000 * a["acres_spread_out"] + max(a["business_acres"], a["data_center_acres"])
     return most - a["new_land_in_town"]
+
+
+def _ground_rules(c: Case) -> list[str]:
+    """The state's model, how rain becomes recharge, and how the city's pumping follows demand."""
+    rain = bool(c.summer_rain or c.winter_rain)
+    return ["groundwater_state_model"] + ["recharge_rain"] * rain + ["city_wells"] * bool(c.near_wells.pumped_less)
 
 
 def _green_rules(c: Case) -> list[str]:
@@ -288,6 +309,8 @@ def _greenness(c: Case) -> float:
     for (retired, rebuilt), before in ((c.farm_acres, a["green_farm"]), (c.golf_acres, a["green_golf"])):
         change += rebuilt * industry + (retired - rebuilt) * scrub - retired * before
     change += c.basin_acres * a["basin_plants"] * a["green_full_cover"]
+    # Desert plants in place of pavement
+    change += c.green_space_acres * (desert * (1 + desert_rain) - a["green_paved"])
     if c.release_added:
         change += a["release_strip_acres"] * a["release_greening"]
     # A higher price cuts watering, which counts as that much less rain on the town.
@@ -296,11 +319,28 @@ def _greenness(c: Case) -> float:
     return 100 * change / today
 
 
-def _birds(c: Case) -> float:
+def _paving_on_birds(c: Case, lost: float) -> float:
+    """Share of species gained over the fixed area, with this share lost for each 10 points more paving."""
     a = c.amounts
     area = a["town_acres"] + _new_land_outside_town(a) + a["farm_acres_retired"]
-    kept = 1 - a["birds_lost_to_paving"]
-    paved = sum(acres * (kept ** (paving / 10) - 1) for acres, paving in c.paved) / area
+    change = sum(acres * ((1 - lost) ** (paving / 10) - 1) for acres, paving in c.paved)
+    return (change + c.green_space_acres * (1 - (1 - lost) ** 10)) / area
+
+
+def _birds(c: Case) -> float:
+    a = c.amounts
+    greener = _greenness(c) / 100 * a["green_town"]
+    return 100 * ((1 + _paving_on_birds(c, a["natives_lost_to_paving"])) * natives_from_greenness(a, greener) - 1)
+
+
+def natives_from_greenness(a: Mapping[str, float], greener: float) -> float:
+    """Native species kept, as a share, when the greenness score changes this much."""
+    return (1 + a["natives_greenness"]) ** (greener / 0.1)
+
+
+def _desert_birds(c: Case) -> float:
+    a = c.amounts
+    paved = _paving_on_birds(c, a["birds_lost_to_paving"])
     rain = (c.summer_rain + c.winter_rain) / 2 * a["birds_rain"] / 100  # the seasons bring about the same rain
     greener = _greenness(c) / 100 * a["green_town"] / 0.1 * a["birds_greenness"]
     return 100 * ((1 + paved) * (1 + rain) * (1 + greener) - 1)

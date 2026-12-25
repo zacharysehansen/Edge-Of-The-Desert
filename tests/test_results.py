@@ -5,23 +5,37 @@ import sqlite3
 import pytest
 
 from models.build import BuildError, build
-from models.choices import Combination
+from models.choices import Combination, load_amounts
+from models.extra import EXTRA_RUNS
 from models.results import RESULTS
 from models.rules import load_tests
 from models.totals import run
 
 TODAY = Combination("P-5", "none", "none", "today")
+# P-5 has new green space. Without it, P-5 is today's town.
+BARE = next(r for r in EXTRA_RUNS if r.name == "without new green space").change(load_amounts())
 
 
 def last(population="P-5", economy="none", policy="none", climate="today"):
-    return run(Combination(population, economy, policy, climate))[-1].results
+    return run(Combination(population, economy, policy, climate), BARE)[-1].results
 
 
 def test_todays_conditions_change_nothing():
-    for year in run(TODAY):
+    for year in run(TODAY, BARE):
         for name, r in year.results.items():
             assert r.direction == "no change", name
             assert (r.low, r.middle, r.high) == (0, 0, 0), name
+            assert not r.sure
+
+
+def test_green_space_in_place_of_pavement():
+    # 2,000 acres from 0.131 to 0.215 over 58,867. Desert birds: 0.918 to the power 10 is 0.425, so 0.575 x 2,000 acres
+    # over 279,910, less 0.02 for greenness
+    r = run(TODAY)[-1].results
+    assert r["greenness"].middle == pytest.approx(0.285, abs=0.005)
+    assert r["desert_birds"].middle == pytest.approx(0.39, abs=0.02)
+    assert r["greenness"].status == r["wildlife"].status == "estimate"
+    assert r["groundwater"].middle == r["river_water"].middle == r["wildfire"].middle == 0
 
 
 # River (ticket 06)
@@ -31,11 +45,11 @@ def test_wastewater_follows_people_and_their_water():
     r = last("P-1")["river_water"]
     assert r.middle == pytest.approx(15_460, rel=0.005)
     assert r.low < r.middle < r.high
-    assert (r.status, r.direction) == ("tested", "up")
+    assert (r.status, r.direction) == ("strong", "up")
 
 
 def test_data_centers_take_recycled_water_that_would_reach_the_river():
-    assert last(economy="E-1")["river_water"].middle == pytest.approx(-1_910)
+    assert last(economy="E-1")["river_water"].middle == pytest.approx(-9_550)
 
 
 def test_downtown_releases_move_water_along_the_river_but_add_none():
@@ -65,7 +79,7 @@ def test_storm_water_follows_the_rain(climate, expected):
     r = last(climate=climate)["river_water"]
     assert r.middle == pytest.approx(expected, rel=1e-6)
     assert r.low < r.middle < r.high
-    assert (r.status, r.direction) == ("tested", "up" if expected > 0 else "down")
+    assert (r.status, r.direction) == ("strong", "up" if expected > 0 else "down")
 
 
 def test_storm_water_adds_to_wastewater():
@@ -111,20 +125,51 @@ def test_rain_and_land_both_count_in_wildfire():
 
 # Wildlife (ticket 08)
 
-def test_birds_fall_with_paving():
+def test_native_birds_follow_paving_and_greenness():
+    # 0.985 to the power 3.45 is 0.949, over 70,500 of 279,910 acres, is -1.28 percent
+    # and 3.40 percent of 0.199 is 0.0068 less greenness: 1.167 to the power -0.068 is -1.04 percent
+    r = last("P-1")["wildlife"]
+    assert r.middle == pytest.approx(-2.31, abs=0.03)
+    assert r.high < 0 and r.status == "strong"
+    # 5.51 percent of 0.199 is 0.0110: 1.167 to the power -0.110
+    assert last(economy="E-5")["wildlife"].middle == pytest.approx(-1.68, abs=0.03)
+
+
+@pytest.mark.parametrize(("climate", "middle"), [("dry", 61), ("middle", 55), ("wetter", 58)])
+def test_large_fires_follow_heat(climate, middle):
+    r = last(climate=climate)["large_fires"]
+    assert r.middle == pytest.approx(middle, abs=0.5)
+    assert r.low > 10 and r.status == "strong"
+    years = [y.results["large_fires"].middle for y in run(Combination("P-5", "none", "none", climate))]
+    assert years[0] == 0 and years[60] == years[-1]
+
+
+def test_a_damaged_large_fire_file_is_refused(tmp_path):
+    import json
+
+    from models.choices import LARGE_FIRES_FILE, AmountError, load_large_fires
+    good = json.loads(LARGE_FIRES_FILE.read_text())["path"]
+    for damage in ({"middle": good["dry"]["middle"][:40]}, {"middle": [float("nan")] * 61}):
+        bad = tmp_path / "fires.json"
+        bad.write_text(json.dumps({"path": {**good, "dry": {**good["dry"], **damage}}}))
+        with pytest.raises((AmountError, ValueError)):
+            load_large_fires(bad)
+
+
+def test_desert_birds_fall_with_paving():
     # 70,500 acres at 34.5 percent paved: 25.6 percent fewer species there, over 279,790 acres:
     # the town, 40,819 acres of new land outside it and 10,000 of farms
     # and the 3.40 percent less greenness gives back 0.24 percent
-    spread = last("P-1")["wildlife"]
+    spread = last("P-1")["desert_birds"]
     assert spread.middle == pytest.approx(-6.2, abs=0.05)
     # 26,000 acres at 60.2 percent paved: 40.2 percent fewer species there
-    assert last("P-2")["wildlife"].middle == pytest.approx(-3.57, abs=0.05)
+    assert last("P-2")["desert_birds"].middle == pytest.approx(-3.57, abs=0.05)
     assert spread.low < spread.middle < spread.high < 0
 
 
-def test_open_space_changes_birds_only_through_greenness():
+def test_open_space_changes_desert_birds_only_through_greenness():
     # greenness falls 5.51 percent of 0.199, which is 0.011: x -3.6 percent for each 0.1
-    r = last(economy="E-5")["wildlife"]
+    r = last(economy="E-5")["desert_birds"]
     assert r.middle == pytest.approx(0.39, abs=0.02)
     assert not r.sure
 
@@ -147,11 +192,12 @@ def test_every_result_is_in_order_and_explained():
 
 # The recorded tests and the file
 
-def test_tested_needs_a_passed_test():
-    passed = {t.result for t in load_tests() if t.outcome == "passed"}
+def test_a_grade_needs_a_test_with_that_grade():
+    supported = {t.result for t in load_tests() if t.outcome != "not supported"}
+    supported |= {"desert_birds"}  # its tests are listed under wildlife
     for combination in (("P-1", "E-4", "W-4", "dry"), ("P-1", "none", "none", "today")):
         for name, r in last(*combination).items():
-            assert r.status == "estimate" or name in passed
+            assert r.status == "estimate" or name in supported
 
 
 @pytest.mark.parametrize("choices", [("P-5", "none", "W-2", "today"), ("P-5", "none", "W-5", "today")])
@@ -167,9 +213,8 @@ def test_failed_tests_are_recorded_beside_passed_ones(tmp_path):
     got = set(con.execute("SELECT result, outcome FROM tests"))
     con.close()
     for result in ("river_water", "wildfire", "wildlife"):
-        assert {(result, "passed"), (result, "failed")} <= got
-    assert ("river_june_miles", "failed") in got
-    assert ("river_june_miles", "passed") not in got
+        assert {(result, "strong"), (result, "not supported")} <= got
+    assert {o for r, o in got if r == "river_june_miles"} == {"not supported"}
 
 
 def test_the_file_holds_what_the_entry_point_returns(tmp_path):
@@ -197,26 +242,33 @@ def test_a_missing_result_stops_the_build(tmp_path):
 
 # Groundwater near the city (ticket 12)
 
-def test_groundwater_is_an_estimate_because_its_tests_failed():
-    for c in (("P-1", "E-2", "W-1", "dry"), ("none", "E-5", "W-3", "wetter")):
-        for year in run(Combination(*c)):
-            assert year.results["groundwater"].status == "estimate"
+@pytest.mark.parametrize(("choices", "status"), [
+    (("P-1", "E-2", "W-1", "dry"), "estimate"),  # how city pumping follows demand is not supported
+    (("P-5", "none", "W-5", "today"), "estimate"),  # soaking in from basins was not measured
+    (("P-5", "E-5", "none", "today"), "likely"),
+    (("P-5", "none", "none", "dry"), "likely"),
+])
+def test_groundwater_is_never_strong(choices, status):
+    assert last(*choices)["groundwater"].status == status
 
 
 def test_extra_pumping_lowers_the_first_year():
     # In 2026 the town needs 99,009 acre feet and may take half of 144,191 from the river. The other 26,913 is pumped,
-    # 19,913 more than today. The state's model gives 0.62 feet in the first year for each 10,000.
+    # 19,913 more than today, of which the city wells deliver 0.55. The state's model gives 0.62 feet in the first year
+    # for each 10,000.
     r = run(Combination("P-1", "none", "W-1", "today"))[0].results["groundwater"]
-    assert r.middle == pytest.approx(-1.24, abs=0.02)
-    assert "cannot deliver" in r.reason
+    assert r.middle == pytest.approx(-0.68, abs=0.02)
+    assert "only about half" in r.reason
 
 
 @pytest.mark.parametrize(("choices", "feet"), [
     (("P-1", "none", "none", "today"), -1.1),
     (("P-5", "E-5", "none", "today"), 11.9),
-    (("P-5", "none", "none", "dry"), -32.3),
-    (("P-1", "E-4", "W-4", "middle"), 2.6),
-    (("P-4", "E-2", "W-2", "wetter"), 13.9),
+    (("P-5", "none", "none", "dry"), -31.7),
+    (("P-1", "E-4", "W-4", "middle"), 1.9),
+    (("P-4", "E-2", "W-2", "wetter"), 15.7),
+    (("none", "none", "W-1", "today"), -12.8),
+    (("P-5", "none", "W-5", "today"), 7.2),
 ])
 def test_groundwater_matches_whole_runs_of_the_states_model(choices, feet):
     """The feet are from running each whole combination in ADWR's model (rule_tests/groundwater_response.py)."""
@@ -247,8 +299,8 @@ def test_groundwater_near_the_city_follows_pumping_and_recharge(choices, directi
     assert last(*choices)["groundwater"].direction == direction
 
 
-# Greenness (ticket 10). Today the fixed area adds up to 58,841:
-# 228,971 acres of town x 0.199 + 40,819 of desert x 0.215 + 10,000 of farms x 0.45
+# Greenness (ticket 10). Today the fixed area adds up to 58,867:
+# 228,971 acres of town x 0.199 + 40,939 of desert x 0.215 + 10,000 of farms x 0.45
 
 @pytest.mark.parametrize(("choices", "percent"), [
     (("P-1", "none", "none", "today"), -3.40),  # 70,500 acres x 0.215 x -13.2 percent
@@ -260,7 +312,7 @@ def test_groundwater_near_the_city_follows_pumping_and_recharge(choices, directi
 def test_greenness_worked_out_by_hand(choices, percent):
     r = last(*choices)["greenness"]
     # No farm or golf course was followed as it closed
-    assert r.status == ("estimate" if "E-5" in choices else "tested")
+    assert r.status == ("estimate" if "E-5" in choices else "likely" if "dry" in choices else "strong")
     assert r.middle == pytest.approx(percent, abs=0.05)
     if "E-5" in choices:  # no range was found for the greenness of farms and golf
         assert r.low == r.middle == r.high
@@ -286,7 +338,7 @@ def test_rain_basins_are_the_only_difference_in_greenness_between_p2_and_p3():
 def test_industry_on_old_farms_and_golf_paves_them():
     # 13,370 acres at 85.2 percent paved: 51.8 percent fewer species there, over 279,790 acres, is -2.48 percent,
     # and 6.0 percent less greenness gives back 0.43
-    assert last(economy="E-4")["wildlife"].middle == pytest.approx(-2.05, abs=0.03)
+    assert last(economy="E-4")["desert_birds"].middle == pytest.approx(-2.05, abs=0.03)
 
 
 def test_a_range_covers_effects_that_pull_apart():
@@ -310,10 +362,10 @@ HOMES, BASINS = ("P-1", "none", "none", "today"), ("P-5", "none", "W-5", "today"
     ("greenness_rain_town", ("P-5", "none", "none", "dry"), HOMES),
 ])
 def test_each_rule_needs_its_own_pass(monkeypatch, rule, choices, other):
-    monkeypatch.setattr("models.results.passed", lambda name: name != rule)
+    monkeypatch.setattr("models.results.grade", lambda name: "not supported" if name == rule else "strong")
     r = last(*choices)["greenness"]
     assert r.status == "estimate"
-    assert last(*other)["greenness"].status == "tested"
+    assert last(*other)["greenness"].status == "strong"
 
 
 def test_a_damaged_fire_rule_is_refused(tmp_path):

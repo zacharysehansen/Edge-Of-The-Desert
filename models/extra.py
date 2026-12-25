@@ -21,12 +21,14 @@ class ExtraRun:
 
 
 EXTRA_RUNS = (
+    ExtraRun("without new green space", "P-5 without its new green space. With no other choice, today's town held fixed",
+             {"green_space_acres": 0}, lambda c: c.population == "P-5"),
     ExtraRun("lower use", "Water use per person falls evenly by a sixth to 2100, as in the city plan's second future",
              {"use_cut_by_2100": 1 / 6}, lambda c: True),
     ExtraRun("compact homes at 58 gallons", "New compact homes use 58 gallons per person per day, not 73",
              {"new_home_use_compact": 58}, lambda c: c.population in ("P-2", "P-3", "P-4")),
-    ExtraRun("air cooled data centers", "Data centers use about 20 acre feet of recycled water a year, not 1,910",
-             {"data_center_recycled": 20}, lambda c: c.economy == "E-1"),
+    ExtraRun("air cooled data centers", "Data centers use about 100 acre feet of recycled water a year, not 9,550",
+             {"data_center_recycled": 100}, lambda c: c.economy == "E-1"),
     ExtraRun("P-4 without basins", "P-4 without its rain basins",
              {"basins_compact": 0}, lambda c: c.population == "P-4"),
     ExtraRun("E-3 and E-4 without basins", "E-3 and E-4 without their rain basins",

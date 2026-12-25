@@ -130,15 +130,15 @@ source = "Economy choices and higher prices arrive evenly over 25 years (assumpt
 kind = "assumed"
 
 [data_center_acres]
-value = 580
+value = 2900
 unit = "acres"
-source = "Project Blue, two sites of 290 acres. The second site's size is assumed"
+source = "Our choice: ten data center campuses of 290 acres, the size of one Project Blue site"
 kind = "assumed"
 
 [data_center_recycled]
-value = 1910
+value = 9550
 unit = "acre feet a year"
-source = "City of Tucson, Project Blue answers, July 2025: 870 plus 1,040. Planned, not metered, and the city rejected the plan"
+source = "Ten campuses at 955 each, from the City of Tucson's Project Blue answers, July 2025: 870 plus 1,040 for two. Planned, not metered, and the city rejected the plan"
 kind = "assumed"
 
 [business_acres]
@@ -553,20 +553,18 @@ unit = "times the change in demand"
 source = "How far pumping at the city's own wells follows demand. 1 keeps their share of the supply, which had the smallest error on 2016 to 2024 records. 0 keeps today's amount, nearly as good. High is their largest five year share (0.12) over today's"
 kind = "measured"
 
-[recharge_rain_summer]
-value = 0.77
-low = 0.28
-high = 1.29
-unit = "power: percent change in recharge for each 1 percent change in summer rain"
-source = "ADWR's model and PRISM rain, 1941 to 1992. Failed its test"
+[recharge_rain]
+value = 1.25
+low = 0.69
+high = 1.72
+unit = "power: percent change in recharge for each 1 percent change in the year's rain"
+source = "ADWR's model and PRISM rain, 1941 to 1992, 52 years"
 kind = "measured"
 
-[recharge_rain_winter]
-value = 0.4
-low = 0.15
-high = 0.63
-unit = "power: percent change in recharge for each 1 percent change in winter rain"
-source = "As for summer"
+[summer_share_of_rain]
+value = 0.54
+unit = "share of the year's rain that falls from June to September"
+source = "PRISM rain over the recharge area"
 kind = "measured"
 
 [june_miles_per_flow]
@@ -642,3 +640,65 @@ high = 1.0
 unit = "share of added wastewater that soaks in evenly along the river from the treatment plants to Trico Road. The rest soaks in at the far end"
 source = "Not measured. The two ends are the limits"
 kind = "assumed"
+
+[city_wells_deliver]
+value = 0.55
+low = 0.5
+high = 1.0
+unit = "share of any extra pumping that the city's own wells can deliver"
+source = "ADWR's model: 52 to 71 percent of 10,000 extra acre feet a year over 75 years, and 54 to 77 percent of 20,000. The high end is the full amount, because the city did pump 30,474 in 2007"
+kind = "measured"
+
+[green_space_acres]
+value = 2000
+unit = "acres"
+source = "P-5, our choice: pavement taken up and planted with desert plants that live on rain, evenly to 2100"
+kind = "assumed"
+
+[green_paved]
+value = 0.131
+low = 0.127
+high = 0.135
+unit = "greenness score"
+source = "Land that is all pavement, read off a straight line through 4,218 bird list places near Tucson, 2019 to 2023. None is more than 80 percent paved"
+kind = "measured"
+
+[basin_soaking]
+value = 3.12
+low = 2.25
+high = 4.16
+unit = "acre feet a year past the plant roots for each acre of rain basin"
+source = "Daily water balance with airport rain and temperature, 1985 to 2024 (rule_tests/basin_soaking.py). 51 percent of the water caught, 37 to 68. Not measured in Tucson"
+kind = "assumed"
+
+[basin_soaked_anyway]
+value = 0.25
+low = 0.0
+high = 0.5
+unit = "share of that water that would have soaked in along washes without the basin"
+source = "Not known. The ends are our guess"
+kind = "assumed"
+
+[natives_lost_to_paving]
+value = 0.015
+low = 0.003
+high = 0.029
+unit = "share of native bird species for each 10 points more paving"
+source = "19,216 complete eBird lists near Tucson away from rivers, April to June, 2002 to 2023, 309 native species. Only the fitted result is kept here"
+kind = "measured"
+
+[natives_greenness]
+value = 0.167
+low = 0.127
+high = 0.225
+unit = "share more native bird species for each 0.1 more greenness"
+source = "The same rule and lists as natives_lost_to_paving"
+kind = "measured"
+
+[river_birds_release]
+value = 0.152
+low = -0.061
+high = 0.318
+unit = "share more river species on a bird list"
+source = "eBird lists along the downtown Santa Cruz, January 2013 to May 2019 against July 2019 on, compared with dry channels. The same 5 and 39 places before and after"
+kind = "measured"

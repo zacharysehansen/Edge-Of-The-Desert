@@ -8,7 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 
 TESTS_FILE = Path(__file__).with_name("tests.toml")
-OUTCOMES = ("passed", "failed")
+OUTCOMES = ("strong", "likely", "not supported")  # best first
 
 
 @dataclass(frozen=True)
@@ -31,11 +31,14 @@ def load_tests(path: Path = TESTS_FILE) -> tuple[RuleTest, ...]:
         if set(row) != wanted or not all(isinstance(v, str) and v for v in row.values()):
             raise ValueError(f"test {name!r} needs exactly {', '.join(sorted(wanted))}")
         if row["outcome"] not in OUTCOMES:
-            raise ValueError(f"test {name!r}: outcome must be passed or failed")
+            raise ValueError(f"test {name!r}: outcome must be one of {', '.join(OUTCOMES)}")
         tests.append(RuleTest(name=name, **row))
     return tuple(tests)
 
 
-def passed(rule: str) -> bool:
-    """Whether this rule passed, at the first try or the retry."""
-    return any(t.rule == rule and t.outcome == "passed" for t in load_tests())
+def grade(rule: str) -> str:
+    """The grade of this rule, from its first try or its retry, whichever did better."""
+    found = [t.outcome for t in load_tests() if t.rule == rule]
+    if not found:
+        raise ValueError(f"no test is recorded for the rule {rule!r}")
+    return min(found, key=OUTCOMES.index)

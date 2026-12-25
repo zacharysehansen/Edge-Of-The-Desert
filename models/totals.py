@@ -18,7 +18,6 @@ from models.results import CHANGES_YEARS, LEVEL_ONLY, UNCERTAIN, Case, NearWells
 
 FIRST_YEAR, LAST_YEAR = 2026, 2100
 YEARS = range(FIRST_YEAR, LAST_YEAR + 1)
-TODAY = Combination("P-5", "none", "none", "today")
 CASES = ("easy", "middle", "hard")
 ACRE_FEET_PER_GALLON_A_DAY = 365 / 325_851
 
@@ -147,6 +146,8 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict]:
         golf_acres_built = p.golf_acres_built * arrived
         basin_acres = p.basin_acres * by_2100 + p.business_basin_acres * arrived
         city_pumping = min(supply["groundwater"], max(usual, p.city_wells_limit))
+        # In the state's model the city's wells deliver only part of any extra pumping. Avra Valley makes up the rest.
+        city_pumping -= max(0.0, city_pumping - a["city_groundwater_today"]) * (1 - a["city_wells_deliver"])
         near_wells = NearWells(a["city_groundwater_today"] - city_pumping, golf, p.downtown_release_added,
                                (before_sale - a["river_right"]) * a["pima_mine_road_share"],
                                farm_water * a["farm_share_groundwater"], supply["groundwater"] - city_pumping,
@@ -154,13 +155,11 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict]:
         case = Case(
             level=0.0,  # filled in below, from every year together
             near_wells=near_wells,
-            todays_conditions=combination == TODAY and a["use_cut_by_2100"] == 0,
             home_water_added=(home_use - a["people_today"] * a["home_use"]) * ACRE_FEET_PER_GALLON_A_DAY,
             business_water_added=p.business_drinking_water * arrived,
             recycled_water_taken=p.data_center_recycled * arrived,
             winter_rain=winter,
             summer_rain_before=summer_before,
-            homes_added=homes_acres > 0,
             paved=((homes_acres, p.new_home_paving),
                    (business_acres + farm_acres_built + golf_acres_built, a["paving_business"])),
             built_on_desert=((homes_acres, p.new_home_greenness),
@@ -168,6 +167,8 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict]:
             farm_acres=(farm_acres, farm_acres_built),
             golf_acres=(p.golf_acres_retired * arrived, golf_acres_built),
             basin_acres=basin_acres,
+            green_space_acres=p.green_space_acres * by_2100,
+            large_fires=_large_fires(year, p),
             release_added=p.downtown_release_added,
             price_cut=p.price_cut * arrived,
             water_saved_by_price=home_use * p.price_cut * arrived / (1 - p.price_cut * arrived) * ACRE_FEET_PER_GALLON_A_DAY,
@@ -215,6 +216,13 @@ def _rain(year: int, p: Plan, a: dict[str, float]) -> tuple[float, float]:
     if p.drought and a["drought_first_year"] <= year <= a["drought_last_year"]:
         summer, winter = min(summer, a["summer_rain_drought"]), min(winter, a["winter_rain_drought"])
     return summer, winter
+
+
+def _large_fires(year: int, p: Plan) -> Range:
+    """The climate models' path to 2086, then steady."""
+    if not p.large_fires_path:
+        return Range(0.0, 0.0, 0.0)
+    return Range(*p.large_fires_path[min(year - FIRST_YEAR, len(p.large_fires_path) - 1)])
 
 
 def _on_path(year: int, path: tuple[float, ...], end: float, done: float) -> float:

@@ -12,6 +12,7 @@ from typing import Any
 
 AMOUNTS_FILE = Path(__file__).with_name("amounts.toml")
 RAIN_PATH_FILE = Path(__file__).with_name("rain_path.json")
+LARGE_FIRES_FILE = Path(__file__).with_name("large_fires.json")
 KINDS = ("measured", "assumed")
 
 POPULATION = {
@@ -127,6 +128,17 @@ def load_rain_path(path: Path = RAIN_PATH_FILE) -> dict[str, dict[str, tuple[flo
     return paths
 
 
+@lru_cache
+def load_large_fires(path: Path = LARGE_FIRES_FILE) -> dict[str, tuple[tuple[float, float, float], ...]]:
+    """Large fires by year in each climate, 2026 on, as percent change. Written by rule_tests/large_fires.py."""
+    paths = {climate: tuple(zip(*(ends[e] for e in ("low", "middle", "high")), strict=True))
+             for climate, ends in json.loads(path.read_text())["path"].items()}
+    if set(paths) != set(CLIMATE) - {"today"} or any(
+            len(p) != 61 or not all(low <= middle <= high < math.inf for low, middle, high in p) for p in paths.values()):
+        raise AmountError(f"{path} is incomplete or damaged")
+    return paths
+
+
 @dataclass(frozen=True)
 class Plan:
     """What a combination adds up to: only amounts, so no rule can see its name."""
@@ -135,6 +147,7 @@ class Plan:
     people_added: float = 0
     homes_acres: float = 0
     basin_acres: float = 0
+    green_space_acres: float = 0  # pavement turned into desert plants
     # Reached evenly over years_to_arrive
     business_acres: float = 0
     business_drinking_water: float = 0
@@ -163,6 +176,7 @@ class Plan:
     drought: bool = False
     summer_path: tuple[float, ...] = ()  # percent change by year from the climate models
     winter_path: tuple[float, ...] = ()
+    large_fires_path: tuple[tuple[float, float, float], ...] = ()  # low, middle and high percent change by year
 
 
 def plan(c: Combination, a: dict[str, float]) -> Plan:
@@ -190,7 +204,7 @@ def plan(c: Combination, a: dict[str, float]) -> Plan:
                "golf_groundwater_retired": a["golf_groundwater_retired"],
                "golf_acres_retired": a["golf_acres"]}
 
-    paths = load_rain_path()
+    paths, fires = load_rain_path(), load_large_fires()
 
     def climate(name: str, drought: bool = False) -> dict[str, Any]:
         return {"river_cuts_begin_2027": True,
@@ -199,6 +213,7 @@ def plan(c: Combination, a: dict[str, float]) -> Plan:
                 "winter_rain": a[f"winter_rain_{name}"],
                 "summer_path": paths[name]["summer"],
                 "winter_path": paths[name]["winter"],
+                "large_fires_path": fires[name],
                 "drought": drought}
 
     population = {
@@ -207,7 +222,7 @@ def plan(c: Combination, a: dict[str, float]) -> Plan:
         "P-2": homes("people_large_growth", "compact"),
         "P-3": homes("people_large_growth", "compact", basins=True),
         "P-4": homes("people_small_growth", "compact", basins=True),
-        "P-5": {},
+        "P-5": {"green_space_acres": a["green_space_acres"]},
     }
     economy = {
         "none": {},

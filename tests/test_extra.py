@@ -21,7 +21,7 @@ def both(name, *choices):
 
 def test_the_runs_are_the_ones_in_the_design():
     assert set(RUNS) == {"lower use", "compact homes at 58 gallons", "air cooled data centers", "P-4 without basins",
-                         "E-3 and E-4 without basins", "worst river case"}
+                         "E-3 and E-4 without basins", "worst river case", "without new green space"}
 
 
 def test_use_falls_by_a_sixth_by_2100_and_today_stays_the_same():
@@ -41,19 +41,20 @@ def test_compact_homes_use_less():
 
 def test_air_cooled_data_centers_leave_water_in_the_river():
     _, dry = both("air cooled data centers", "P-5", "E-1", "none", "today")
-    assert dry.results["river_water"].middle == pytest.approx(-20)
+    assert dry.results["river_water"].middle == pytest.approx(-100)
 
 
 @pytest.mark.parametrize(("name", "choices"), [
     ("P-4 without basins", ("P-4", "none")), ("E-3 and E-4 without basins", ("P-5", "E-3")),
     ("E-3 and E-4 without basins", ("P-5", "E-4"))])
-def test_no_basins_changes_only_greenness_and_the_birds_that_follow_it(name, choices):
+def test_no_basins_changes_greenness_and_the_birds_and_groundwater_that_follow(name, choices):
     usual, bare = both(name, *choices, "none", "today")
     assert bare.basin_acres == 0 < usual.basin_acres
     assert bare.results["greenness"].middle < usual.results["greenness"].middle
-    # Birds follow greenness, and only that: -3.6 percent of species for each 0.1
+    assert bare.results["groundwater"].middle < usual.results["groundwater"].middle
+    # Desert birds follow greenness, and only that: -3.6 percent of species for each 0.1
     greener = usual.results["greenness"].middle - bare.results["greenness"].middle
-    birds = usual.results["wildlife"].middle - bare.results["wildlife"].middle
+    birds = usual.results["desert_birds"].middle - bare.results["desert_birds"].middle
     assert birds == pytest.approx(greener * 0.199 / 0.1 * -0.036, rel=0.1)
     assert bare.water == usual.water
 
@@ -69,8 +70,8 @@ def test_extra_runs_sit_in_their_own_tables(tmp_path):
     got = set(con.execute("SELECT DISTINCT run, combination FROM extra_results"))
     want = {(r.name, i.id) for r in EXTRA_RUNS for i in c if r.applies(i)}
     assert got == want == set(con.execute("SELECT DISTINCT run, combination FROM extra_water"))
-    assert con.execute("SELECT count(*) FROM extra_results").fetchone()[0] == len(want) * 75 * 6
-    assert con.execute("SELECT count(*) FROM results").fetchone()[0] == 2 * 75 * 6
+    assert con.execute("SELECT count(*) FROM extra_results").fetchone()[0] == len(want) * 75 * 8
+    assert con.execute("SELECT count(*) FROM results").fetchone()[0] == 2 * 75 * 8
     con.close()
 
 

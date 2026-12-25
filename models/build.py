@@ -11,22 +11,23 @@ import os
 import sqlite3
 import sys
 import tempfile
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from concurrent.futures import ProcessPoolExecutor
 from datetime import date
+from functools import partial
 from itertools import product
 from pathlib import Path
 
 from models import totals
-from models.choices import CLIMATE, ECONOMY, KINDS, POLICY, POPULATION, Combination, load_amounts
+from models.choices import CLIMATE, ECONOMY, KINDS, POLICY, POPULATION, Amount, Combination, load_amounts
 from models.extra import EXTRA_RUNS
 from models.local import LOCAL_RESULTS, PLACES
-from models.results import DIRECTIONS, RESULTS, STATUSES
+from models.results import DIRECTIONS, RESULTS, STATUSES, Result
 from models.rules import OUTCOMES, load_tests
 from models.totals import WATER, YEARS
 
 DEFAULT_PATH = Path(__file__).parent.parent / "outputs" / "edge_of_the_desert.sqlite"
-PROCESSES = 8
+PROCESSES = 14
 WORTH_SHARING = 100  # runs
 ENDS = {"low": "lowest of the three cases", "middle": "middle case", "high": "highest of the three cases"}
 
@@ -55,6 +56,8 @@ def build(path: Path = DEFAULT_PATH, combinations: Iterable[Combination] | None 
         draft = Path(folder) / path.name
         con = sqlite3.connect(draft)
         try:
+            # The draft is thrown away if anything stops the build, so it needs no journal
+            con.executescript("PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF; PRAGMA cache_size = -1000000;")
             con.executescript(_schema())
             con.executemany("INSERT INTO combinations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                             [(c.id, c.population, c.economy, c.policy, c.climate, *c.names) for c in combinations])
@@ -62,8 +65,11 @@ def build(path: Path = DEFAULT_PATH, combinations: Iterable[Combination] | None 
             for extra in EXTRA_RUNS:
                 changed = extra.change(amounts)
                 jobs += [(extra.name, c, changed) for c in combinations if extra.applies(c)]
-            for (name, c, _), years in zip(jobs, _run_all(run, jobs), strict=True):
-                _write(con, name, c, years)
+            jobs.sort(key=lambda job: (job[0], job[1].id))  # in the order of the file, which is much faster to write
+            for tables in _run_all(run, jobs):
+                for name, rows in tables.items():
+                    if rows:
+                        con.executemany(f"INSERT INTO {name} VALUES ({', '.join('?' * len(rows[0]))})", rows)
             con.executemany("INSERT INTO amounts VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                             [(a.name, a.value, a.low, a.high, a.unit, a.source, a.kind, a.high_eases)
                              for a in amounts.values()])
@@ -80,28 +86,31 @@ def build(path: Path = DEFAULT_PATH, combinations: Iterable[Combination] | None 
     return path
 
 
-def _run_all(run: Callable, jobs: list[tuple]) -> Iterator[list[totals.Year]]:
-    """Every run, in order. A full build uses several processes, because the runs do not depend on each other."""
+def _run_all(run: Callable, jobs: list[tuple]) -> Iterator[dict[str, list[tuple]]]:
+    """The rows of every run, in order. A full build uses several processes, as no run depends on another."""
     if len(jobs) < WORTH_SHARING or run is not totals.run:
-        yield from (run(c, amounts) for _, c, amounts in jobs)
+        yield from (_rows(run, *job) for job in jobs)
         return
     with ProcessPoolExecutor(min(PROCESSES, os.cpu_count() or 1)) as pool:
-        yield from pool.map(run, [c for _, c, _ in jobs], [amounts for _, _, amounts in jobs], chunksize=8)
+        yield from pool.map(partial(_rows, run), *zip(*jobs, strict=True), chunksize=4, buffersize=2 * PROCESSES)
 
 
-def _write(con: sqlite3.Connection, extra: str, c: Combination, years: Iterable[totals.Year]) -> None:
-    """One combination's rows, in the main tables or, for an extra run, in the extra ones."""
+def _rows(run: Callable, extra: str, c: Combination, amounts: Mapping[str, Amount]) -> dict[str, list[tuple]]:
+    """One run's rows for the main tables or, for an extra run, for the extra ones."""
+    years = run(c, amounts)
     table, first = ("extra_", (extra, c.id)) if extra else ("", (c.id,))
-    water = [(*first, y.year, *(v for name in WATER for v in y.water[name])) for y in years]
-    results = [(*first, y.year, name, r.low, r.middle, r.high, r.direction, int(r.sure), r.status, r.reason)
-               for y in years for name, r in y.results.items()]
-    # The local results are kept for the 864 only
-    local = [] if extra else [(c.id, y.year, q.place, q.name, q.acres, q.result.low, q.result.middle, q.result.high,
-                               q.result.direction, int(q.result.sure), q.result.status, q.result.reason)
-                              for y in years for q in y.local]
-    for name, rows in (("water", water), ("results", results), ("local_results", local)):
-        if rows:
-            con.executemany(f"INSERT INTO {table}{name} VALUES ({', '.join('?' * len(rows[0]))})", rows)
+    tables = {f"{table}water": [(*first, y.year, *(v for name in WATER for v in y.water[name])) for y in years],
+              f"{table}results": [(*first, y.year, name, *_values(r)) for y in years
+                                  for name, r in sorted(y.results.items())]}
+    if not extra:  # the local results are kept for the 864 only
+        tables["local_results"] = [(c.id, y.year, q.place, q.name, q.acres, *_values(q.result)) for y in years
+                                   for q in sorted(y.local, key=lambda q: (q.place, q.name))]
+    return tables
+
+
+def _values(r: Result) -> tuple:
+    # The same few reasons repeat in every year. Interned, each is sent between processes once
+    return r.low, r.middle, r.high, r.direction, int(r.sure), r.status, sys.intern(r.reason)
 
 
 def _check(con: sqlite3.Connection, combinations: list[Combination]) -> None:
@@ -235,17 +244,22 @@ def _about() -> dict[str, str]:
         "results.high": "High end of the change.",
         "results.direction": "up, down or no change, from the middle value.",
         "results.sure": "1 if the whole range points the same way. "
-                        "0 if it runs both ways, or is a zero that was not tested.",
-        "results.status": "tested if every rule behind it passed a test on Tucson records, otherwise estimate.",
+                        "0 if it runs both ways, or is zero.",
+        "results.status": "The lowest grade of the rules behind it: strong or likely. estimate if Tucson records do not "
+                          "support one of them, or it was never tested.",
         "results.reason": "Where the number or direction comes from and what it leaves out.",
-        "tests": "Every test of a rule against Tucson records, passed or failed.",
+        "tests": "Every test of a rule against Tucson records, with its grade.",
         "tests.name": "What was tested.",
         "tests.rule": "The rule tested. A retry has the same rule as the first try.",
         "tests.result": "The result or amount the rule is for.",
-        "tests.pass_mark": "What counted as a pass. Where none was set before the test, it says so.",
+        "tests.pass_mark": "What counted as a pass when the test was run. The grades came later. Where none was set, it "
+                           "says so.",
         "tests.found": "What the test found.",
         "tests.date": "Day of the test.",
-        "tests.outcome": "passed or failed.",
+        "tests.outcome": "strong: on records the rule was not built on, its error was smaller than a simple guess, "
+                         "with the 95 percent range above zero. likely: smaller, and in at least 80 percent of "
+                         "resamples. "
+                         "not supported: the rest.",
         "amounts": "Every amount the models use.",
         "amounts.name": "Name of the amount in the code.",
         "amounts.value": "The middle value.",

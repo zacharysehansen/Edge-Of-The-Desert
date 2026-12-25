@@ -19,7 +19,7 @@ from models.results import Case, wastewater
 
 RESPONSE_FILE = Path(__file__).with_name("ground_response.json")
 FLOWS = ("city wells", "Pima Mine Road", "golf", "farms", "downtown release", "wastewater near", "wastewater far",
-         "Avra Valley wells", "rain recharge")
+         "Avra Valley wells", "rain recharge", "street basins")
 YEARS = 75
 
 
@@ -41,10 +41,12 @@ def flows(cases: Sequence[Case], a: Mapping[str, float]) -> np.ndarray:
     rows = []
     for c in cases:
         w, river = c.near_wells, wastewater(replace(c, amounts=a))
-        rain = ((1 + w.summer_rain / 100) ** a["recharge_rain_summer"]
-                * (1 + w.winter_rain / 100) ** a["recharge_rain_winter"] - 1)
+        summer_share = a["summer_share_of_rain"]
+        year_rain = (w.summer_rain * summer_share + w.winter_rain * (1 - summer_share)) / 100
+        rain = (1 + year_rain) ** a["recharge_rain"] - 1
         rows.append((w.pumped_less, w.pima_mine_road, w.golf, w.farms, w.released, river * near, river * (1 - near),
-                     -w.avra_pumped, rain / 0.2 * 10_000))
+                     -w.avra_pumped, rain / 0.2 * 10_000,
+                     c.basin_acres * a["basin_soaking"] * (1 - a["basin_soaked_anyway"])))
     return np.array(rows) / 10_000
 
 

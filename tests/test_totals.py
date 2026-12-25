@@ -1,5 +1,6 @@
 """One combination in, its yearly water and land out. Expected values come from DESIGN.md."""
 
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 
 import pytest
@@ -117,8 +118,8 @@ def test_business_choices_share_land_and_differ_in_water():
 
 def test_data_centers_use_recycled_water_and_no_drinking_water():
     today, centers = one(), one(economy="E-1")
-    assert centers[2050].water["recycled"].middle == 1_910
-    assert centers[2100].business_acres == 580
+    assert centers[2050].water["recycled"].middle == 9_550
+    assert centers[2100].business_acres == 2_900
     for year in today:
         assert centers[year].water["needed"] == today[year].water["needed"]
 
@@ -194,7 +195,9 @@ def test_basins_reach_todays_streets_bit_by_bit():
 
 @pytest.fixture(scope="module")
 def everything():
-    return {c: run(c) for c in every_combination()}
+    combinations = every_combination()
+    with ProcessPoolExecutor(8) as pool:
+        return dict(zip(combinations, pool.map(run, combinations, chunksize=8), strict=True))
 
 
 def test_there_are_864_combinations_of_75_years(everything):
@@ -252,13 +255,14 @@ def test_shortage_pumping_comes_from_avra_valley_not_the_city_wells():
     dry = one("P-1", climate="dry")
     w = dry[2100].water
     share = w["needed"].middle / (762_000 * 115 * 365 / 325_851)  # needed then over needed today
-    assert w["groundwater_city"].middle == pytest.approx(7_000 * share)
-    assert w["groundwater_avra"].middle == pytest.approx(54_000 - 7_000 * share)
+    city = 7_000 + 7_000 * (share - 1) * 0.55  # the wells deliver 0.55 of anything extra
+    assert w["groundwater_city"].middle == pytest.approx(city)
+    assert w["groundwater_avra"].middle == pytest.approx(54_000 - city)
 
 
-def test_storing_river_water_pumps_the_city_wells_first():
+def test_storing_river_water_pumps_the_city_wells_as_far_as_they_deliver():
     w = one("P-1", policy="W-1")[2060].water
-    assert w["groundwater_city"].middle == pytest.approx(30_474)
+    assert w["groundwater_city"].middle == pytest.approx(7_000 + (30_474 - 7_000) * 0.55)
     assert w["groundwater_avra"].middle > 0
 
 

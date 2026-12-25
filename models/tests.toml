@@ -1,12 +1,15 @@
-# Every test of a rule against Tucson records, passed or failed. Failed tests stay here.
+# Every test of a rule against Tucson records, with its grade. Rules that records do not support stay here.
+# strong: on records it was not built on, error smaller than the simple guess, 95 percent range above zero.
+# likely: error smaller, and smaller in at least 80 percent of resamples. not supported: the rest.
+# The pass_mark is the one set at the time. The grades came later (December 24, 2026) and are the same for every rule.
 
 ["Wastewater from people and home use"]
 rule = "wastewater"
 result = "river_water"
 pass_mark = "None was written before the test. Compared with a fixed amount of wastewater per person, which was up to 25 percent off"
-found = "Fitted on 2003 to 2013. Within 8 percent in every year from 2014 to 2024, 2.3 percent low on average"
+found = "Fitted on 2003 to 2013. Within 8 percent in every year from 2014 to 2024, 2.3 percent low on average The fixed amount missed by 10 percent or more in every one of those years"
 date = "2026-12-24"
-outcome = "passed"
+outcome = "strong"
 
 ["Storm water from seasonal rain or days of heavy rain"]
 rule = "storm_water"
@@ -14,7 +17,7 @@ result = "river_water"
 pass_mark = "In each half of a gage's record: error at least 20 percent smaller than the average, and dry years within 15 points"
 found = "11 of 80 checks at Tucson gages passed"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "not supported"
 
 ["Storm water from the season's rain, one power for all gages (retry)"]
 rule = "storm_water"
@@ -22,7 +25,7 @@ result = "river_water"
 pass_mark = "Error smaller than each gage's own average, 95 percent range above zero"
 found = "10 gages, built on seasons to 2004, checked on 2005 to 2024. With rain over the recharge area, winter error 68 percent smaller (48 to 82) and summer 32 percent smaller (16 to 50). With town rain, winter passed too and summer did not: 27 percent smaller (4 larger to 45 smaller)"
 date = "2026-12-24"
-outcome = "passed"
+outcome = "strong"
 
 ["June miles from June flow and one rate of soaking in"]
 rule = "june_miles"
@@ -30,7 +33,7 @@ result = "river_june_miles"
 pass_mark = "Error smaller than the plain average, 95 percent range above zero"
 found = "Built on 2013 to 2018, checked on 2019 to 2024. Error twice that of the average"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "not supported"
 
 ["June flow at Trico Road from flow at Cortaro Road (retry)"]
 rule = "june_miles"
@@ -38,7 +41,7 @@ result = "river_june_miles"
 pass_mark = "Error smaller than the 1990 to 2007 average, 95 percent range above zero"
 found = "Built on 1990 to 2007, checked on 2008 to 2025. Error 23 percent larger (124 larger to 46 smaller)"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "not supported"
 
 ["Fires from rain"]
 rule = "fires_rain"
@@ -46,7 +49,7 @@ result = "wildfire"
 pass_mark = "Error smaller than the same number every year, 95 percent range above zero"
 found = "Built on 1992 to 2012, checked on 2013 to 2024. Error 47 percent smaller (11 to 74)"
 date = "2026-12-24"
-outcome = "passed"
+outcome = "strong"
 
 ["Fires from homes"]
 rule = "fires_homes"
@@ -54,7 +57,7 @@ result = "wildfire"
 pass_mark = "Error smaller than land alone in places not seen, 95 percent range above zero"
 found = "677 squares, 242 fires. Error 1.3 percent larger (0.1 to 2.5)"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "not supported"
 
 ["Mountain and desert fires apart, with spring dryness"]
 rule = "fires_split"
@@ -62,15 +65,15 @@ result = "wildfire"
 pass_mark = "Both rain rules beat their own average and dryness beats rain, 95 percent ranges above zero"
 found = "Desert passed. Mountains failed. Dryness helped neither"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "not supported"
 
 ["Desert birds from paving, over time"]
 rule = "birds_paving"
 result = "wildlife"
 pass_mark = "Error smaller than nothing changed, 95 percent range above zero"
-found = "Built on 2002 to 2016, checked on 2017 to 2023 at 96 spots. Error 1.8 percent smaller (1.6 larger to 6.4 smaller)"
+found = "Built on 2002 to 2016, checked on 2017 to 2023 at 96 spots. Error 1.8 percent smaller (1.6 larger to 6.4 smaller). Smaller in 84 percent of resamples"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "likely"
 
 ["Desert birds from paving, between places (retry)"]
 rule = "birds_paving"
@@ -78,15 +81,15 @@ result = "wildlife"
 pass_mark = "Error smaller than every place the same, 95 percent range above zero"
 found = "3,350 spots in squares not seen. Error 8.4 percent smaller (3.2 to 13.4)"
 date = "2026-12-24"
-outcome = "passed"
+outcome = "strong"
 
 ["Desert birds from natural desert and washes nearby"]
 rule = "birds_surroundings"
 result = "wildlife"
 pass_mark = "Error smaller than paving alone, 95 percent range above zero"
-found = "Error 2.3 percent smaller (1.3 larger to 5.8 smaller)"
+found = "Error 2.3 percent smaller (1.3 larger to 5.8 smaller). Smaller in 90 percent of resamples. Not used"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "likely"
 
 ["River birds, over time"]
 rule = "river_birds"
@@ -94,15 +97,15 @@ result = "river birds"
 pass_mark = "Error smaller than nothing changed, 95 percent range above zero"
 found = "29 spots. Error 0.3 percent larger (34.9 larger to 16.1 smaller)"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "not supported"
 
 ["River birds, between places (retry)"]
 rule = "river_birds"
 result = "river birds"
 pass_mark = "Error smaller than every place the same, 95 percent range above zero"
-found = "626 spots. Error 19.6 percent smaller (11.7 larger to 42.7 smaller)"
+found = "626 spots. Error 19.6 percent smaller (11.7 larger to 42.7 smaller). Smaller in 90 percent of resamples. Not used"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "likely"
 
 ["State groundwater model"]
 rule = "groundwater_model"
@@ -110,7 +113,7 @@ result = "groundwater"
 pass_mark = "Rise from 2011 to 2024 between 23 and 39 feet"
 found = "16.4 feet, against 28.6 measured"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "not supported"
 
 ["State groundwater model, rerun with measured recharge"]
 rule = "groundwater_model"
@@ -118,15 +121,15 @@ result = "groundwater"
 pass_mark = "Rise from 2011 to 2024 between 23 and 39 feet"
 found = "20.7 feet, against 28.6 measured at 245 wells. Most of the gap is at 32 wells southwest of downtown, where the state's own published run is already 28 feet too low in 2010"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "not supported"
 
 ["Greenness from rain, town"]
 rule = "greenness_rain_town"
 result = "greenness"
 pass_mark = "Error smaller than the plain average. No range was set beforehand"
-found = "Built on 1986 to 2010, checked on 2011 to 2024. Squared error 38 percent smaller, but the 95 percent range runs from 12 larger to 64 smaller"
+found = "Built on 1986 to 2010, checked on 2011 to 2024. Squared error 38 percent smaller, but the 95 percent range runs from 12 larger to 64 smaller. Smaller in 95 percent of resamples"
 date = "2026-12-24"
-outcome = "passed"
+outcome = "likely"
 
 ["Greenness from rain, desert"]
 rule = "greenness_rain_desert"
@@ -134,15 +137,15 @@ result = "greenness"
 pass_mark = "Error smaller than the plain average. No range was set beforehand"
 found = "Built on 1986 to 2010, checked on 2011 to 2024. Squared error 39 percent smaller (7 to 65)"
 date = "2026-12-24"
-outcome = "passed"
+outcome = "strong"
 
 ["Greenness of land built on desert"]
 rule = "greenness_building"
 result = "greenness"
 pass_mark = "Error smaller than building changes nothing in squares not seen, 95 percent range above zero"
-found = "152 squares. Error 8 percent smaller (8 larger to 28 smaller)"
+found = "152 squares. Error 8 percent smaller (8 larger to 28 smaller). Smaller in 84 percent of resamples"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "likely"
 
 ["Greenness of land built on desert, without golf and farms (retry)"]
 rule = "greenness_building"
@@ -150,7 +153,7 @@ result = "greenness"
 pass_mark = "Error smaller than building changes nothing in squares not seen, 95 percent range above zero"
 found = "152 squares. Error 31 percent smaller (13 to 44)"
 date = "2026-12-24"
-outcome = "passed"
+outcome = "strong"
 
 ["Rain basins and plant cover, 2021 photos"]
 rule = "basins"
@@ -158,7 +161,7 @@ result = "greenness"
 pass_mark = "Basins gain more than matched spots on both sides of town, 95 percent ranges above zero"
 found = "4.9 points more cover (2.1 to 8.0), but the east side was not clear"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "likely"
 
 ["Rain basins and plant cover, 2023 photos (retry)"]
 rule = "basins"
@@ -166,7 +169,7 @@ result = "greenness"
 pass_mark = "Basins gain more than matched spots on both sides of town, 95 percent ranges above zero"
 found = "7.3 points more cover (4.3 to 10.4), clear on both sides"
 date = "2026-12-24"
-outcome = "passed"
+outcome = "strong"
 
 ["River releases and greenness"]
 rule = "greenness_releases"
@@ -174,7 +177,7 @@ result = "greenness"
 pass_mark = "Both release sites beat 95 percent of other stretches, with a range above zero"
 found = "Irvington Road passed. Downtown did not"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "not supported"
 
 ["Water price, all large providers"]
 rule = "water_price"
@@ -182,15 +185,15 @@ result = "home water use"
 pass_mark = "Home use in 2014 between 3 and 13 percent below its earlier trend"
 found = "0.3 percent below"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "not supported"
 
 ["Water price, Tucson Water (retry)"]
 rule = "water_price"
 result = "home water use"
 pass_mark = "Home use in 2014 between 3 and 13 percent below its earlier trend"
-found = "6.3 percent below. No comparison city"
+found = "6.3 percent below. No comparison city, and no resamples, so not strong"
 date = "2026-12-24"
-outcome = "passed"
+outcome = "likely"
 
 ["Heat and greenness, satellite record"]
 rule = "heat"
@@ -198,7 +201,7 @@ result = "greenness"
 pass_mark = "None found in writing. Adding heat should make the error smaller than rain alone in years held back"
 found = "It did not, in Tucson, on 2011 to 2024"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "not supported"
 
 ["Heat and plant cover, Santa Rita plots"]
 rule = "heat"
@@ -206,7 +209,7 @@ result = "greenness"
 pass_mark = "More heat goes with less cover, and adding heat makes the error at least 10 percent smaller in surveys held back"
 found = "Error 58 percent larger with heat"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "not supported"
 
 ["Heat and plant cover, Tumamoc Hill plots"]
 rule = "heat_tumamoc"
@@ -214,7 +217,7 @@ result = "greenness"
 pass_mark = "More heat goes with less cover, and adding heat makes the error at least 10 percent smaller in surveys held back"
 found = "Error 31 percent smaller with heat, from 8 periods. Not used, because the other two heat tests failed"
 date = "2026-12-24"
-outcome = "passed"
+outcome = "likely"
 
 ["Groundwater, one rule for all city wells"]
 rule = "groundwater_wells"
@@ -222,7 +225,7 @@ result = "groundwater"
 pass_mark = "Direction right in later years with the rule picked from earlier years only. No size was set"
 found = "Pumping, recharge and inflow, 1941 to 2023, six cut years. Direction over the full later period right in 3 of 6"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "not supported"
 
 ["Groundwater, one rule for each well"]
 rule = "groundwater_each_well"
@@ -230,7 +233,7 @@ result = "groundwater"
 pass_mark = "Built to 2000, on parts of town left out: total rise within 20 percent, and error smaller than no change and than the last five years, 95 percent ranges above zero"
 found = "A fall of 20 feet where wells rose 21.7"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "not supported"
 
 ["Groundwater, Theis equation"]
 rule = "groundwater_theis"
@@ -238,7 +241,7 @@ result = "groundwater"
 pass_mark = "As for each well"
 found = "A fall of 8 feet where wells rose 21.7. Error 8 percent smaller than no change (1 to 19)"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "not supported"
 
 ["Groundwater, Theis equation with the state model's ground (retry)"]
 rule = "groundwater_theis"
@@ -246,15 +249,15 @@ result = "groundwater"
 pass_mark = "As for each well"
 found = "A fall of 7.5 feet where wells rose 21.7"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "not supported"
 
 ["Groundwater, river strip as its own basin"]
 rule = "groundwater_strip"
 result = "groundwater"
 pass_mark = "Built to 2005: total rise to 2024 within 20 percent, and error smaller than no change and than the last five years"
-found = "37 feet against 92. Direction right, and error 33 percent smaller than no change (30 to 40)"
+found = "37 feet against 92. Direction right, and error 33 percent smaller than no change (30 to 40). One place, so not strong. Not used"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "likely"
 
 ["Groundwater, river strip with river flow"]
 rule = "groundwater_strip"
@@ -262,7 +265,7 @@ result = "groundwater"
 pass_mark = "As for the strip"
 found = "13 feet against 92"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "not supported"
 
 ["City wells follow demand"]
 rule = "city_wells"
@@ -270,23 +273,23 @@ result = "groundwater"
 pass_mark = "The smallest error of three rules on 2016 to 2024. Not a pass against a mark"
 found = "Same share of supply missed by 2,588 acre feet, the five year average by 2,718, last year by 3,032. Used because it was smallest, but too close to call a pass"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "not supported"
 
 ["Recharge from rain"]
 rule = "recharge_rain"
 result = "groundwater"
 pass_mark = "Built to 1970, checked on 1971 to 1992: error smaller than the average, 95 percent range above zero"
-found = "Error 54 percent smaller (45 larger to 67 smaller)"
+found = "Error 54 percent smaller (45 larger to 67 smaller), with the year's rain. Smaller in 89 percent of resamples. Winter and summer apart: 74 percent, so not used"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "likely"
 
 ["Desert birds from rain"]
 rule = "birds_rain"
 result = "wildlife"
 pass_mark = "Each year predicted from the others: error smaller than a steady trend, 95 percent range above zero"
-found = "From 2008: error 4 percent smaller (22 larger to 22 smaller)"
+found = "From 2008: error 4 percent smaller (22 larger to 22 smaller). Smaller in 64 percent of resamples"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "not supported"
 
 ["Groundwater, direction only, on wells near the river never used before"]
 rule = "groundwater_direction"
@@ -294,12 +297,44 @@ result = "groundwater"
 pass_mark = "Direction right in at least 67 percent, rises and falls weighed the same, 95 percent range above 50, and better than the last five years' direction"
 found = "45 percent right (37 to 53) over 214 cases in 64 squares, 1961 to 2021. The last five years' direction did 29 points better (17 to 40)"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "not supported"
 
 ["Groundwater direction from the state's model"]
 rule = "groundwater_state_model"
 result = "groundwater"
 pass_mark = "No mark was set before looking. Held to the mark of the direction test: 67 percent, range above 50, better than the last five years' direction"
-found = "2011 to 2021, after the years it was fitted to: 82 percent right (76 to 88) over 200 cases. Better than the last five years' direction by 3 points (-5 to 10), so not clearly"
+found = "2011 to 2021, after the years it was fitted to: 82 percent right (76 to 88) over 200 cases. Better than the last five years' direction by 3 points (-5 to 10), so not clearly. Far better than a coin toss, which alone would be strong. Marked one lower because it misses sizes: near the river it was off by 9.5 feet, and no change by 6.8"
 date = "2026-12-24"
-outcome = "failed"
+outcome = "likely"
+
+["Large fires within 100 km from heat"]
+rule = "large_fires"
+result = "large_fires"
+pass_mark = "Error smaller than the season alone on 2011 to 2024, years resampled"
+found = "190 fires of 1,000 acres or more, built on 1984 to 2010. Error 18 percent smaller (6 to 27)"
+date = "2026-12-24"
+outcome = "strong"
+
+["River birds and the downtown release"]
+rule = "river_birds_release"
+result = "wildlife"
+pass_mark = "River species rise more downtown than along dry channels, places and months resampled"
+found = "The same places before and after: 5 downtown, 39 on dry channels. 15 percent more (6 fewer to 32 more), more in 93.5 percent of resamples. Desert species rose 31 percent there as well, so water may not be the whole cause"
+date = "2026-12-24"
+outcome = "likely"
+
+["Native birds of all kinds, with golf and farms"]
+rule = "natives_golf_farms"
+result = "wildlife"
+pass_mark = "Error smaller than every place the same, in squares not seen"
+found = "2,720 places in 71 squares. Error 1.7 percent smaller (0.2 to 3.4), but the farm effect rests on 7 places and has no upper limit. Not used"
+date = "2026-12-24"
+outcome = "strong"
+
+["Native birds of all kinds, from paving and greenness (retry)"]
+rule = "natives_paving"
+result = "wildlife"
+pass_mark = "Error smaller than every place the same, in squares not seen"
+found = "2,720 places in 71 squares. Error 1.9 percent smaller (0.4 to 3.6), so it holds but explains little"
+date = "2026-12-24"
+outcome = "strong"
