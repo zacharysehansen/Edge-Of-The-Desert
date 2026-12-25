@@ -17,6 +17,7 @@ from pathlib import Path
 
 from models import totals
 from models.choices import CLIMATE, ECONOMY, KINDS, POLICY, POPULATION, Combination, load_amounts
+from models.extra import EXTRA_RUNS
 from models.results import DIRECTIONS, RESULTS, STATUSES
 from models.rules import OUTCOMES, load_tests
 from models.totals import WATER, YEARS
@@ -53,14 +54,11 @@ def build(path: Path = DEFAULT_PATH, combinations: Iterable[Combination] | None 
             for c in combinations:
                 con.execute("INSERT INTO combinations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                             (c.id, c.population, c.economy, c.policy, c.climate, *c.names))
-                years = run(c, amounts)
-                con.executemany(
-                    f"INSERT INTO water VALUES (?, ?, {', '.join('?' * 3 * len(WATER))})",
-                    [(c.id, y.year, *(v for name in WATER for v in y.water[name]))
-                     for y in years])
-                con.executemany("INSERT INTO results VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                                [(c.id, y.year, name, r.low, r.middle, r.high, r.direction, r.status, r.reason)
-                                 for y in years for name, r in y.results.items()])
+                _write(con, "", c, run(c, amounts))
+            for extra in EXTRA_RUNS:
+                changed = extra.change(amounts)
+                for c in filter(extra.applies, combinations):
+                    _write(con, extra.name, c, run(c, changed))
             con.executemany("INSERT INTO amounts VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                             [(a.name, a.value, a.low, a.high, a.unit, a.source, a.kind, a.high_eases)
                              for a in amounts.values()])
@@ -68,7 +66,7 @@ def build(path: Path = DEFAULT_PATH, combinations: Iterable[Combination] | None 
                             [(t.name, t.result, t.pass_mark, t.found, t.date, t.outcome) for t in load_tests()])
             con.executemany("INSERT INTO about VALUES (?, ?)", _about().items())
             con.commit()
-            _check(con, ids)
+            _check(con, combinations)
         except sqlite3.IntegrityError as error:
             raise BuildError(f"the database refused a row: {error}") from error
         finally:
@@ -77,68 +75,96 @@ def build(path: Path = DEFAULT_PATH, combinations: Iterable[Combination] | None 
     return path
 
 
-def _check(con: sqlite3.Connection, ids: list[str]) -> None:
-    years: dict[str, set[int]] = {i: set() for i in ids}
-    for combination, year in con.execute("SELECT combination, year FROM water"):
-        years[combination].add(year)
-    for i, got in years.items():
+def _write(con: sqlite3.Connection, extra: str, c: Combination, years: Iterable[totals.Year]) -> None:
+    """One combination's rows, in the main tables or, for an extra run, in the extra ones."""
+    table, first = ("extra_", (extra, c.id)) if extra else ("", (c.id,))
+    water = [(*first, y.year, *(v for name in WATER for v in y.water[name])) for y in years]
+    results = [(*first, y.year, name, r.low, r.middle, r.high, r.direction, r.status, r.reason)
+               for y in years for name, r in y.results.items()]
+    for name, rows in (("water", water), ("results", results)):
+        if rows:
+            con.executemany(f"INSERT INTO {table}{name} VALUES ({', '.join('?' * len(rows[0]))})", rows)
+
+
+def _check(con: sqlite3.Connection, combinations: list[Combination]) -> None:
+    ids = [c.id for c in combinations]
+    runs = [("", "combination", "", i) for i in ids]
+    runs += [("extra_", "run || ' ' || combination", r.name + " ", c.id)
+             for r in EXTRA_RUNS for c in combinations if r.applies(c)]
+    years: dict[tuple[str, str], set[int]] = {(t, name + i): set() for t, _, name, i in runs}
+    results = dict.fromkeys(years, 0)
+    for table, key in {(t, k) for t, k, _, _ in runs}:
+        for name, year in con.execute(f"SELECT {key}, year FROM {table}water"):
+            years[table, name].add(year)
+        for name, count in con.execute(f"SELECT {key}, count(*) FROM {table}results GROUP BY {key}"):
+            results[table, name] = count
+    want = len(YEARS) * len(RESULTS)
+    for (table, name), got in years.items():
         missing = sorted(set(YEARS) - got)
         if missing:
-            raise BuildError(f"{i}: water rows are missing for {missing}")
-    want = len(YEARS) * len(RESULTS)
-    counts = dict(con.execute("SELECT combination, count(*) FROM results GROUP BY combination"))
-    for i in ids:
-        if counts.get(i, 0) != want:
-            raise BuildError(f"{i}: {counts.get(i, 0)} results, expected {want}")
+            raise BuildError(f"{name}: water rows are missing for {missing}")
+        if results[table, name] != want:
+            raise BuildError(f"{name}: {results[table, name]} results, expected {want}")
 
 
-def _schema() -> str:
-    def known(column: str, choices: Iterable[str]) -> str:
-        return f"{column} TEXT NOT NULL CHECK ({column} IN ({', '.join(repr(c) for c in choices)}))"
+def _known(column: str, choices: Iterable[str]) -> str:
+    return f"{column} TEXT NOT NULL CHECK ({column} IN ({', '.join(repr(c) for c in choices)}))"
 
+
+def _yearly_tables(prefix: str) -> str:
+    """The water and results tables. The extra ones also name the run."""
     columns = ", ".join(f"{n}_{end} REAL NOT NULL" for n in WATER for end in ENDS)
     checks = ", ".join(f"CHECK ({n}_low <= {n}_middle AND {n}_middle <= {n}_high)" for n in WATER)
-    return f"""
-    PRAGMA foreign_keys = ON;
-    CREATE TABLE combinations (
-        combination TEXT PRIMARY KEY,
-        {known('population', POPULATION)},
-        {known('economy', ECONOMY)},
-        {known('policy', POLICY)},
-        {known('climate', CLIMATE)},
-        population_name TEXT NOT NULL, economy_name TEXT NOT NULL,
-        policy_name TEXT NOT NULL, climate_name TEXT NOT NULL,
-        UNIQUE (population, economy, policy, climate)
-    ) STRICT;
-    CREATE TABLE water (
+    run = _known("run", [r.name for r in EXTRA_RUNS]) + "," if prefix else ""
+    key = "run, combination, year" if prefix else "combination, year"
+    first = f"""{run}
         combination TEXT NOT NULL REFERENCES combinations,
-        year INTEGER NOT NULL CHECK (year BETWEEN {YEARS[0]} AND {YEARS[-1]}),
+        year INTEGER NOT NULL CHECK (year BETWEEN {YEARS[0]} AND {YEARS[-1]}),"""
+    return f"""
+    CREATE TABLE {prefix}water (
+        {first}
         {columns},
         {checks},
-        PRIMARY KEY (combination, year)
-    ) STRICT;
-    CREATE TABLE results (
-        combination TEXT NOT NULL REFERENCES combinations,
-        year INTEGER NOT NULL CHECK (year BETWEEN {YEARS[0]} AND {YEARS[-1]}),
-        {known('result', RESULTS)},
+        PRIMARY KEY ({key})
+    ) STRICT, WITHOUT ROWID;
+    CREATE TABLE {prefix}results (
+        {first}
+        {_known('result', RESULTS)},
         low REAL, middle REAL, high REAL,
-        {known('direction', DIRECTIONS)},
-        {known('status', STATUSES)},
+        {_known('direction', DIRECTIONS)},
+        {_known('status', STATUSES)},
         reason TEXT NOT NULL CHECK (reason <> ''),
         CHECK (CASE status WHEN 'number' THEN low IS NOT NULL AND high IS NOT NULL
                AND middle IS NOT NULL AND low <= middle AND middle <= high
                ELSE low IS NULL AND middle IS NULL AND high IS NULL END),
-        PRIMARY KEY (combination, year, result)
+        PRIMARY KEY ({key}, result)
+    ) STRICT, WITHOUT ROWID;"""
+
+
+def _schema() -> str:
+    return f"""
+    PRAGMA foreign_keys = ON;
+    CREATE TABLE combinations (
+        combination TEXT PRIMARY KEY,
+        {_known('population', POPULATION)},
+        {_known('economy', ECONOMY)},
+        {_known('policy', POLICY)},
+        {_known('climate', CLIMATE)},
+        population_name TEXT NOT NULL, economy_name TEXT NOT NULL,
+        policy_name TEXT NOT NULL, climate_name TEXT NOT NULL,
+        UNIQUE (population, economy, policy, climate)
     ) STRICT;
+    {_yearly_tables("")}
+    {_yearly_tables("extra_")}
     CREATE TABLE tests (
         name TEXT PRIMARY KEY, result TEXT NOT NULL, pass_mark TEXT NOT NULL,
         found TEXT NOT NULL, date TEXT NOT NULL,
-        {known('outcome', OUTCOMES)}
+        {_known('outcome', OUTCOMES)}
     ) STRICT;
     CREATE TABLE amounts (
         name TEXT PRIMARY KEY, value REAL NOT NULL, low REAL NOT NULL, high REAL NOT NULL,
         unit TEXT NOT NULL, source TEXT NOT NULL,
-        {known('kind', KINDS)},
+        {_known('kind', KINDS)},
         high_eases INTEGER NOT NULL CHECK (high_eases IN (0, 1)),
         CHECK (low <= value AND value <= high)
     ) STRICT;
@@ -202,6 +228,13 @@ def _about() -> dict[str, str]:
     for name, meaning in WATER.items():
         for end, which in ENDS.items():
             about[f"water.{name}_{end}"] = f"{meaning}. The {which}."
+    extra = "The extra runs, which change one amount and are not part of the 864. " + " ".join(
+        f"{r.name}: {r.meaning}." for r in EXTRA_RUNS)
+    for table in ("water", "results"):
+        about[f"extra_{table}"] = f"{extra} Same columns as {table}, plus the run."
+        about[f"extra_{table}.run"] = "Name of the extra run."
+        for fact in [f for f in about if f.startswith(f"{table}.")]:
+            about[f"extra_{fact}"] = about[fact]
     return about
 
 

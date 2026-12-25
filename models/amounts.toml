@@ -14,6 +14,12 @@ unit = "gallons per person per day"
 source = "Tucson Water conservation report, fiscal year 2023 to 2024. Held to 2100 (assumption)"
 kind = "measured"
 
+[use_cut_by_2100]
+value = 0
+unit = "share of use per person"
+source = "Use per person is held steady to 2100. An extra run lets it fall by a sixth, like the city plan's second future"
+kind = "assumed"
+
 [other_use]
 value = 41
 low = 36

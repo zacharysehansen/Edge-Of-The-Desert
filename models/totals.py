@@ -88,10 +88,11 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict]:
         by_2100 = (year - FIRST_YEAR + 1) / len(YEARS)
         arrived = min(1.0, (year - FIRST_YEAR + 1) / a["years_to_arrive"])
         new_people = p.people_added * by_2100
-        home_use = (a["people_today"] * a["home_use"] + new_people * p.new_home_use) * (
+        kept = 1 - a["use_cut_by_2100"] * by_2100
+        home_use = kept * (a["people_today"] * a["home_use"] + new_people * p.new_home_use) * (
             1 - p.price_cut * arrived)
         people = a["people_today"] + new_people
-        needed = ((home_use + people * a["other_use"]) * ACRE_FEET_PER_GALLON_A_DAY
+        needed = ((home_use + people * a["other_use"] * kept) * ACRE_FEET_PER_GALLON_A_DAY
                   + p.business_drinking_water * arrived)
         before_sale, river = _river(year, p, a)
         supply = share_out(needed, river, stored, a["city_groundwater_today"],
