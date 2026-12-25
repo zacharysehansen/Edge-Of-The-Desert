@@ -16,7 +16,7 @@ from itertools import product
 from pathlib import Path
 
 from models import totals
-from models.choices import CLIMATE, ECONOMY, POLICY, POPULATION, Combination, load_amounts
+from models.choices import CLIMATE, ECONOMY, KINDS, POLICY, POPULATION, Combination, load_amounts
 from models.totals import WATER, YEARS
 
 DEFAULT_PATH = Path(__file__).parent.parent / "outputs" / "edge_of_the_desert.sqlite"
@@ -37,6 +37,8 @@ def build(path: Path = DEFAULT_PATH, combinations: Iterable[Combination] | None 
     path = Path(path)
     combinations = every_combination() if combinations is None else list(combinations)
     ids = [c.id for c in combinations]
+    if not ids:
+        raise BuildError("no combinations to build")
     if len(set(ids)) != len(ids):
         raise BuildError("a combination is repeated")
     amounts = load_amounts()
@@ -53,8 +55,8 @@ def build(path: Path = DEFAULT_PATH, combinations: Iterable[Combination] | None 
                     f"INSERT INTO water VALUES (?, ?, {', '.join('?' * 3 * len(WATER))})",
                     [(c.id, y.year, *(v for name in WATER for v in y.water[name]))
                      for y in run(c, amounts)])
-            con.executemany("INSERT INTO amounts VALUES (?, ?, ?, ?, ?, ?, ?)",
-                            [(a.name, a.value, a.low, a.high, a.unit, a.source, a.kind)
+            con.executemany("INSERT INTO amounts VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                            [(a.name, a.value, a.low, a.high, a.unit, a.source, a.kind, a.high_eases)
                              for a in amounts.values()])
             con.executemany("INSERT INTO about VALUES (?, ?)", _about().items())
             con.commit()
@@ -105,7 +107,8 @@ def _schema() -> str:
     CREATE TABLE amounts (
         name TEXT PRIMARY KEY, value REAL NOT NULL, low REAL NOT NULL, high REAL NOT NULL,
         unit TEXT NOT NULL, source TEXT NOT NULL,
-        kind TEXT NOT NULL CHECK (kind IN ('measured', 'assumed')),
+        {known('kind', KINDS)},
+        high_eases INTEGER NOT NULL CHECK (high_eases IN (0, 1)),
         CHECK (low <= value AND value <= high)
     ) STRICT;
     CREATE TABLE about (fact TEXT PRIMARY KEY, detail TEXT NOT NULL) STRICT;
@@ -140,6 +143,7 @@ def _about() -> dict[str, str]:
         "amounts.unit": "Unit of value, low and high.",
         "amounts.source": "Where the amount came from.",
         "amounts.kind": "measured or assumed.",
+        "amounts.high_eases": "1 if a high value means less strain on the water supply, 0 if more.",
         "about": "Facts about this file, and what each table and column means.",
         "about.fact": "The fact, or the table or column described.",
         "about.detail": "What it is.",

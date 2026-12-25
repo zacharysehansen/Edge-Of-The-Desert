@@ -60,7 +60,7 @@ kind = "assumed"
 value = 390000
 unit = "people added by 2100"
 source = "5,200 a year, the service area's pace from 2000 to 2021 (Tucson Water), for 75 years"
-kind = "measured"
+kind = "assumed"
 
 [people_large_growth]
 value = 500000
@@ -121,14 +121,14 @@ kind = "assumed"
 [data_center_recycled]
 value = 1910
 unit = "acre feet a year"
-source = "City of Tucson, Project Blue answers, July 2025: 870 plus 1,040"
-kind = "measured"
+source = "City of Tucson, Project Blue answers, July 2025: 870 plus 1,040. Planned, not metered, and the city rejected the plan"
+kind = "assumed"
 
 [business_acres]
 value = 2780
 unit = "acres"
-source = "111 acres a year for 25 years, Tucson's commercial growth from 1985 to 2024 (Annual NLCD)"
-kind = "measured"
+source = "111 acres a year for 25 years, Tucson's commercial growth from 1985 to 2024 (Annual NLCD). Adding it on top of today's pace is our choice"
+kind = "assumed"
 
 [ordinary_business_use]
 value = 0.46
@@ -210,8 +210,8 @@ low = 0.03
 high = 0.14
 high_eases = true
 unit = "share of home use"
-source = "Tucson Water home use after bills rose from 2010 to 2014 (weak pass). Range from a review of Clarke and others 2017"
-kind = "measured"
+source = "Fitted to a 6.3 percent drop in Tucson Water home use after bills rose 44 percent from 2010 to 2014 (weak pass), then applied to a 50 percent rise. Range from a review of Clarke and others 2017"
+kind = "assumed"
 
 [basins_todays_streets]
 value = 3400
@@ -255,37 +255,37 @@ kind = "assumed"
 value = 14
 unit = "percent change by 2085"
 source = "LOCA2, medium emissions, 2071 to 2100 against 1985 to 2014, average of five models"
-kind = "measured"
+kind = "assumed"
 
 [winter_rain_wetter]
 value = 18
 unit = "percent change by 2085"
 source = "LOCA2, as for summer"
-kind = "measured"
+kind = "assumed"
 
 [summer_rain_middle]
 value = -7
 unit = "percent change by 2085"
 source = "LOCA2, medium emissions, 2071 to 2100 against 1985 to 2014, average of five models"
-kind = "measured"
+kind = "assumed"
 
 [winter_rain_middle]
 value = -11
 unit = "percent change by 2085"
 source = "LOCA2, as for summer"
-kind = "measured"
+kind = "assumed"
 
 [summer_rain_dry]
 value = -31
 unit = "percent change by 2085"
 source = "LOCA2, medium emissions, 2071 to 2100 against 1985 to 2014, average of five models"
-kind = "measured"
+kind = "assumed"
 
 [winter_rain_dry]
 value = -13
 unit = "percent change by 2085"
 source = "LOCA2, as for summer"
-kind = "measured"
+kind = "assumed"
 
 [summer_rain_drought]
 value = -5
@@ -298,3 +298,21 @@ value = -32
 unit = "percent change"
 source = "PRISM, as for summer"
 kind = "measured"
+
+[rain_change_done]
+value = 2085
+unit = "year"
+source = "Middle of 2071 to 2100, the years the climate models were averaged over. Even change until then is our assumption"
+kind = "assumed"
+
+[drought_first_year]
+value = 2041
+unit = "year"
+source = "Our assumption, dry climate only"
+kind = "assumed"
+
+[drought_last_year]
+value = 2050
+unit = "year"
+source = "Our assumption, dry climate only"
+kind = "assumed"

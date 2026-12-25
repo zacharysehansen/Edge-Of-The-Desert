@@ -224,3 +224,18 @@ def test_only_the_amounts_decide_the_numbers():
     normal, extra = run(dry), run(dry, {**amounts, "river_dry": worst})
     assert extra[-1].water["river"].middle == 22_000
     assert extra[-1].water["shortage"].middle > normal[-1].water["shortage"].middle
+
+
+def test_industry_builds_on_the_retired_farms_and_open_space_does_not():
+    industry, open_space = one(economy="E-4")[2100], one(economy="E-5")[2100]
+    assert industry.farm_acres_built == industry.farm_acres_retired == 10_000
+    assert open_space.farm_acres_built == 0
+
+
+def test_drought_years_come_from_the_amounts():
+    amounts = load_amounts()
+    later = replace(amounts["drought_first_year"], value=2045, low=2045, high=2045)
+    town = {y.year: y for y in run(Combination("P-5", "none", "none", "dry"),
+                                   {**amounts, "drought_first_year": later})}
+    assert town[2044].rain_winter > -32
+    assert town[2045].rain_winter == -32

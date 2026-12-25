@@ -16,8 +16,6 @@ from models.choices import Amount, Combination, Plan, load_amounts, plan
 FIRST_YEAR, LAST_YEAR = 2026, 2100
 YEARS = range(FIRST_YEAR, LAST_YEAR + 1)
 CASES = ("easy", "middle", "hard")
-RAIN_CHANGE_DONE = 2085
-DROUGHT = range(2041, 2051)
 ACRE_FEET_PER_GALLON_A_DAY = 365 / 325_851
 
 WATER = {
@@ -53,6 +51,7 @@ class Year:
     homes_acres: float
     business_acres: float
     farm_acres_retired: float
+    farm_acres_built: float
     basin_acres: float
     rain_summer: float  # percent change from today
     rain_winter: float
@@ -113,6 +112,7 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict[str, f
             "homes_acres": p.homes_acres * by_2100,
             "business_acres": p.business_acres * arrived,
             "farm_acres_retired": farm_acres,
+            "farm_acres_built": p.farm_acres_built * arrived,
             "basin_acres": p.basin_acres * by_2100,
             "rain_summer": summer,
             "rain_winter": winter,
@@ -137,10 +137,10 @@ def _river(year: int, p: Plan, a: dict[str, float]) -> tuple[float, float]:
 
 
 def _rain(year: int, p: Plan, a: dict[str, float]) -> tuple[float, float]:
-    """Percent change in summer and winter rain: even to 2085, then steady."""
-    change = min(1.0, (year - FIRST_YEAR) / (RAIN_CHANGE_DONE - FIRST_YEAR))
+    """Percent change in summer and winter rain: even at first, then steady."""
+    change = min(1.0, (year - FIRST_YEAR) / (a["rain_change_done"] - FIRST_YEAR))
     summer, winter = p.summer_rain * change, p.winter_rain * change
-    if p.drought and year in DROUGHT:
+    if p.drought and a["drought_first_year"] <= year <= a["drought_last_year"]:
         summer, winter = min(summer, a["summer_rain_drought"]), min(winter, a["winter_rain_drought"])
     return summer, winter
 

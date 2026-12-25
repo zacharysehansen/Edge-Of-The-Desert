@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import math
+from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any
 
@@ -92,12 +93,17 @@ def load_amounts(path: Path = AMOUNTS_FILE) -> dict[str, Amount]:
         for field in ("value", "unit", "source", "kind"):
             if row.get(field) in (None, ""):
                 raise AmountError(f"{name}: {field} is missing")
-        value = row["value"]
-        try:
-            amount = Amount(name, value, row.pop("low", value), row.pop("high", value), **{
-                k: v for k, v in row.items() if k != "value"})
-        except TypeError as error:
-            raise AmountError(f"{name}: {error}") from error
+        unknown = set(row) - {f.name for f in fields(Amount)}
+        if unknown:
+            raise AmountError(f"{name}: unknown field {', '.join(sorted(unknown))}")
+        row = {"low": row["value"], "high": row["value"], **row}
+        for field in ("value", "low", "high"):
+            number = row[field]
+            if isinstance(number, bool) or not isinstance(number, int | float) or not math.isfinite(number):
+                raise AmountError(f"{name}: {field} is not a number: {number!r}")
+        if not isinstance(row.get("high_eases", False), bool):
+            raise AmountError(f"{name}: high_eases must be true or false")
+        amount = Amount(name=name, **row)
         if not amount.low <= amount.value <= amount.high:
             raise AmountError(f"{name}: low, value and high are out of order")
         if amount.kind not in KINDS:
@@ -121,6 +127,7 @@ class Plan:
     business_drinking_water: float = 0
     data_center_recycled: float = 0
     farm_acres_retired: float = 0
+    farm_acres_built: float = 0
     golf_groundwater_retired: float = 0
     price_cut: float = 0
     # From the first year
@@ -178,7 +185,8 @@ def plan(c: Combination, a: dict[str, float]) -> Plan:
                 "data_center_recycled": a["data_center_recycled"]},
         "E-2": business("ordinary_business_use"),
         "E-3": business("efficient_business_use"),
-        "E-4": {**retired, "business_drinking_water": a["low_water_industry_use"]},
+        "E-4": {**retired, "farm_acres_built": a["farm_acres_retired"],
+                "business_drinking_water": a["low_water_industry_use"]},
         "E-5": retired,
     }
     policy = {
@@ -196,9 +204,13 @@ def plan(c: Combination, a: dict[str, float]) -> Plan:
         "middle": climate("middle"),
         "dry": climate("dry", drought=True),
     }
-    parts |= population[c.population]
-    parts |= economy[c.economy]
-    basins = parts.get("basin_acres", 0) + policy[c.policy].get("basin_acres", 0)
-    parts |= policy[c.policy]
-    parts |= climates[c.climate]
+    basins = 0.0
+    taken: set[str] = set()
+    for chosen in (population[c.population], economy[c.economy], policy[c.policy], climates[c.climate]):
+        basins += chosen.get("basin_acres", 0)
+        clash = taken & chosen.keys()
+        if clash:
+            raise ValueError(f"{c.id}: two choices both set {', '.join(sorted(clash))}")
+        taken |= chosen.keys() - {"basin_acres"}
+        parts |= chosen
     return Plan(**{**parts, "basin_acres": basins})

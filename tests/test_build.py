@@ -88,3 +88,28 @@ def test_a_broken_amounts_file_stops_with_a_clear_error(tmp_path):
     bad.write_text('[people_today]\nvalue = 5\nunit = "people"\nsource = ""\nkind = "measured"\n')
     with pytest.raises(AmountError, match="source"):
         load_amounts(bad)
+
+
+def test_an_empty_build_stops_and_keeps_the_last_good_file(tmp_path):
+    path = build(tmp_path / "eod.sqlite", [TODAY])
+    before = path.read_bytes()
+    with pytest.raises(BuildError, match="no combinations"):
+        build(path, [])
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("line", [
+    'value = "abc"', "value = true", "value = inf", "value = nan", "value = [1]",
+    'value = 1\nlow = ""', 'value = 1\nhigh_eases = "no"', "value = 1\nhihg = 2",
+])
+def test_a_malformed_amount_is_named_in_the_error(tmp_path, line):
+    bad = tmp_path / "amounts.toml"
+    bad.write_text(f'[farm_use]\n{line}\nunit = "acre feet"\nsource = "x"\nkind = "measured"\n')
+    with pytest.raises(AmountError, match="farm_use"):
+        load_amounts(bad)
+
+
+def test_the_full_build_has_exactly_the_expected_rows(tmp_path):
+    path = build(tmp_path / "eod.sqlite")
+    assert rows(path, "SELECT count(*) FROM combinations") == [(864,)]
+    assert rows(path, "SELECT count(*), count(DISTINCT combination || year) FROM water") == [(64_800, 64_800)]
