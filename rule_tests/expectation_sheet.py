@@ -4,7 +4,8 @@ The sheet is a set of guesses and not a target. Growth, business and climate are
 policies in a town that keeps growing, all with 144,000 acre feet of Colorado River water. A choice that changes land is
 judged on that land, and otherwise over the town. Little change and not connected both count as the sheet's "no change".
 The sheet's wildlife is judged on desert birds, and along the downtown river on river birds. Its climate that keeps
-today's trend is no longer in the model.
+today's trend is no longer in the model. Cells the sheet marks not scored are counted apart: wildfire under growth and
+business, where building near town leans fires up but no rule for how much passed its test.
     python -m rule_tests.expectation_sheet
 """
 
@@ -27,6 +28,8 @@ WAY = {"up": "up", "leans up": "up", "down": "down", "leans down": "down", "litt
 def wanted(text: str, name: str) -> list[tuple[str, str]]:
     """The result and direction the cell asks for. Text this cannot read stops the script."""
     t = text.lower()
+    if t.startswith("not scored"):
+        return []
     if name == "wildfire" and "increasing in mountains" in t:
         return [("large_fires", "up"), ("wildfire", "not up")]
     if "diversity" in t:
@@ -42,7 +45,7 @@ def wanted(text: str, name: str) -> list[tuple[str, str]]:
 
 def main(river: str = "144") -> None:
     sheet = openpyxl.load_workbook(SHEET).active
-    count, evidence, misses = Counter(), Counter(), []
+    count, evidence, misses, left_out = Counter(), Counter(), [], 0
     for row, code in ROWS.items():
         chosen = CHOICES[code]
         base = combination({"population": "none"} if "policy" in chosen else {}, river)
@@ -53,6 +56,9 @@ def main(river: str = "144") -> None:
         for column, name in COLUMNS.items():
             text = str(sheet.cell(row, column).value)
             pairs = [(way, n, local.get(n, town[n])) for n, way in wanted(text, name)]
+            if not pairs:
+                left_out += 1
+                continue
             agree = all(WAY[r.label] == way or (way == "not up" and WAY[r.label] != "up") for way, _, r in pairs)
             count[agree] += 1
             if agree:
@@ -60,7 +66,8 @@ def main(river: str = "144") -> None:
             else:
                 shown = "; ".join(cell(n, r, UNITS.get(n, "%")) for _, n, r in pairs)
                 misses.append(f"{code} | {name} | {text} | {shown}")
-    print(f"{river},000 acre feet: {count[True]} of {count.total()} agree. Behind those that agree:", dict(evidence))
+    print(f"{river},000 acre feet: {count[True]} of {count.total()} agree, {left_out} not scored. "
+          f"Behind those that agree:", dict(evidence))
     print("\n".join(misses))
 
 
