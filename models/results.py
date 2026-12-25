@@ -33,8 +33,8 @@ UNCERTAIN_RIVER = ("people_ordinary_growth", "price_cut_in_home_use", "wastewate
 UNCERTAIN_JUNE = ("june_miles_per_flow",)
 UNCERTAIN_FIRE = ("people_ordinary_growth", "fires_per_1000_acres")
 CHANGES_YEARS = ("city_wells_follow_demand",)  # changes the totals and not the plan
-LEVEL_ONLY = ("feet_per_10000_acre_feet", "level_recovery", "recharge_rain_summer", "recharge_rain_winter",
-              "pima_mine_road_reach", "golf_reach", "downtown_release_reach")
+LEVEL_ONLY = ("ground_answer_size", "recharge_rain_summer", "recharge_rain_winter", "wastewater_soaks_near",
+              "wastewater_share")
 UNCERTAIN_GROUND = ("people_ordinary_growth", "price_cut_in_home_use", *CHANGES_YEARS, *LEVEL_ONLY)
 UNCERTAIN_STORM = ("storm_rain_summer", "storm_rain_winter")
 UNCERTAIN_GREEN: tuple[str, ...] = (
@@ -53,11 +53,12 @@ TODAY = "Today's conditions held fixed, so nothing changes."
 NOT_IN_RULE = "No change expected, because nothing in these choices is in the rule. That was not tested. "
 RIVER = "From treated wastewater, and from storm water that follows the rain of each season."
 RIVER_BUSINESS = ESTIMATE.format("water used by new businesses is taken to reach the river as home water does.")
-GROUNDWATER = ("From pumping at the city's own wells, golf courses that stop pumping, river water put underground at Pima "
-               "Mine Road, water released downtown and recharge from rain. Avra Valley is not in it."
-               + ESTIMATE.format("the rule gave the right direction in only some of the years held back, and it misses "
-                                 "most of the rise measured in a strip along the river southwest of downtown. On other "
-                                 "wells near the river its direction was right no more often than a guess."))
+WELLS_RUN_SHORT = (" In the state's model the city's wells cannot deliver this much more water, so the real fall would be "
+                   "smaller and some of the water would have to come from elsewhere.")
+GROUNDWATER = ("From how the state's model of the Tucson basin answers changes in pumping by the city, farms and golf, in "
+               "water stored at Pima Mine Road, in wastewater and water released downtown, and in recharge from rain."
+               + ESTIMATE.format("the state's model got the direction right in 82 percent of cases from 2011 to 2021, but "
+                                 "that is not clearly better than the last five years' direction, and it misses sizes."))
 JUNE = ("From the wastewater in the river and water released downtown."
         + ESTIMATE.format("the riverbed soaked up anywhere from 23 to 52 cubic feet per second, with no pattern that held."))
 FIRE = "From the rain of the winter and the summer before, and land that can no longer burn or now can."
@@ -103,6 +104,8 @@ class NearWells(NamedTuple):
     golf: float
     released: float
     pima_mine_road: float
+    farms: float
+    avra_pumped: float
     summer_rain: float
     winter_rain: float
 
@@ -153,8 +156,9 @@ def summarize(cases: Sequence[Case], moved: Moved) -> dict[str, Result]:
     retired = middle.farm_acres[0] > 0
     fires = spread(_fire_land, middle, moved, UNCERTAIN_FIRE)
     results = {
-        "groundwater": result(lambda c: c.level, UNCERTAIN_GROUND, [], GROUNDWATER, " "),
-        "river_water": result(lambda c: _wastewater(c) + _storm_water(c), UNCERTAIN_RIVER + UNCERTAIN_STORM,
+        "groundwater": result(lambda c: c.level, UNCERTAIN_GROUND, [], GROUNDWATER,
+                              WELLS_RUN_SHORT if middle.near_wells.pumped_less < -5_000 else " "),
+        "river_water": result(lambda c: wastewater(c) + _storm_water(c), UNCERTAIN_RIVER + UNCERTAIN_STORM,
                               ["wastewater"] + ["storm_water"] * rain, RIVER,
                               RIVER_BUSINESS if middle.business_water_added else ""),
         "river_june_miles": result(_june_miles, UNCERTAIN_RIVER + UNCERTAIN_JUNE, [], JUNE, " "),
@@ -205,7 +209,7 @@ def _direction(r: Range) -> str:
 
 
 def _june_miles(c: Case) -> float:
-    return (_wastewater(c) + c.release_added) / ACRE_FEET_A_YEAR * c.amounts["june_miles_per_flow"]
+    return (wastewater(c) + c.release_added) / ACRE_FEET_A_YEAR * c.amounts["june_miles_per_flow"]
 
 
 def _fire_land(c: Case) -> float:
@@ -225,7 +229,7 @@ def _with_land(rain: Range, land: Range) -> Range:
     return Range(middle - down, middle, middle + up)
 
 
-def _wastewater(c: Case) -> float:
+def wastewater(c: Case) -> float:
     """Acre feet a year. Releases downtown are not here: they move water along the river and add none."""
     share = c.amounts["wastewater_share"] * c.amounts["wastewater_to_river"]
     return (c.home_water_added + c.business_water_added) * share - c.recycled_water_taken

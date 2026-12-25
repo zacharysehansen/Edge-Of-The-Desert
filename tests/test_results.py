@@ -203,12 +203,36 @@ def test_groundwater_is_an_estimate_because_its_tests_failed():
             assert year.results["groundwater"].status == "estimate"
 
 
-def test_steady_extra_pumping_lowers_levels_toward_a_limit():
+def test_extra_pumping_lowers_the_first_year():
     # In 2026 the town needs 99,009 acre feet and may take half of 144,191 from the river. The other 26,913 is pumped,
-    # 19,913 more than today: x 1.19 / 10,000 = 2.37 feet. At the wells' most, 23,474 more, the limit is 58 feet.
-    years = run(Combination("P-1", "none", "W-1", "today"))
-    assert years[0].results["groundwater"].middle == pytest.approx(-2.37, abs=0.01)
-    assert -58 < years[-1].results["groundwater"].middle < -20
+    # 19,913 more than today. The state's model gives 0.62 feet in the first year for each 10,000.
+    r = run(Combination("P-1", "none", "W-1", "today"))[0].results["groundwater"]
+    assert r.middle == pytest.approx(-1.24, abs=0.02)
+    assert "cannot deliver" in r.reason
+
+
+@pytest.mark.parametrize(("choices", "feet"), [
+    (("P-1", "none", "none", "today"), -1.1),
+    (("P-5", "E-5", "none", "today"), 11.9),
+    (("P-5", "none", "none", "dry"), -32.3),
+    (("P-1", "E-4", "W-4", "middle"), 2.6),
+    (("P-4", "E-2", "W-2", "wetter"), 13.9),
+])
+def test_groundwater_matches_whole_runs_of_the_states_model(choices, feet):
+    """The feet are from running each whole combination in ADWR's model (rule_tests/groundwater_response.py)."""
+    assert last(*choices)["groundwater"].middle == pytest.approx(feet, abs=2.1)
+
+
+def test_a_damaged_groundwater_file_is_refused(tmp_path):
+    import json
+
+    from models.ground import RESPONSE_FILE, load_response
+    good = json.loads(RESPONSE_FILE.read_text())["feet"]
+    for damage in ({"golf": good["golf"][:40]}, {"golf": [float("nan")] * 75}):
+        bad = tmp_path / "answers.json"
+        bad.write_text(json.dumps({"feet": {**good, **damage}}))
+        with pytest.raises(ValueError, match="groundwater answers"):
+            load_response(bad)
 
 
 @pytest.mark.parametrize(("choices", "direction"), [
@@ -217,15 +241,10 @@ def test_steady_extra_pumping_lowers_levels_toward_a_limit():
     (("P-5", "none", "none", "wetter"), "up"),
     (("P-5", "E-5", "none", "today"), "up"),  # golf courses stop pumping
     (("P-1", "none", "none", "today"), "down"),  # the city wells keep their share of a larger supply
-    (("P-1", "none", "W-3", "today"), "no change"),  # and W-3 holds them at today's amount
+    (("P-1", "none", "W-3", "today"), "up"),  # W-3 holds them, and the new homes' wastewater soaks in
 ])
 def test_groundwater_near_the_city_follows_pumping_and_recharge(choices, direction):
     assert last(*choices)["groundwater"].direction == direction
-
-
-def test_water_far_from_the_city_wells_hardly_counts():
-    # 5,906 acre feet of golf pumping x 0.038 is 224 near the wells: about half a foot
-    assert last(economy="E-5")["groundwater"].middle == pytest.approx(0.54, abs=0.1)
 
 
 # Greenness (ticket 10). Today the fixed area adds up to 58,841:
@@ -333,6 +352,6 @@ def test_every_uncertain_amount_reaches_the_ranges():
             for value, cases in zip((amounts[name].low, amounts[name].high), ends, strict=True):
                 fixed = {**amounts, name: replace(amounts[name], value=value, low=value, high=value)}
                 again = totals._run_case(c, totals._at(fixed, "middle"))[-1]["case"]
-                for rule in (results._wastewater, results._birds, results._greenness, results._june_miles,
+                for rule in (results.wastewater, results._birds, results._greenness, results._june_miles,
                              results._fire_land, lambda case: case.level):
                     assert rule(cases[-1]) == pytest.approx(rule(again)), (choices, name)

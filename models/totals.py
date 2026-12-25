@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, fields, replace
 
 from models.choices import Amount, Combination, Plan, load_amounts, plan
+from models.ground import with_levels
 from models.local import LocalResult, summarize_local
 from models.results import CHANGES_YEARS, LEVEL_ONLY, UNCERTAIN, Case, NearWells, Range, Result, summarize
 
@@ -91,31 +92,13 @@ def _moved(combination: Combination, amounts: Mapping[str, Amount],
         for value in (amount.low, amount.high):
             changed = {**usual, name: value}
             if name in LEVEL_ONLY:
-                ends.append(_with_levels(middle, changed))
+                ends.append(with_levels(middle, changed))
             elif name not in CHANGES_YEARS and plan(combination, changed) == usual_plan:  # the totals stay as they are
                 ends.append([replace(case, amounts=changed) for case in middle])
             else:
                 ends.append([year["case"] for year in _run_case(combination, changed)])
         moved[name] = (ends[0], ends[1])
     return moved
-
-
-def next_level(level: float, w: NearWells, a: Mapping[str, float]) -> float:
-    """Feet against today near the city wells, one year on. Water far away counts by the share that reaches them."""
-    recharge = a["recharge_near_wells"] * ((1 + w.summer_rain / 100) ** a["recharge_rain_summer"]
-                                           * (1 + w.winter_rain / 100) ** a["recharge_rain_winter"] - 1)
-    added = (w.pumped_less + recharge + w.golf * a["golf_reach"] + w.released * a["downtown_release_reach"]
-             + w.pima_mine_road * a["pima_mine_road_reach"])
-    return level * (1 - a["level_recovery"]) + added / 10_000 * a["feet_per_10000_acre_feet"]
-
-
-def _with_levels(cases: list[Case], a: dict[str, float]) -> list[Case]:
-    """The same years with only the well levels worked out again."""
-    level, changed = 0.0, []
-    for case in cases:
-        level = next_level(level, case.near_wells, a)
-        changed.append(replace(case, level=level, amounts=a))
-    return changed
 
 
 def _at(amounts: Mapping[str, Amount], case: str) -> dict[str, float]:
@@ -130,7 +113,7 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict]:
     p = plan(combination, a)
     stored = a["stored_today"]
     years: list[dict] = []
-    summer = level = 0.0
+    summer = 0.0
     needed_today = a["people_today"] * (a["home_use"] + a["other_use"]) * ACRE_FEET_PER_GALLON_A_DAY
     for year in YEARS:
         by_2100 = (year - FIRST_YEAR + 1) / len(YEARS)
@@ -165,10 +148,11 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict]:
         basin_acres = p.basin_acres * by_2100 + p.business_basin_acres * arrived
         city_pumping = min(supply["groundwater"], max(usual, p.city_wells_limit))
         near_wells = NearWells(a["city_groundwater_today"] - city_pumping, golf, p.downtown_release_added,
-                               (before_sale - a["river_right"]) * a["pima_mine_road_share"], summer, winter)
-        level = next_level(level, near_wells, a)
+                               (before_sale - a["river_right"]) * a["pima_mine_road_share"],
+                               farm_water * a["farm_share_groundwater"], supply["groundwater"] - city_pumping,
+                               summer, winter)
         case = Case(
-            level=level,
+            level=0.0,  # filled in below, from every year together
             near_wells=near_wells,
             todays_conditions=combination == TODAY and a["use_cut_by_2100"] == 0,
             home_water_added=(home_use - a["people_today"] * a["home_use"]) * ACRE_FEET_PER_GALLON_A_DAY,
@@ -208,6 +192,8 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict]:
             "farm_golf_retired": farm_water - river_lost + golf,
             "farm_golf_groundwater_retired": farm_water * a["farm_share_groundwater"] + golf,
         })
+    for one, case in zip(years, with_levels([y["case"] for y in years], a), strict=True):
+        one["case"] = case
     return years
 
 
