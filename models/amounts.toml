@@ -31,7 +31,7 @@ kind = "measured"
 [city_groundwater_today]
 value = 7000
 unit = "acre feet a year"
-source = "ADWR well records. It was 4,000 to 8,000 from 2018 to 2024. No range is run, because W-3 holds this exact amount"
+source = "ADWR well records. It was 4,000 to 8,000 from 2018 to 2024. Most of it is cleanup pumping. No range is run, because W-3 holds this exact amount"
 kind = "measured"
 
 [city_groundwater_limit]
@@ -542,8 +542,127 @@ unit = "acres of basin per acre of new business land"
 source = "As in compact neighborhoods, 0.76 acres of basin for 52 acres. Streets on business land have not been measured"
 kind = "assumed"
 
-[ground_change_too_small]
-value = 0.05
-unit = "share of today's city pumping"
-source = "Our choice. A smaller average change near the city is shown as no change"
-kind = "assumed"
+# Estimates: rules that have not passed a test, or have none
+
+[city_wells_follow_demand]
+value = 1
+low = 0
+high = 1.7
+high_eases = true
+unit = "times the change in demand"
+source = "How far pumping at the city's own wells follows demand. 1 keeps their share of the supply, which had the smallest error on 2016 to 2024 records. 0 keeps today's amount, nearly as good. High is their largest five year share (0.12) over today's"
+kind = "measured"
+
+[feet_per_10000_acre_feet]
+value = 1.19
+low = 0.97
+high = 1.39
+unit = "feet a year for each 10,000 acre feet a year"
+source = "Well levels and pumping within 1 mile of city wells, 1941 to 2023, built to 2000. The range is five cut years. The rule did not pass when picked from earlier years only"
+kind = "measured"
+
+[level_recovery]
+value = 0.048
+low = 0.042
+high = 0.061
+unit = "share of the change in level lost each year"
+source = "As above: water flows in from around the wells as the level falls"
+kind = "measured"
+
+[recharge_near_wells]
+value = 24300
+unit = "acre feet a year"
+source = "ADWR's Tucson model: recharge along streams within 1 mile of city wells, average of 1941 to 1992"
+kind = "measured"
+
+[recharge_rain_summer]
+value = 0.77
+low = 0.28
+high = 1.29
+unit = "power: percent change in recharge for each 1 percent change in summer rain"
+source = "ADWR's model and PRISM rain, 1941 to 1992. Failed its test"
+kind = "measured"
+
+[recharge_rain_winter]
+value = 0.4
+low = 0.15
+high = 0.63
+unit = "power: percent change in recharge for each 1 percent change in winter rain"
+source = "As for summer"
+kind = "measured"
+
+[june_miles_per_flow]
+value = 0.43
+low = 0.31
+high = 0.7
+unit = "miles for each cubic foot per second"
+source = "16.1 river miles between the Cortaro and Trico Road gages, over the 23 to 52 cubic feet per second that soaked in between them (middle 37). The rule failed its tests"
+kind = "measured"
+
+[fires_per_1000_acres]
+value = 0.045
+low = 0.01
+high = 0.075
+unit = "percent of large fires for each 1,000 acres that can burn"
+source = "Homes and land rule on 677 squares, 1992 to 2024, with P-1's homes added. The homes rule failed its test"
+kind = "measured"
+
+[birds_rain]
+value = 0.066
+low = -0.048
+high = 0.147
+unit = "percent more desert bird species for each 1 percent more rain in the year before"
+source = "eBird lists, April to June, 2008 to 2023. Failed its test"
+kind = "measured"
+
+[release_strip_acres]
+value = 50
+unit = "acres"
+source = "Downtown strip within 45 m of the channel, below the release point"
+kind = "measured"
+
+[release_greening]
+value = 0.0175
+low = -0.014
+high = 0.034
+unit = "greenness score"
+source = "Satellite, 2013 to 2024: 0.011 downtown and 0.024 at Irvington Road, against dry stretches. The range is the widest of the two. Failed its test"
+kind = "measured"
+
+[town_rain_feet]
+value = 1.27
+unit = "feet a year"
+source = "PRISM, average over the town, 1985 to 2014"
+kind = "measured"
+
+[pima_mine_road_reach]
+value = 0.027
+low = 0.011
+high = 0.107
+unit = "share of the effect that reaches the city wells"
+source = "Theis equation at the spreading speed of ADWR's model, 25 years after a change, 10 for low and 74 for high (rule_tests/reach_of_recharge.py). The typical city well is 13.8 miles away"
+kind = "measured"
+
+[golf_reach]
+value = 0.038
+low = 0.02
+high = 0.087
+unit = "share of the effect that reaches the city wells"
+source = "As above, for 129 golf and turf wells in ADWR's 2010 file"
+kind = "measured"
+
+[downtown_release_reach]
+value = 0.338
+low = 0.159
+high = 0.533
+unit = "share of the effect that reaches the city wells"
+source = "As above, for the river where the city releases water downtown. All of it is taken to soak in there"
+kind = "measured"
+
+[birds_greenness]
+value = -0.036
+low = -0.092
+high = 0.064
+unit = "share of desert bird species for each 0.1 more greenness"
+source = "The same rule and lists as birds_lost_to_paving, which used paving and greenness together"
+kind = "measured"

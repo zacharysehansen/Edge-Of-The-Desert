@@ -47,11 +47,14 @@ def test_air_cooled_data_centers_leave_water_in_the_river():
 @pytest.mark.parametrize(("name", "choices"), [
     ("P-4 without basins", ("P-4", "none")), ("E-3 and E-4 without basins", ("P-5", "E-3")),
     ("E-3 and E-4 without basins", ("P-5", "E-4"))])
-def test_no_basins_changes_only_greenness(name, choices):
+def test_no_basins_changes_only_greenness_and_the_birds_that_follow_it(name, choices):
     usual, bare = both(name, *choices, "none", "today")
     assert bare.basin_acres == 0 < usual.basin_acres
     assert bare.results["greenness"].middle < usual.results["greenness"].middle
-    assert bare.results["wildlife"] == usual.results["wildlife"]
+    # Birds follow greenness, and only that: -3.6 percent of species for each 0.1
+    greener = usual.results["greenness"].middle - bare.results["greenness"].middle
+    birds = usual.results["wildlife"].middle - bare.results["wildlife"].middle
+    assert birds == pytest.approx(greener * 0.199 / 0.1 * -0.036, rel=0.1)
     assert bare.water == usual.water
 
 

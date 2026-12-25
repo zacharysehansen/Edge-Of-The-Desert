@@ -250,8 +250,10 @@ def test_drought_years_come_from_the_amounts():
 def test_shortage_pumping_comes_from_avra_valley_not_the_city_wells():
     """The city plan draws on the Avra Valley aquifer when river water is short."""
     dry = one("P-1", climate="dry")
-    assert all(y.water["groundwater_city"].high == 7_000 for y in dry.values())
-    assert dry[2100].water["groundwater_avra"].middle == 54_000 - 7_000
+    w = dry[2100].water
+    share = w["needed"].middle / (762_000 * 115 * 365 / 325_851)  # needed then over needed today
+    assert w["groundwater_city"].middle == pytest.approx(7_000 * share)
+    assert w["groundwater_avra"].middle == pytest.approx(54_000 - 7_000 * share)
 
 
 def test_storing_river_water_pumps_the_city_wells_first():
@@ -271,4 +273,5 @@ def test_no_extra_pumping_while_river_water_goes_unused(everything):
     for c, years in everything.items():
         for y in years:
             if y.water["river_left"].middle > 0.01:
-                assert y.water["groundwater"].middle <= 7_000.01, (c.id, y.year)
+                usual = 7_000 * max(1, y.water["needed"].middle / (762_000 * 115 * 365 / 325_851))
+                assert y.water["groundwater"].middle <= usual + 0.01, (c.id, y.year)

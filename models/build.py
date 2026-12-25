@@ -7,10 +7,12 @@ check passes, so nobody gets a half built file.
 from __future__ import annotations
 
 import hashlib
+import os
 import sqlite3
 import sys
 import tempfile
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
+from concurrent.futures import ProcessPoolExecutor
 from datetime import date
 from itertools import product
 from pathlib import Path
@@ -23,6 +25,8 @@ from models.rules import OUTCOMES, load_tests
 from models.totals import WATER, YEARS
 
 DEFAULT_PATH = Path(__file__).parent.parent / "outputs" / "edge_of_the_desert.sqlite"
+PROCESSES = 8
+WORTH_SHARING = 100  # runs
 ENDS = {"low": "lowest of the three cases", "middle": "middle case", "high": "highest of the three cases"}
 
 
@@ -51,14 +55,14 @@ def build(path: Path = DEFAULT_PATH, combinations: Iterable[Combination] | None 
         con = sqlite3.connect(draft)
         try:
             con.executescript(_schema())
-            for c in combinations:
-                con.execute("INSERT INTO combinations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                            (c.id, c.population, c.economy, c.policy, c.climate, *c.names))
-                _write(con, "", c, run(c, amounts))
+            con.executemany("INSERT INTO combinations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            [(c.id, c.population, c.economy, c.policy, c.climate, *c.names) for c in combinations])
+            jobs = [("", c, amounts) for c in combinations]
             for extra in EXTRA_RUNS:
                 changed = extra.change(amounts)
-                for c in filter(extra.applies, combinations):
-                    _write(con, extra.name, c, run(c, changed))
+                jobs += [(extra.name, c, changed) for c in combinations if extra.applies(c)]
+            for (name, c, _), years in zip(jobs, _run_all(run, jobs), strict=True):
+                _write(con, name, c, years)
             con.executemany("INSERT INTO amounts VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                             [(a.name, a.value, a.low, a.high, a.unit, a.source, a.kind, a.high_eases)
                              for a in amounts.values()])
@@ -75,11 +79,20 @@ def build(path: Path = DEFAULT_PATH, combinations: Iterable[Combination] | None 
     return path
 
 
+def _run_all(run: Callable, jobs: list[tuple]) -> Iterator[list[totals.Year]]:
+    """Every run, in order. A full build uses several processes, because the runs do not depend on each other."""
+    if len(jobs) < WORTH_SHARING or run is not totals.run:
+        yield from (run(c, amounts) for _, c, amounts in jobs)
+        return
+    with ProcessPoolExecutor(min(PROCESSES, os.cpu_count() or 1)) as pool:
+        yield from pool.map(run, [c for _, c, _ in jobs], [amounts for _, _, amounts in jobs], chunksize=8)
+
+
 def _write(con: sqlite3.Connection, extra: str, c: Combination, years: Iterable[totals.Year]) -> None:
     """One combination's rows, in the main tables or, for an extra run, in the extra ones."""
     table, first = ("extra_", (extra, c.id)) if extra else ("", (c.id,))
     water = [(*first, y.year, *(v for name in WATER for v in y.water[name])) for y in years]
-    results = [(*first, y.year, name, r.low, r.middle, r.high, r.direction, r.status, r.reason)
+    results = [(*first, y.year, name, r.low, r.middle, r.high, r.direction, int(r.sure), r.status, r.reason)
                for y in years for name, r in y.results.items()]
     for name, rows in (("water", water), ("results", results)):
         if rows:
@@ -130,13 +143,13 @@ def _yearly_tables(prefix: str) -> str:
     CREATE TABLE {prefix}results (
         {first}
         {_known('result', RESULTS)},
-        low REAL, middle REAL, high REAL,
+        low REAL NOT NULL, middle REAL NOT NULL, high REAL NOT NULL,
         {_known('direction', DIRECTIONS)},
+        sure INTEGER NOT NULL CHECK (sure IN (0, 1)),
         {_known('status', STATUSES)},
         reason TEXT NOT NULL CHECK (reason <> ''),
-        CHECK (CASE status WHEN 'number' THEN low IS NOT NULL AND high IS NOT NULL
-               AND middle IS NOT NULL AND low <= middle AND middle <= high
-               ELSE low IS NULL AND middle IS NULL AND high IS NULL END),
+        CHECK (low <= middle AND middle <= high),
+        CHECK (direction = CASE WHEN middle > 0 THEN 'up' WHEN middle < 0 THEN 'down' ELSE 'no change' END),
         PRIMARY KEY ({key}, result)
     ) STRICT, WITHOUT ROWID;"""
 
@@ -196,11 +209,12 @@ def _about() -> dict[str, str]:
         "results.combination": "The combination, as in the combinations table.",
         "results.year": "Calendar year.",
         "results.result": "Which result. " + " ".join(f"{n}: {m}." for n, m in RESULTS.items()),
-        "results.low": "Low end of the change. Empty when the result is direction only.",
-        "results.middle": "Middle of the change. Empty when the result is direction only.",
-        "results.high": "High end of the change. Empty when the result is direction only.",
-        "results.direction": "up, down, no change, or unclear when the range runs both ways or the records do not say.",
-        "results.status": "number, or direction only when no rule for it passed a test in Tucson.",
+        "results.low": "Low end of the change.",
+        "results.middle": "Middle of the change, the expected value.",
+        "results.high": "High end of the change.",
+        "results.direction": "up, down or no change, from the middle value.",
+        "results.sure": "1 if the whole range points the same way, 0 if it runs both ways.",
+        "results.status": "tested if every rule behind it passed a test on Tucson records, otherwise estimate.",
         "results.reason": "Where the number or direction comes from and what it leaves out.",
         "tests": "Every test of a rule against Tucson records, passed or failed.",
         "tests.name": "What was tested.",

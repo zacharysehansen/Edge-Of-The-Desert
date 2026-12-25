@@ -12,10 +12,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass, fields, replace
 
 from models.choices import Amount, Combination, Plan, load_amounts, plan
-from models.results import UNCERTAIN, Case, Range, Result, summarize
+from models.results import CHANGES_YEARS, LEVEL_ONLY, UNCERTAIN, Case, NearWells, Range, Result, summarize
 
 FIRST_YEAR, LAST_YEAR = 2026, 2100
 YEARS = range(FIRST_YEAR, LAST_YEAR + 1)
+TODAY = Combination("P-5", "none", "none", "today")
 CASES = ("easy", "middle", "hard")
 ACRE_FEET_PER_GALLON_A_DAY = 365 / 325_851
 
@@ -86,12 +87,32 @@ def _moved(combination: Combination, amounts: Mapping[str, Amount],
         ends = []
         for value in (amount.low, amount.high):
             changed = {**usual, name: value}
-            if plan(combination, changed) == usual_plan:  # the totals stay as they are
+            if name in LEVEL_ONLY:
+                ends.append(_with_levels(middle, changed))
+            elif name not in CHANGES_YEARS and plan(combination, changed) == usual_plan:  # the totals stay as they are
                 ends.append([replace(case, amounts=changed) for case in middle])
             else:
                 ends.append([year["case"] for year in _run_case(combination, changed)])
         moved[name] = (ends[0], ends[1])
     return moved
+
+
+def next_level(level: float, w: NearWells, a: Mapping[str, float]) -> float:
+    """Feet against today near the city wells, one year on. Water far away counts by the share that reaches them."""
+    recharge = a["recharge_near_wells"] * ((1 + w.summer_rain / 100) ** a["recharge_rain_summer"]
+                                           * (1 + w.winter_rain / 100) ** a["recharge_rain_winter"] - 1)
+    added = (w.pumped_less + recharge + w.golf * a["golf_reach"] + w.released * a["downtown_release_reach"]
+             + w.pima_mine_road * a["pima_mine_road_reach"])
+    return level * (1 - a["level_recovery"]) + added / 10_000 * a["feet_per_10000_acre_feet"]
+
+
+def _with_levels(cases: list[Case], a: dict[str, float]) -> list[Case]:
+    """The same years with only the well levels worked out again."""
+    level, changed = 0.0, []
+    for case in cases:
+        level = next_level(level, case.near_wells, a)
+        changed.append(replace(case, level=level, amounts=a))
+    return changed
 
 
 def _at(amounts: Mapping[str, Amount], case: str) -> dict[str, float]:
@@ -106,7 +127,8 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict]:
     p = plan(combination, a)
     stored = a["stored_today"]
     years: list[dict] = []
-    summer = ground = 0.0
+    summer = level = 0.0
+    needed_today = a["people_today"] * (a["home_use"] + a["other_use"]) * ACRE_FEET_PER_GALLON_A_DAY
     for year in YEARS:
         by_2100 = (year - FIRST_YEAR + 1) / len(YEARS)
         arrived = min(1.0, (year - FIRST_YEAR + 1) / a["years_to_arrive"])
@@ -118,7 +140,9 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict]:
         needed = ((home_use + people * a["other_use"] * kept) * ACRE_FEET_PER_GALLON_A_DAY
                   + p.business_drinking_water * arrived)
         before_sale, river = _river(year, p, a)
-        supply = share_out(needed, river, stored, a["city_groundwater_today"],
+        usual = min(p.groundwater_limit, a["city_groundwater_today"] * (
+            1 + a["city_wells_follow_demand"] * (needed / needed_today - 1)))
+        supply = share_out(needed, river, stored, usual,
                            p.groundwater_limit, a["storage_limit"], p.river_share_first)
         stored = supply["stored"]
         recycled = p.data_center_recycled * arrived + p.downtown_release_added
@@ -136,12 +160,16 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict]:
         farm_acres_built = p.farm_acres_built * arrived
         golf_acres_built = p.golf_acres_built * arrived
         basin_acres = p.basin_acres * by_2100 + p.business_basin_acres * arrived
-        city_pumping = min(supply["groundwater"], p.city_wells_limit)
-        ground += ((before_sale - a["river_right"]) * a["pima_mine_road_share"] + golf
-                   - (city_pumping - a["city_groundwater_today"]))
+        city_pumping = min(supply["groundwater"], max(usual, p.city_wells_limit))
+        near_wells = NearWells(a["city_groundwater_today"] - city_pumping, golf, p.downtown_release_added,
+                               (before_sale - a["river_right"]) * a["pima_mine_road_share"], summer, winter)
+        level = next_level(level, near_wells, a)
         case = Case(
-            ground_added=ground / (year - FIRST_YEAR + 1),
+            level=level,
+            near_wells=near_wells,
+            todays_conditions=combination == TODAY and a["use_cut_by_2100"] == 0,
             home_water_added=(home_use - a["people_today"] * a["home_use"]) * ACRE_FEET_PER_GALLON_A_DAY,
+            business_water_added=p.business_drinking_water * arrived,
             recycled_water_taken=p.data_center_recycled * arrived,
             winter_rain=winter,
             summer_rain_before=summer_before,
@@ -155,6 +183,7 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict]:
             basin_acres=basin_acres,
             release_added=p.downtown_release_added,
             price_cut=p.price_cut * arrived,
+            water_saved_by_price=home_use * p.price_cut * arrived / (1 - p.price_cut * arrived) * ACRE_FEET_PER_GALLON_A_DAY,
             summer_rain=summer,
             amounts=a,
         )
@@ -171,7 +200,7 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict]:
             "needed": needed,
             **supply,
             "groundwater_city": city_pumping,
-            "groundwater_avra": max(0.0, supply["groundwater"] - p.city_wells_limit),
+            "groundwater_avra": supply["groundwater"] - city_pumping,
             "recycled": recycled,
             "farm_golf_retired": farm_water - river_lost + golf,
             "farm_golf_groundwater_retired": farm_water * a["farm_share_groundwater"] + golf,

@@ -154,7 +154,7 @@ class Plan:
     downtown_release_added: float = 0
     river_share_first: float = 1
     groundwater_limit: float = 0
-    city_wells_limit: float = 0  # pumping past this comes from Avra Valley
+    city_wells_limit: float = 0  # 0: the city wells pump their usual amount and Avra Valley the rest
     # Climate
     river_cuts_begin_2027: bool = False
     river_from_2029: float = 0
@@ -170,7 +170,6 @@ def plan(c: Combination, a: dict[str, float]) -> Plan:
     parts: dict[str, Any] = {
         "groundwater_limit": a["city_groundwater_limit"],
         "river_from_2029": a["river_right"],
-        "city_wells_limit": a["city_groundwater_today"],
         "business_greenness": a["green_building_business"],
     }
 
