@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The Edge of the Desert</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/display.css">
+</head>
+<body>
+  <main>
+    <header class="top">
+      <h1>The Edge of the Desert</h1>
+      <p id="where" class="where">Today</p>
+      <button id="reset" class="plain" type="button" hidden>Back to today</button>
+    </header>
+    <div id="controls"></div>
+    <p id="message" class="message" role="status"></p>
+
+    <section class="story" aria-live="polite">
+      <p id="headline" class="headline"></p>
+      <div id="bar" class="bar" role="img"></div>
+      <ul id="legend" class="legend"></ul>
+    </section>
+
+    <div id="time" class="time" hidden>
+      <button id="play" class="plain" type="button">Play</button>
+      <input id="year" type="range" min="2026" max="2100" value="2100" aria-label="Year">
+      <output id="year-now" for="year">2100</output>
+    </div>
+
+    <section id="charts" class="charts" hidden></section>
+    <section id="cards" class="cards"></section>
+    <p id="still" class="foot"></p>
+
+    <details id="table-box" hidden>
+      <summary>Show the numbers as a table</summary>
+      <div class="scroll"><table id="table"></table></div>
+    </details>
+    <p class="foot">Edge of the Desert is a made up town with Tucson's numbers. This is not a forecast. Water is in acre feet: one acre foot is about 326,000 gallons.</p>
+  </main>
+  <div id="tip" class="tip" hidden></div>
+  <script type="module" src="/display.js"></script>
+</body>
+</html>
