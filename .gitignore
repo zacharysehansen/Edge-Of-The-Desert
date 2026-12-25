@@ -55,6 +55,7 @@ data/processed/*
 # Planning notes and reports stay local
 *.md
 !README.md
+!RESULTS.md
 !data/Final/*.md
 .scratch/
 
