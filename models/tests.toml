@@ -97,3 +97,66 @@ pass_mark = "Rise from 2011 to 2024 between 23 and 39 feet"
 found = "20.7 feet, against 28.6 measured at 245 wells. Most of the gap is at 32 wells southwest of downtown, where the state's own published run is already 28 feet too low in 2010"
 date = "2026-12-24"
 outcome = "failed"
+
+["Greenness from rain, town"]
+result = "greenness"
+pass_mark = "Error smaller than the plain average. No range was set beforehand"
+found = "Built on 1986 to 2010, checked on 2011 to 2024. Squared error 38 percent smaller, but the 95 percent range runs from 12 larger to 64 smaller"
+date = "2026-12-24"
+outcome = "passed"
+
+["Greenness from rain, desert"]
+result = "greenness"
+pass_mark = "Error smaller than the plain average. No range was set beforehand"
+found = "Built on 1986 to 2010, checked on 2011 to 2024. Squared error 39 percent smaller (7 to 65)"
+date = "2026-12-24"
+outcome = "passed"
+
+["Greenness of land built on desert"]
+result = "greenness"
+pass_mark = "Error smaller than building changes nothing in squares not seen, 95 percent range above zero"
+found = "152 squares. Error 8 percent smaller (8 larger to 28 smaller)"
+date = "2026-12-24"
+outcome = "failed"
+
+["Greenness of land built on desert, without golf and farms (retry)"]
+result = "greenness"
+pass_mark = "Error smaller than building changes nothing in squares not seen, 95 percent range above zero"
+found = "152 squares. Error 31 percent smaller (13 to 44)"
+date = "2026-12-24"
+outcome = "passed"
+
+["Rain basins and plant cover, 2021 photos"]
+result = "greenness"
+pass_mark = "Basins gain more than matched spots on both sides of town, 95 percent ranges above zero"
+found = "4.9 points more cover (2.1 to 8.0), but the east side was not clear"
+date = "2026-12-24"
+outcome = "failed"
+
+["Rain basins and plant cover, 2023 photos (retry)"]
+result = "greenness"
+pass_mark = "Basins gain more than matched spots on both sides of town, 95 percent ranges above zero"
+found = "7.3 points more cover (4.3 to 10.4), clear on both sides"
+date = "2026-12-24"
+outcome = "passed"
+
+["River releases and greenness"]
+result = "greenness"
+pass_mark = "Both release sites beat 95 percent of other stretches, with a range above zero"
+found = "Irvington Road passed. Downtown did not"
+date = "2026-12-24"
+outcome = "failed"
+
+["Water price, all large providers"]
+result = "home water use"
+pass_mark = "Home use in 2014 between 3 and 13 percent below its earlier trend"
+found = "0.3 percent below"
+date = "2026-12-24"
+outcome = "failed"
+
+["Water price, Tucson Water (retry)"]
+result = "home water use"
+pass_mark = "Home use in 2014 between 3 and 13 percent below its earlier trend"
+found = "6.3 percent below. No comparison city"
+date = "2026-12-24"
+outcome = "passed"

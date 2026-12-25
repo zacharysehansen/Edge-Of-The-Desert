@@ -128,10 +128,13 @@ class Plan:
     farm_acres_retired: float = 0
     farm_acres_built: float = 0
     golf_groundwater_retired: float = 0
+    golf_acres_retired: float = 0
+    golf_acres_built: float = 0
     price_cut: float = 0
     # From the first year
     new_home_use: float = 0
     new_home_paving: float = 0  # percent
+    new_home_greenness: float = 0  # change against the desert it replaces
     downtown_release_added: float = 0
     river_share_first: float = 1
     groundwater_limit: float = 0
@@ -158,6 +161,7 @@ def plan(c: Combination, a: dict[str, float]) -> Plan:
                 "homes_acres": thousands * a[f"acres_{kind}"],
                 "new_home_use": a[f"new_home_use_{kind}"],
                 "new_home_paving": a[f"paving_{kind}"],
+                "new_home_greenness": a[f"green_building_{kind}"],
                 "basin_acres": thousands * a["basins_compact"] if basins else 0}
 
     def business(use: str) -> dict[str, float]:
@@ -165,7 +169,8 @@ def plan(c: Combination, a: dict[str, float]) -> Plan:
                 "business_drinking_water": a["business_acres"] * a[use]}
 
     retired = {"farm_acres_retired": a["farm_acres_retired"],
-               "golf_groundwater_retired": a["golf_groundwater_retired"]}
+               "golf_groundwater_retired": a["golf_groundwater_retired"],
+               "golf_acres_retired": a["golf_acres"]}
 
     def climate(name: str, drought: bool = False) -> dict[str, Any]:
         return {"river_cuts_begin_2027": True,
@@ -187,8 +192,10 @@ def plan(c: Combination, a: dict[str, float]) -> Plan:
         "E-1": {"business_acres": a["data_center_acres"],
                 "data_center_recycled": a["data_center_recycled"]},
         "E-2": business("ordinary_business_use"),
-        "E-3": business("efficient_business_use"),
-        "E-4": {**retired, "farm_acres_built": a["farm_acres_retired"],
+        "E-3": {**business("efficient_business_use"),
+                "basin_acres": a["business_acres"] * a["basins_business"]},
+        "E-4": {**retired, "farm_acres_built": a["farm_acres_retired"], "golf_acres_built": a["golf_acres"],
+                "basin_acres": (a["farm_acres_retired"] + a["golf_acres"]) * a["basins_business"],
                 "business_drinking_water": a["low_water_industry_use"]},
         "E-5": retired,
     }

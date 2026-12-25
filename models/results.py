@@ -20,6 +20,7 @@ RESULTS = {
     "groundwater": "Water table near the wells where the city pumps groundwater, feet",
     "river_water": "Treated wastewater in the Santa Cruz River, change in acre feet a year",
     "river_june_miles": "Miles of the Santa Cruz River flowing in June",
+    "greenness": "Summer greenness from satellites (NDVI) over one fixed area, percent change",
     "wildlife": "Desert bird species at a typical spot, percent change",
     "wildfire": "Fires of 10 acres or more a year in town and within 20 km, percent change",
 }
@@ -31,8 +32,8 @@ STORM_WATER = ("Treated wastewater only. Storm water would go {} with the rain, 
 NO_STORM_CHANGE = "Treated wastewater only. Storm water stays at its measured average."
 GROUND_TOO_LITTLE = 0.05  # share of today's city pumping. Our choice
 GROUNDWATER = ("From pumping at the city's own wells, golf courses that stop pumping, and river water put underground at "
-               "Pima Mine Road, added up since 2026. Avra Valley and farms are not counted. The state's model showed a 20.7 foot rise where "
-               "28.6 was measured, so there is no number.")
+               "Pima Mine Road, added up since 2026. Avra Valley and farms are not counted. The state's model showed "
+               "a 20.7 foot rise where 28.6 was measured, so there is no number.")
 JUNE = ("Follows the wastewater in the river. The rule for miles failed its tests: the riverbed soaked up "
         "anywhere from 23 to 52 cubic feet per second, with no pattern that held.")
 FIRE = "From the rain of the winter and the summer before."
@@ -40,6 +41,10 @@ FIRE_HOMES = (" New homes would push it up. By how much is not in the number, be
               "improve the rule.")
 FIRE_HOMES_ONLY = ("New homes bring more people who can start fires. Adding homes did not improve the rule, "
                    "so there is no number.")
+GREEN = ("Over today's town, the desert that any choice builds on and the farms that retire. From rain, building, "
+         "farms, golf and rain basins. Heat is not in it.")
+GREEN_RELEASES = " More water released downtown would add a little, but how much failed its test."
+GREEN_PRICE = " A higher price for water may brown some yards. There is no rule for how much."
 BIRDS = ("From paving, over today's town, the desert that any choice builds on and the farms that retire. "
          "The rule passed between places but failed over time. River birds, mammals and reptiles are not in it.")
 
@@ -69,7 +74,14 @@ class Case:
     recycled_water_taken: float  # acre feet that no longer reach the river
     winter_rain: float  # percent change from today
     summer_rain_before: float
+    summer_rain: float
     homes_added: bool
+    built_on_desert: Sequence[tuple[float, float]]  # acres, and change in greenness against the desert
+    farm_acres: tuple[float, float]  # retired, and the part of them built on
+    golf_acres: tuple[float, float]
+    basin_acres: float
+    release_added: float
+    price_cut: float
     paved: Sequence[tuple[float, float]]  # acres, and percent of them paved
     amounts: Mapping[str, float]
 
@@ -90,6 +102,7 @@ def summarize(cases: Sequence[Case]) -> dict[str, Result]:
         "groundwater": Result(_direction(water_table), "direction only", GROUNDWATER),
         "river_water": _number("river_water", river, storm),
         "river_june_miles": Result(_direction(river), "direction only", JUNE),
+        "greenness": _green_result(cases),
         "wildlife": _number("wildlife", _ends([_birds(c) for c in cases]), BIRDS),
         "wildfire": wildfire,
     }
@@ -125,10 +138,51 @@ def _wastewater(c: Case) -> float:
     return c.home_water_added * share - c.recycled_water_taken
 
 
+def _new_land_outside_town(a: Mapping[str, float]) -> float:
+    """Acres of desert outside town that some combination builds on. The rest of the new land is inside it."""
+    most = a["people_large_growth"] / 1000 * a["acres_spread_out"] + a["business_acres"]
+    return most - a["new_land_in_town"]
+
+
+def _green_result(cases: Sequence[Case]) -> Result:
+    middle = cases[1]
+    change = _ends([_greenness(c) for c in cases])
+    reason = (GREEN + (GREEN_RELEASES if middle.release_added else "")
+              + (GREEN_PRICE if middle.price_cut else ""))
+    if change.low == change.high == 0 and (middle.release_added or middle.price_cut):
+        return Result("up" if middle.release_added else "down", "direction only", reason)
+    return _number("greenness", change, reason)
+
+
+def _greenness(c: Case) -> float:
+    """Percent change in the average greenness of the fixed area."""
+    a = c.amounts
+    town_rain, desert_rain = (
+        (a[f"green_rain_{land}_summer"] * c.summer_rain + a[f"green_rain_{land}_winter"] * c.winter_rain) / 100
+        for land in ("town", "desert"))
+    desert = a["green_desert"]
+    outside = _new_land_outside_town(a)
+    today = a["town_acres"] * a["green_town"] + outside * desert + a["farm_acres_retired"] * a["green_farm"]
+
+    built = sum(acres for acres, _ in c.built_on_desert)
+    lost_to_building = sum(acres * desert * effect for acres, effect in c.built_on_desert)
+    # New land fills inside and outside town alike, and built land follows rain as the town does.
+    outside_share = outside / (outside + a["new_land_in_town"])
+    change = lost_to_building + a["town_acres"] * a["green_town"] * town_rain
+    change += (outside - built * outside_share) * desert * desert_rain
+    change += (built * desert + lost_to_building) * outside_share * town_rain
+
+    industry = desert * (1 + a["green_building_business"]) * (1 + town_rain)
+    scrub = a["green_old_farm"] * (1 + desert_rain)
+    for (retired, rebuilt), before in ((c.farm_acres, a["green_farm"]), (c.golf_acres, a["green_golf"])):
+        change += rebuilt * industry + (retired - rebuilt) * scrub - retired * before
+    change += c.basin_acres * a["basin_plants"] * a["green_full_cover"]
+    return 100 * change / today
+
+
 def _birds(c: Case) -> float:
     a = c.amounts
-    new_land = a["people_large_growth"] / 1000 * a["acres_spread_out"] + a["business_acres"]
-    area = a["town_acres"] + new_land + a["farm_acres_retired"]
+    area = a["town_acres"] + _new_land_outside_town(a) + a["farm_acres_retired"]
     kept = 1 - a["birds_lost_to_paving"]
     return 100 * sum(acres * (kept ** (paving / 10) - 1) for acres, paving in c.paved) / area
 

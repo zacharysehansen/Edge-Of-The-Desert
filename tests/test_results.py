@@ -85,11 +85,12 @@ def test_homes_alone_give_wildfire_a_direction_and_no_number():
 # Wildlife (ticket 08)
 
 def test_birds_fall_with_paving():
-    # 70,500 acres at 34.5 percent paved: 25.6 percent fewer species there, over 312,251 acres
+    # 70,500 acres at 34.5 percent paved: 25.6 percent fewer species there, over 279,790 acres:
+    # the town, 40,819 acres of new land outside it and 10,000 of farms
     spread = last("P-1")["wildlife"]
-    assert spread.middle == pytest.approx(-5.8, abs=0.1)
+    assert spread.middle == pytest.approx(-6.4, abs=0.1)
     # 26,000 acres at 60.2 percent paved: 40.2 percent fewer species there
-    assert last("P-2")["wildlife"].middle == pytest.approx(-3.35, abs=0.1)
+    assert last("P-2")["wildlife"].middle == pytest.approx(-3.7, abs=0.1)
     assert spread.low < spread.middle < spread.high < 0
 
 
@@ -167,3 +168,40 @@ def test_groundwater_never_shows_a_number_because_its_test_failed():
 ])
 def test_groundwater_near_the_city_follows_pumping_and_recharge(choices, direction):
     assert last(*choices)["groundwater"].direction == direction
+
+
+# Greenness (ticket 10). Today the fixed area adds up to 58,841:
+# 228,971 acres of town x 0.199 + 40,819 of desert x 0.215 + 10,000 of farms x 0.45
+
+@pytest.mark.parametrize(("choices", "percent"), [
+    (("P-1", "none", "none", "today"), -3.40),  # 70,500 acres x 0.215 x -13.2 percent
+    (("P-2", "none", "none", "today"), -2.38),  # 26,000 acres x 0.215 x -25 percent
+    (("P-5", "none", "W-5", "today"), 1.94),  # 3,400 acres of basin x 0.75 x 0.447
+    (("P-5", "E-5", "none", "today"), -5.51),  # 10,000 farm acres lose 0.24, 3,370 golf acres lose 0.25
+    (("P-5", "none", "none", "dry"), -4.47),  # town 4.44 percent less, desert 6.95 percent less
+])
+def test_greenness_worked_out_by_hand(choices, percent):
+    r = last(*choices)["greenness"]
+    assert r.status == "number"
+    assert r.middle == pytest.approx(percent, abs=0.05)
+    if "E-5" in choices:  # no range was found for the greenness of farms and golf
+        assert r.low == r.middle == r.high
+    else:
+        assert r.low < r.middle < r.high
+
+
+@pytest.mark.parametrize(("policy", "direction"), [("W-2", "up"), ("W-4", "down")])
+def test_releases_and_prices_give_greenness_a_direction_only(policy, direction):
+    r = last(policy=policy)["greenness"]
+    assert (r.status, r.direction, r.middle) == ("direction only", direction, None)
+
+
+def test_rain_basins_are_the_only_difference_in_greenness_between_p2_and_p3():
+    # 380 acres of basin x 0.75 x 0.447 over 58,841
+    gain = last("P-3")["greenness"].middle - last("P-2")["greenness"].middle
+    assert gain == pytest.approx(0.22, abs=0.01)
+
+
+def test_industry_on_old_farms_and_golf_paves_them():
+    # 13,370 acres at 85.2 percent paved: 51.8 percent fewer species there, over 279,790 acres
+    assert last(economy="E-4")["wildlife"].middle == pytest.approx(-2.5, abs=0.05)

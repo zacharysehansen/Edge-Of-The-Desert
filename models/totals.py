@@ -110,6 +110,7 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict]:
         homes_acres = p.homes_acres * by_2100
         business_acres = p.business_acres * arrived
         farm_acres_built = p.farm_acres_built * arrived
+        golf_acres_built = p.golf_acres_built * arrived
         city_pumping = min(supply["groundwater"], p.city_wells_limit)
         ground += ((before_sale - a["river_right"]) * a["pima_mine_road_share"] + golf
                    - (city_pumping - a["city_groundwater_today"]))
@@ -120,7 +121,16 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict]:
             winter_rain=winter,
             summer_rain_before=summer_before,
             homes_added=homes_acres > 0,
-            paved=((homes_acres, p.new_home_paving), (business_acres + farm_acres_built, a["paving_business"])),
+            paved=((homes_acres, p.new_home_paving),
+                   (business_acres + farm_acres_built + golf_acres_built, a["paving_business"])),
+            built_on_desert=((homes_acres, p.new_home_greenness),
+                             (business_acres, a["green_building_business"])),
+            farm_acres=(farm_acres, farm_acres_built),
+            golf_acres=(p.golf_acres_retired * arrived, golf_acres_built),
+            basin_acres=p.basin_acres * by_2100,
+            release_added=p.downtown_release_added,
+            price_cut=p.price_cut * arrived,
+            summer_rain=summer,
             amounts=a,
         )
         years.append({

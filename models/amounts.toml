@@ -380,3 +380,130 @@ value = 0.15
 unit = "share of the city's river water"
 source = "Put underground at Pima Mine Road in 2024: 22,001 acre feet (CAP) of 144,191. That it shrinks in step with the river water is our assumption"
 kind = "assumed"
+
+# Greenness, May to October satellite score (NDVI)
+
+[new_land_in_town]
+value = 32461
+unit = "acres"
+source = "Buildable desert inside the town area: scrub in 2024, slope under 15 percent, not public land or a reservation. Together with the desert within 1 km it makes 78,658 acres, more than any combination needs"
+kind = "measured"
+
+[green_town]
+value = 0.199
+unit = "greenness score"
+source = "Landsat, 2020 to 2024, Tucson urban area"
+kind = "measured"
+
+[green_desert]
+value = 0.215
+unit = "greenness score"
+source = "Landsat, 2020 to 2024, buildable desert within 1 km of town"
+kind = "measured"
+
+[green_farm]
+value = 0.45
+unit = "greenness score"
+source = "Landsat, 2020 to 2024, working farms"
+kind = "measured"
+
+[green_golf]
+value = 0.46
+unit = "greenness score"
+source = "Landsat, 2020 to 2024, golf courses"
+kind = "measured"
+
+[green_old_farm]
+value = 0.21
+unit = "greenness score"
+source = "Landsat, 2020 to 2024, farms from 1990 that are scrub now. Also used for closed golf courses (assumption)"
+kind = "measured"
+
+[golf_acres]
+value = 3370
+unit = "acres"
+source = "22 courses at 153 acres, the average of 30 courses in town on OpenStreetMap. The 22 is from an undated Tucson Weekly article"
+kind = "assumed"
+
+[green_building_spread_out]
+value = -0.132
+low = -0.178
+high = -0.099
+high_eases = true
+unit = "change against the desert it replaces"
+source = "Built land in 152 squares near Tucson, 1986 to 2024, without golf and farms, for the mix of land built from 2001 to 2020"
+kind = "measured"
+
+[green_building_compact]
+value = -0.25
+low = -0.368
+high = -0.16
+high_eases = true
+unit = "change against the desert it replaces"
+source = "As for spread out, for the mix in blocks with 6 to 10 homes an acre"
+kind = "measured"
+
+[green_building_business]
+value = -0.15
+low = -1.0
+high = 0.63
+high_eases = true
+unit = "change against the desert it replaces"
+source = "As for spread out, commercial land. Only 1,751 acres, so the range is very wide"
+kind = "measured"
+
+[green_rain_town_summer]
+value = 0.108
+low = 0.063
+high = 0.151
+unit = "percent change for each 1 percent change in summer rain"
+source = "Landsat and PRISM, Tucson, 1986 to 2024"
+kind = "measured"
+
+[green_rain_town_winter]
+value = 0.084
+low = 0.066
+high = 0.111
+unit = "percent change for each 1 percent change in winter rain"
+source = "Landsat and PRISM, Tucson, 1986 to 2024"
+kind = "measured"
+
+[green_rain_desert_summer]
+value = 0.175
+low = 0.103
+high = 0.243
+unit = "percent change for each 1 percent change in summer rain"
+source = "Landsat and PRISM, desert near Tucson, 1986 to 2024"
+kind = "measured"
+
+[green_rain_desert_winter]
+value = 0.117
+low = 0.093
+high = 0.152
+unit = "percent change for each 1 percent change in winter rain"
+source = "Landsat and PRISM, desert near Tucson, 1986 to 2024"
+kind = "measured"
+
+[basin_plants]
+value = 0.75
+low = 0.46
+high = 1.07
+high_eases = true
+unit = "acres of plants for each acre of basin"
+source = "450 Tucson basins against matched spots, 2007 to 2023"
+kind = "measured"
+
+[green_full_cover]
+value = 0.447
+low = 0.395
+high = 0.494
+high_eases = true
+unit = "greenness score gained by going from bare to full plant cover"
+source = "400 random spots in town, 2023 air photos against Landsat"
+kind = "measured"
+
+[basins_business]
+value = 0.0146
+unit = "acres of basin per acre of new business land"
+source = "As in compact neighborhoods, 0.76 acres of basin for 52 acres. Streets on business land have not been measured"
+kind = "assumed"
