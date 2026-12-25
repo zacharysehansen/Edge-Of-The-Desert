@@ -56,10 +56,27 @@ def test_june_miles_only_say_up_or_down():
     assert "failed" in r.reason
 
 
-def test_storm_water_is_not_in_the_number_and_the_row_says_so():
-    dry = last(climate="dry")["river_water"]
-    assert dry.middle == 0
-    assert "storm water" in dry.reason.lower()
+@pytest.mark.parametrize("climate, expected", [
+    # 11,878 acre feet x (1 - 0.31)^2.8 and 5,755 x (1 - 0.13)^2.96, less today's 17,633
+    ("dry", 11_878 * (0.69 ** 2.8 - 1) + 5_755 * (0.87 ** 2.96 - 1)),
+    ("middle", 11_878 * (0.93 ** 2.8 - 1) + 5_755 * (0.89 ** 2.96 - 1)),
+    ("wetter", 11_878 * (1.14 ** 2.8 - 1) + 5_755 * (1.18 ** 2.96 - 1)),
+])
+def test_storm_water_follows_the_rain(climate, expected):
+    r = last(climate=climate)["river_water"]
+    assert r.middle == pytest.approx(expected, rel=1e-6)
+    assert r.low < r.middle < r.high
+    assert (r.status, r.direction) == ("number", "up" if expected > 0 else "down")
+
+
+def test_storm_water_adds_to_wastewater():
+    both, people, rain = (last(p, climate=c)["river_water"].middle for p, c in
+                          (("P-1", "dry"), ("P-1", "today"), ("P-5", "dry")))
+    assert both == pytest.approx(people + rain)
+
+
+def test_june_miles_follow_wastewater_and_not_storms():
+    assert last(climate="dry")["river_june_miles"].direction == "no change"
 
 
 # Wildfire (ticket 07)

@@ -19,7 +19,7 @@ from models.rules import passed
 
 RESULTS = {
     "groundwater": "Water table near the wells where the city pumps groundwater, feet",
-    "river_water": "Treated wastewater in the Santa Cruz River, change in acre feet a year",
+    "river_water": "Treated wastewater and storm water in the Santa Cruz River and its washes, change in acre feet a year",
     "river_june_miles": "Miles of the Santa Cruz River flowing in June",
     "greenness": "Summer greenness from satellites (NDVI) over one fixed area, percent change",
     "wildlife": "Desert bird species at a typical spot, percent change",
@@ -28,18 +28,17 @@ RESULTS = {
 FIRE_RULE_FILE = Path(__file__).with_name("wildfire_rule.json")
 # The amounts with a range that each result depends on
 UNCERTAIN_RIVER = ("people_ordinary_growth", "price_cut_in_home_use", "wastewater_share")
+UNCERTAIN_STORM = ("storm_rain_summer", "storm_rain_winter")
 UNCERTAIN_BIRDS = ("people_ordinary_growth", "birds_lost_to_paving")
 UNCERTAIN_GREEN = (
     "people_ordinary_growth", "green_building_spread_out", "green_building_compact", "green_building_business",
     "green_rain_town_summer", "green_rain_town_winter", "green_rain_desert_summer", "green_rain_desert_winter",
     "basin_plants", "green_full_cover")
-UNCERTAIN = tuple(dict.fromkeys(UNCERTAIN_RIVER + UNCERTAIN_BIRDS + UNCERTAIN_GREEN))
+UNCERTAIN = tuple(dict.fromkeys(UNCERTAIN_RIVER + UNCERTAIN_STORM + UNCERTAIN_BIRDS + UNCERTAIN_GREEN))
 STATUSES = ("number", "direction only")
 DIRECTIONS = ("up", "down", "no change", "unclear")
 
-STORM_WATER = ("Treated wastewater only. Storm water would go {} with the rain, but both rules for how much "
-               "failed their tests, so it is not in the number.")
-NO_STORM_CHANGE = "Treated wastewater only. Storm water stays at its measured average."
+RIVER = "From treated wastewater, and from storm water that follows the rain of each season."
 GROUNDWATER = ("From pumping at the city's own wells, golf courses that stop pumping, and river water put underground at "
                "Pima Mine Road, added up since 2026. Avra Valley and farms are not counted. The state's model showed "
                "a 20.7 foot rise where 28.6 was measured, so there is no number.")
@@ -105,9 +104,8 @@ def summarize(cases: Sequence[Case], moved: Moved) -> dict[str, Result]:
     low and its high value, which gives the ranges.
     """
     middle = cases[1]
-    river = _spread(_wastewater, middle, moved, UNCERTAIN_RIVER)
-    rain = middle.summer_rain_before + middle.winter_rain
-    storm = NO_STORM_CHANGE if not rain else STORM_WATER.format("up" if rain > 0 else "down")
+    river = _spread(lambda c: _wastewater(c) + _storm_water(c), middle, moved, UNCERTAIN_RIVER + UNCERTAIN_STORM)
+    river_rules = ["wastewater"] + (["storm_water"] if middle.summer_rain or middle.winter_rain else [])
     fires = _fires(middle.winter_rain, middle.summer_rain_before)
     if middle.homes_added and fires.middle == 0:
         wildfire = Result("unclear", "direction only", FIRE_HOMES_ONLY)
@@ -116,8 +114,8 @@ def summarize(cases: Sequence[Case], moved: Moved) -> dict[str, Result]:
     water_table = _ends([_groundwater(c) for c in cases])
     return {
         "groundwater": Result(_direction(water_table), "direction only", GROUNDWATER),
-        "river_water": _result(["wastewater"], river, storm),
-        "river_june_miles": _june(river, middle.release_added),
+        "river_water": _result(river_rules, river, RIVER),
+        "river_june_miles": _june(_spread(_wastewater, middle, moved, UNCERTAIN_RIVER), middle.release_added),
         "greenness": _green_result(middle, moved),
         "wildlife": _result(["birds_paving"], _spread(_birds, middle, moved, UNCERTAIN_BIRDS), BIRDS),
         "wildfire": wildfire,
@@ -177,6 +175,13 @@ def _wastewater(c: Case) -> float:
     """Acre feet a year. Releases downtown are not here: they move water along the river and add none."""
     share = c.amounts["wastewater_share"] * c.amounts["wastewater_to_river"]
     return c.home_water_added * share - c.recycled_water_taken
+
+
+def _storm_water(c: Case) -> float:
+    """Acre feet a year. Flow changes by a power of the season's rain."""
+    a = c.amounts
+    return sum(a[f"storm_water_{season}"] * ((1 + rain / 100) ** a[f"storm_rain_{season}"] - 1)
+               for season, rain in (("summer", c.summer_rain), ("winter", c.winter_rain)))
 
 
 def _new_land_outside_town(a: Mapping[str, float]) -> float:

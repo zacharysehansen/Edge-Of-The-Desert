@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import json
 import math
 import tomllib
 from dataclasses import dataclass, fields
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 AMOUNTS_FILE = Path(__file__).with_name("amounts.toml")
+RAIN_PATH_FILE = Path(__file__).with_name("rain_path.json")
 KINDS = ("measured", "assumed")
 
 POPULATION = {
@@ -113,6 +116,17 @@ def load_amounts(path: Path = AMOUNTS_FILE) -> dict[str, Amount]:
     return amounts
 
 
+@lru_cache
+def load_rain_path(path: Path = RAIN_PATH_FILE) -> dict[str, dict[str, tuple[float, ...]]]:
+    """Rain by year in each climate, 2026 on, as percent change. Written by rule_tests/rain_path.py."""
+    paths = {climate: {season: tuple(v) for season, v in seasons.items()}
+             for climate, seasons in json.loads(path.read_text())["path"].items()}
+    values = [v for seasons in paths.values() for v in seasons.values()]
+    if set(paths) != set(CLIMATE) - {"today"} or any(len(v) != 61 or not all(map(math.isfinite, v)) for v in values):
+        raise AmountError(f"{path} is incomplete or damaged")
+    return paths
+
+
 @dataclass(frozen=True)
 class Plan:
     """What a combination adds up to: only amounts, so no rule can see its name."""
@@ -147,6 +161,8 @@ class Plan:
     summer_rain: float = 0
     winter_rain: float = 0
     drought: bool = False
+    summer_path: tuple[float, ...] = ()  # percent change by year from the climate models
+    winter_path: tuple[float, ...] = ()
 
 
 def plan(c: Combination, a: dict[str, float]) -> Plan:
@@ -175,11 +191,15 @@ def plan(c: Combination, a: dict[str, float]) -> Plan:
                "golf_groundwater_retired": a["golf_groundwater_retired"],
                "golf_acres_retired": a["golf_acres"]}
 
+    paths = load_rain_path()
+
     def climate(name: str, drought: bool = False) -> dict[str, Any]:
         return {"river_cuts_begin_2027": True,
                 "river_from_2029": a[f"river_{name}"],
                 "summer_rain": a[f"summer_rain_{name}"],
                 "winter_rain": a[f"winter_rain_{name}"],
+                "summer_path": paths[name]["summer"],
+                "winter_path": paths[name]["winter"],
                 "drought": drought}
 
     population = {

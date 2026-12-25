@@ -16,6 +16,14 @@ found = "11 of 80 checks at Tucson gages passed"
 date = "2026-12-24"
 outcome = "failed"
 
+["Storm water from the season's rain, one power for all gages (retry)"]
+rule = "storm_water"
+result = "river_water"
+pass_mark = "Error smaller than each gage's own average, 95 percent range above zero"
+found = "10 gages, built on seasons to 2004, checked on 2005 to 2024. With rain over the recharge area, winter error 68 percent smaller (48 to 82) and summer 32 percent smaller (16 to 50). With town rain, winter passed too and summer did not: 27 percent smaller (4 larger to 45 smaller)"
+date = "2026-12-24"
+outcome = "passed"
+
 ["June miles from June flow and one rate of soaking in"]
 rule = "june_miles"
 result = "river_june_miles"

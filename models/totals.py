@@ -191,12 +191,25 @@ def _river(year: int, p: Plan, a: dict[str, float]) -> tuple[float, float]:
 
 
 def _rain(year: int, p: Plan, a: dict[str, float]) -> tuple[float, float]:
-    """Percent change in summer and winter rain: even at first, then steady."""
-    change = min(1.0, (year - FIRST_YEAR) / (a["rain_change_done"] - FIRST_YEAR))
-    summer, winter = p.summer_rain * change, p.winter_rain * change
+    """Percent change in summer and winter rain: the climate models' path to the climate's own amount, then steady."""
+    summer = _on_path(year, p.summer_path, p.summer_rain, a["rain_change_done"])
+    winter = _on_path(year, p.winter_path, p.winter_rain, a["rain_change_done"])
     if p.drought and a["drought_first_year"] <= year <= a["drought_last_year"]:
         summer, winter = min(summer, a["summer_rain_drought"]), min(winter, a["winter_rain_drought"])
     return summer, winter
+
+
+def _on_path(year: int, path: tuple[float, ...], end: float, done: float) -> float:
+    """The models' path, shifted evenly so that it starts at no change today and ends at the climate's amount."""
+    if not path:
+        return 0.0
+    share = min(1.0, (year - FIRST_YEAR) / (done - FIRST_YEAR))
+    if share == 1:
+        return end
+    place = share * (len(path) - 2)  # the last entry but one is 2085
+    i = int(place)
+    value = path[i] + (path[i + 1] - path[i]) * (place - i)
+    return value - path[0] * (1 - share) + (end - path[-2]) * share
 
 
 def share_out(needed: float, river: float, stored: float, usual_groundwater: float,

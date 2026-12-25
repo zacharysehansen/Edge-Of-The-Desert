@@ -44,26 +44,29 @@ def test_river_water_follows_the_agreed_table(climate, y2027, y2028, y2029):
 @pytest.mark.parametrize(("climate", "summer", "winter"), [
     ("today", 0, 0), ("wetter", 14, 18), ("middle", -7, -11), ("dry", -31, -13),
 ])
-def test_rain_changes_evenly_to_2085_then_holds(climate, summer, winter):
+def test_rain_starts_at_today_and_holds_from_2085(climate, summer, winter):
     town = one(climate=climate)
     assert (town[2026].rain_summer, town[2026].rain_winter) == (0, 0)
     for year in range(2085, 2101):
         assert town[year].rain_summer == pytest.approx(summer)
         assert town[year].rain_winter == pytest.approx(winter)
-    step = town[2060].rain_summer - town[2059].rain_summer
-    assert step == pytest.approx(summer / 59)
+
+
+def test_rain_follows_the_climate_models_on_the_way():
+    # The middle five models have wetter summers until past 2056: +6.87 percent then, +2.15 in 2026.
+    # Shifted to start at zero and end at -7: about 6.87 - 2.15 x 29/59 = 5.8
+    middle = one(climate="middle")
+    assert middle[2056].rain_summer == pytest.approx(5.8, abs=0.5)
+    assert middle[2056].rain_winter < -10
 
 
 def test_drought_uses_the_drier_number_in_each_season():
     dry = one(climate="dry")
-    assert dry[2045].rain_summer == pytest.approx(-10, abs=0.2)
-    assert dry[2045].rain_winter == -32
     for year in range(2041, 2051):
-        assert dry[year].rain_summer <= -31 * (year - 2026) / 59 + 1e-9
-        assert dry[year].rain_summer <= -5
+        assert dry[year].rain_summer < -5
         assert dry[year].rain_winter == -32
     assert dry[2040].rain_winter > -5
-    assert dry[2051].rain_winter > -6
+    assert dry[2051].rain_winter > -8
 
 
 def test_storage_fills_to_its_limit_and_no_further():

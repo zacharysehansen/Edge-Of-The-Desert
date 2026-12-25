@@ -319,7 +319,7 @@ kind = "measured"
 [rain_change_done]
 value = 2085
 unit = "year"
-source = "Middle of 2071 to 2100, the years the climate models were averaged over. Even change until then is our assumption"
+source = "Middle of 2071 to 2100, the years the climate models were averaged over. The path until then is the models' own (rule_tests/rain_path.py)"
 kind = "assumed"
 
 [drought_first_year]
@@ -341,6 +341,34 @@ high = 0.66
 high_eases = true
 unit = "share of home use that reaches the two treatment plants"
 source = "ADWR home use and Pima County plant flows, fitted on 2003 to 2013. The range is the largest yearly error from 2014 to 2024, 8 percent"
+kind = "measured"
+
+[storm_water_summer]
+value = 11878
+unit = "acre feet from June to September"
+source = "USGS gages, average of 1997 to 2025: Santa Cruz River at Tucson, Rillito Creek at La Cholla and Canada del Oro below Ina Road"
+kind = "measured"
+
+[storm_water_winter]
+value = 5755
+unit = "acre feet from October to May"
+source = "USGS gages, as for summer"
+kind = "measured"
+
+[storm_rain_summer]
+value = 2.8
+low = 2.2
+high = 3.3
+unit = "power: percent change in storm water for each 1 percent change in summer rain"
+source = "10 USGS gages, built on seasons to 2004 and checked on 2005 to 2024, with rain over the recharge area (rule_tests/storm_water.py)"
+kind = "measured"
+
+[storm_rain_winter]
+value = 2.96
+low = 2.5
+high = 3.3
+unit = "power: percent change in storm water for each 1 percent change in winter rain"
+source = "As for summer"
 kind = "measured"
 
 [wastewater_to_river]
