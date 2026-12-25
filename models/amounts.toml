@@ -666,3 +666,9 @@ high = 0.064
 unit = "share of desert bird species for each 0.1 more greenness"
 source = "The same rule and lists as birds_lost_to_paving, which used paving and greenness together"
 kind = "measured"
+
+[green_release_strip]
+value = 0.214
+unit = "greenness score"
+source = "Landsat 8 and 9, summers 2020 to 2024, nine 250 meter pieces of the Santa Cruz downtown, within 45 m of the channel"
+kind = "measured"

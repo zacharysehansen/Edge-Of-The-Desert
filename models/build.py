@@ -20,6 +20,7 @@ from pathlib import Path
 from models import totals
 from models.choices import CLIMATE, ECONOMY, KINDS, POLICY, POPULATION, Combination, load_amounts
 from models.extra import EXTRA_RUNS
+from models.local import LOCAL_RESULTS, PLACES
 from models.results import DIRECTIONS, RESULTS, STATUSES
 from models.rules import OUTCOMES, load_tests
 from models.totals import WATER, YEARS
@@ -94,7 +95,11 @@ def _write(con: sqlite3.Connection, extra: str, c: Combination, years: Iterable[
     water = [(*first, y.year, *(v for name in WATER for v in y.water[name])) for y in years]
     results = [(*first, y.year, name, r.low, r.middle, r.high, r.direction, int(r.sure), r.status, r.reason)
                for y in years for name, r in y.results.items()]
-    for name, rows in (("water", water), ("results", results)):
+    # The local results are kept for the 864 only
+    local = [] if extra else [(c.id, y.year, q.place, q.name, q.acres, q.result.low, q.result.middle, q.result.high,
+                               q.result.direction, int(q.result.sure), q.result.status, q.result.reason)
+                              for y in years for q in y.local]
+    for name, rows in (("water", water), ("results", results), ("local_results", local)):
         if rows:
             con.executemany(f"INSERT INTO {table}{name} VALUES ({', '.join('?' * len(rows[0]))})", rows)
 
@@ -118,10 +123,23 @@ def _check(con: sqlite3.Connection, combinations: list[Combination]) -> None:
             raise BuildError(f"{name}: water rows are missing for {missing}")
         if results[table, name] != want:
             raise BuildError(f"{name}: {results[table, name]} results, expected {want}")
+    short = con.execute("SELECT combination, place, result, count(*) FROM local_results GROUP BY 1, 2, 3 "
+                        "HAVING count(*) <> ?", (len(YEARS),)).fetchone()
+    if short:
+        raise BuildError(f"local results are missing years: {short}")
 
 
 def _known(column: str, choices: Iterable[str]) -> str:
     return f"{column} TEXT NOT NULL CHECK ({column} IN ({', '.join(repr(c) for c in choices)}))"
+
+
+_VALUES = f"""low REAL NOT NULL, middle REAL NOT NULL, high REAL NOT NULL,
+        {_known('direction', DIRECTIONS)},
+        sure INTEGER NOT NULL CHECK (sure IN (0, 1)),
+        {_known('status', STATUSES)},
+        reason TEXT NOT NULL CHECK (reason <> ''),
+        CHECK (low <= middle AND middle <= high),
+        CHECK (direction = CASE WHEN middle > 0 THEN 'up' WHEN middle < 0 THEN 'down' ELSE 'no change' END)"""
 
 
 def _yearly_tables(prefix: str) -> str:
@@ -143,13 +161,7 @@ def _yearly_tables(prefix: str) -> str:
     CREATE TABLE {prefix}results (
         {first}
         {_known('result', RESULTS)},
-        low REAL NOT NULL, middle REAL NOT NULL, high REAL NOT NULL,
-        {_known('direction', DIRECTIONS)},
-        sure INTEGER NOT NULL CHECK (sure IN (0, 1)),
-        {_known('status', STATUSES)},
-        reason TEXT NOT NULL CHECK (reason <> ''),
-        CHECK (low <= middle AND middle <= high),
-        CHECK (direction = CASE WHEN middle > 0 THEN 'up' WHEN middle < 0 THEN 'down' ELSE 'no change' END),
+        {_VALUES},
         PRIMARY KEY ({key}, result)
     ) STRICT, WITHOUT ROWID;"""
 
@@ -169,6 +181,15 @@ def _schema() -> str:
     ) STRICT;
     {_yearly_tables("")}
     {_yearly_tables("extra_")}
+    CREATE TABLE local_results (
+        combination TEXT NOT NULL REFERENCES combinations,
+        year INTEGER NOT NULL CHECK (year BETWEEN {YEARS[0]} AND {YEARS[-1]}),
+        {_known('place', PLACES)},
+        {_known('result', LOCAL_RESULTS)},
+        acres REAL NOT NULL CHECK (acres > 0),
+        {_VALUES},
+        PRIMARY KEY (combination, year, place, result)
+    ) STRICT, WITHOUT ROWID;
     CREATE TABLE tests (
         name TEXT PRIMARY KEY, rule TEXT NOT NULL, result TEXT NOT NULL, pass_mark TEXT NOT NULL,
         found TEXT NOT NULL, date TEXT NOT NULL,
@@ -238,6 +259,13 @@ def _about() -> dict[str, str]:
         "about.fact": "The fact, or the table or column described.",
         "about.detail": "What it is.",
     }
+    about["local_results"] = ("The change over only the place that a choice changes, not the whole town. A place has rows "
+                              "only in the combinations that have it. Not for the extra runs.")
+    about["local_results.place"] = "Where. " + " ".join(f"{n}: {m}." for n, m in PLACES.items())
+    about["local_results.result"] = "Which result. " + " ".join(f"{n}: {m}." for n, m in LOCAL_RESULTS.items())
+    about["local_results.acres"] = "Size of the place that year, in the middle case."
+    for column in ("combination", "year", "low", "middle", "high", "direction", "sure", "status", "reason"):
+        about[f"local_results.{column}"] = about[f"results.{column}"]
     for choice in ("population", "economy", "policy", "climate"):
         about[f"combinations.{choice}"] = f"Code of the {choice} choice."
         about[f"combinations.{choice}_name"] = f"Plain name of the {choice} choice."

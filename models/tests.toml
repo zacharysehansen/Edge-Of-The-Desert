@@ -287,3 +287,11 @@ pass_mark = "Each year predicted from the others: error smaller than a steady tr
 found = "From 2008: error 4 percent smaller (22 larger to 22 smaller)"
 date = "2026-12-24"
 outcome = "failed"
+
+["Groundwater, direction only, on wells near the river never used before"]
+rule = "groundwater_direction"
+result = "groundwater"
+pass_mark = "Direction right in at least 67 percent, rises and falls weighed the same, 95 percent range above 50, and better than the last five years' direction"
+found = "45 percent right (37 to 53) over 214 cases in 64 squares, 1961 to 2021. The last five years' direction did 29 points better (17 to 40)"
+date = "2026-12-24"
+outcome = "failed"

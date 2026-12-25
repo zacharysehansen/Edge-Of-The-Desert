@@ -240,7 +240,8 @@ def test_water_far_from_the_city_wells_hardly_counts():
 ])
 def test_greenness_worked_out_by_hand(choices, percent):
     r = last(*choices)["greenness"]
-    assert r.status == "tested"
+    # No farm or golf course was followed as it closed
+    assert r.status == ("estimate" if "E-5" in choices else "tested")
     assert r.middle == pytest.approx(percent, abs=0.05)
     if "E-5" in choices:  # no range was found for the greenness of farms and golf
         assert r.low == r.middle == r.high
@@ -281,16 +282,19 @@ def test_releases_downtown_wet_more_of_the_river_in_june():
     assert last(policy="W-2")["river_june_miles"].direction == "up"
 
 
-@pytest.mark.parametrize(("rule", "choices"), [
-    ("greenness_building", ("P-1", "none", "none", "today")),
-    ("basins", ("P-5", "none", "W-5", "today")),
-    ("greenness_rain_town", ("P-5", "none", "none", "dry")),
+HOMES, BASINS = ("P-1", "none", "none", "today"), ("P-5", "none", "W-5", "today")
+
+
+@pytest.mark.parametrize(("rule", "choices", "other"), [
+    ("greenness_building", HOMES, BASINS),
+    ("basins", BASINS, HOMES),
+    ("greenness_rain_town", ("P-5", "none", "none", "dry"), HOMES),
 ])
-def test_each_rule_needs_its_own_pass(monkeypatch, rule, choices):
+def test_each_rule_needs_its_own_pass(monkeypatch, rule, choices, other):
     monkeypatch.setattr("models.results.passed", lambda name: name != rule)
     r = last(*choices)["greenness"]
     assert r.status == "estimate"
-    assert last("P-5", "E-5")["greenness"].status == "tested"
+    assert last(*other)["greenness"].status == "tested"
 
 
 def test_a_damaged_fire_rule_is_refused(tmp_path):

@@ -56,7 +56,8 @@ RIVER_BUSINESS = ESTIMATE.format("water used by new businesses is taken to reach
 GROUNDWATER = ("From pumping at the city's own wells, golf courses that stop pumping, river water put underground at Pima "
                "Mine Road, water released downtown and recharge from rain. Avra Valley is not in it."
                + ESTIMATE.format("the rule gave the right direction in only some of the years held back, and it misses "
-                                 "most of the rise measured in a strip along the river southwest of downtown."))
+                                 "most of the rise measured in a strip along the river southwest of downtown. On other "
+                                 "wells near the river its direction was right no more often than a guess."))
 JUNE = ("From the wastewater in the river and water released downtown."
         + ESTIMATE.format("the riverbed soaked up anywhere from 23 to 52 cubic feet per second, with no pattern that held."))
 FIRE = "From the rain of the winter and the summer before, and land that can no longer burn or now can."
@@ -67,6 +68,8 @@ GREEN_ESTIMATE = ESTIMATE.format("the effect of releases failed its test, and le
 BIRDS = ("Desert species at a typical spot, from paving, greenness and rain. The rule for paving and greenness passed "
          "between places but failed over time. River birds, mammals and reptiles are not in it.")
 BIRDS_GREEN = ESTIMATE.format("it uses the greenness result, which is an estimate here.")
+FARMS = ESTIMATE.format("land that changed is compared with other land seen today. No farm or golf course was followed as "
+                        "it closed.")
 BIRDS_RAIN = ESTIMATE.format("rain did not predict the species counted in years held back.")
 
 
@@ -144,10 +147,11 @@ def summarize(cases: Sequence[Case], moved: Moved) -> dict[str, Result]:
 
     def result(rule: Callable[[Case], float], names: Sequence[str], rules: Sequence[str], reason: str,
                untested: str = "") -> Result:
-        return _result(rules, _spread(rule, middle, moved, names), reason, untested)
+        return make_result(rules, spread(rule, middle, moved, names), reason, untested)
 
     rain = bool(middle.summer_rain or middle.winter_rain)
-    fires = _spread(_fire_land, middle, moved, UNCERTAIN_FIRE)
+    retired = middle.farm_acres[0] > 0
+    fires = spread(_fire_land, middle, moved, UNCERTAIN_FIRE)
     results = {
         "groundwater": result(lambda c: c.level, UNCERTAIN_GROUND, [], GROUNDWATER, " "),
         "river_water": result(lambda c: _wastewater(c) + _storm_water(c), UNCERTAIN_RIVER + UNCERTAIN_STORM,
@@ -155,16 +159,18 @@ def summarize(cases: Sequence[Case], moved: Moved) -> dict[str, Result]:
                               RIVER_BUSINESS if middle.business_water_added else ""),
         "river_june_miles": result(_june_miles, UNCERTAIN_RIVER + UNCERTAIN_JUNE, [], JUNE, " "),
         "greenness": result(_greenness, UNCERTAIN_GREEN, _green_rules(middle), GREEN,
-                            GREEN_ESTIMATE if middle.release_added or middle.price_cut else ""),
+                            (GREEN_ESTIMATE if middle.release_added or middle.price_cut else "") + FARMS * retired),
         "wildlife": result(_birds, UNCERTAIN_BIRDS, ["birds_paving"], BIRDS,
-                           BIRDS_RAIN if rain else BIRDS_GREEN if middle.release_added or middle.price_cut else ""),
-        "wildfire": _result(["fires_rain"], _with_land(_fires(middle.winter_rain, middle.summer_rain_before), fires), FIRE,
-                            FIRE_LAND if fires.middle else ""),
+                           BIRDS_RAIN if rain
+                           else BIRDS_GREEN if middle.release_added or middle.price_cut or retired else ""),
+        "wildfire": make_result(["fires_rain"],
+                                _with_land(_fires(middle.winter_rain, middle.summer_rain_before), fires), FIRE,
+                                FIRE_LAND if fires.middle else ""),
     }
     return {name: _explain_zero(r) for name, r in results.items()}
 
 
-def _result(rules: Sequence[str], r: Range, reason: str, untested: str = "") -> Result:
+def make_result(rules: Sequence[str], r: Range, reason: str, untested: str = "") -> Result:
     """Tested only if every rule behind it passed and nothing untested was added."""
     failed = [rule for rule in rules if not passed(rule)]
     if failed:
@@ -179,7 +185,7 @@ def _explain_zero(r: Result) -> Result:
     return replace(r, status="estimate", reason=NOT_IN_RULE + r.reason)
 
 
-def _spread(rule: Callable[[Case], float], middle: Case, moved: Moved, names: Sequence[str]) -> Range:
+def spread(rule: Callable[[Case], float], middle: Case, moved: Moved, names: Sequence[str]) -> Range:
     """The middle value, and a range from moving each uncertain amount on its own.
 
     The moves are combined as the square root of the sum of squares, which treats the amounts as independent.
@@ -249,12 +255,18 @@ def _green_rules(c: Case) -> list[str]:
     return rules
 
 
+def rain_on_greenness(c: Case) -> tuple[float, float]:
+    """Share of greenness gained from rain, on town land and on desert."""
+    a = c.amounts
+    town, desert = ((a[f"green_rain_{land}_summer"] * c.summer_rain + a[f"green_rain_{land}_winter"] * c.winter_rain) / 100
+                    for land in ("town", "desert"))
+    return town, desert
+
+
 def _greenness(c: Case) -> float:
     """Percent change in the average greenness of the fixed area."""
     a = c.amounts
-    town_rain, desert_rain = (
-        (a[f"green_rain_{land}_summer"] * c.summer_rain + a[f"green_rain_{land}_winter"] * c.winter_rain) / 100
-        for land in ("town", "desert"))
+    town_rain, desert_rain = rain_on_greenness(c)
     desert = a["green_desert"]
     outside = _new_land_outside_town(a)
     today = a["town_acres"] * a["green_town"] + outside * desert + a["farm_acres_retired"] * a["green_farm"]

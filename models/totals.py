@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, fields, replace
 
 from models.choices import Amount, Combination, Plan, load_amounts, plan
+from models.local import LocalResult, summarize_local
 from models.results import CHANGES_YEARS, LEVEL_ONLY, UNCERTAIN, Case, NearWells, Range, Result, summarize
 
 FIRST_YEAR, LAST_YEAR = 2026, 2100
@@ -55,6 +56,7 @@ class Year:
     rain_winter: float
     water: Mapping[str, Range]
     results: dict[str, Result]
+    local: list[LocalResult]  # only the places this combination changes
 
 
 def run(combination: Combination, amounts: Mapping[str, Amount] | None = None) -> list[Year]:
@@ -68,9 +70,10 @@ def run(combination: Combination, amounts: Mapping[str, Amount] | None = None) -
         for name in WATER:
             values = [case[name] for case in three]
             water[name] = Range(min(values), values[1], max(values))
-        land = {f.name: three[1][f.name] for f in fields(Year) if f.name not in ("year", "water", "results")}
-        results = summarize([case["case"] for case in three], {n: (low[i], high[i]) for n, (low, high) in moved.items()})
-        years.append(Year(year=year, water=water, results=results, **land))
+        land = {f.name: three[1][f.name] for f in fields(Year) if f.name not in ("year", "water", "results", "local")}
+        moves = {n: (low[i], high[i]) for n, (low, high) in moved.items()}
+        years.append(Year(year=year, water=water, results=summarize([case["case"] for case in three], moves),
+                          local=summarize_local(three[1]["case"], moves), **land))
     return years
 
 
