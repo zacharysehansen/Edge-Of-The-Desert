@@ -9,9 +9,9 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, fields
-from typing import NamedTuple
 
 from models.choices import Amount, Combination, Plan, load_amounts, plan
+from models.results import Case, Range, Result, summarize
 
 FIRST_YEAR, LAST_YEAR = 2026, 2100
 YEARS = range(FIRST_YEAR, LAST_YEAR + 1)
@@ -40,12 +40,6 @@ class WaterBalanceError(RuntimeError):
     """A year's water did not add up."""
 
 
-class Range(NamedTuple):
-    low: float
-    middle: float
-    high: float
-
-
 @dataclass(frozen=True)
 class Year:
     year: int
@@ -58,6 +52,7 @@ class Year:
     rain_summer: float  # percent change from today
     rain_winter: float
     water: Mapping[str, Range]
+    results: dict[str, Result]
 
 
 def run(combination: Combination, amounts: Mapping[str, Amount] | None = None) -> list[Year]:
@@ -70,8 +65,9 @@ def run(combination: Combination, amounts: Mapping[str, Amount] | None = None) -
         for name in WATER:
             values = [case[name] for case in three]
             water[name] = Range(min(values), values[1], max(values))
-        land = {f.name: three[1][f.name] for f in fields(Year) if f.name not in ("year", "water")}
-        years.append(Year(year=year, water=water, **land))
+        land = {f.name: three[1][f.name] for f in fields(Year) if f.name not in ("year", "water", "results")}
+        results = summarize([case["case"] for case in three])
+        years.append(Year(year=year, water=water, results=results, **land))
     return years
 
 
@@ -83,10 +79,11 @@ def _at(amounts: Mapping[str, Amount], case: str) -> dict[str, float]:
             for a in amounts.values()}
 
 
-def _run_case(combination: Combination, a: dict[str, float]) -> list[dict[str, float]]:
+def _run_case(combination: Combination, a: dict[str, float]) -> list[dict]:
     p = plan(combination, a)
     stored = a["stored_today"]
-    years = []
+    years: list[dict] = []
+    summer = 0.0
     for year in YEARS:
         by_2100 = (year - FIRST_YEAR + 1) / len(YEARS)
         arrived = min(1.0, (year - FIRST_YEAR + 1) / a["years_to_arrive"])
@@ -108,13 +105,27 @@ def _run_case(combination: Combination, a: dict[str, float]) -> list[dict[str, f
         golf = p.golf_groundwater_retired * arrived
         # Farms lose the same share of river water as the city and pump no more for it.
         river_lost = farm_water * a["farm_share_colorado_river"] * (1 - before_sale / a["river_right"])
+        summer_before = summer
         summer, winter = _rain(year, p, a)
+        homes_acres = p.homes_acres * by_2100
+        business_acres = p.business_acres * arrived
+        farm_acres_built = p.farm_acres_built * arrived
+        case = Case(
+            home_water_added=(home_use - a["people_today"] * a["home_use"]) * ACRE_FEET_PER_GALLON_A_DAY,
+            recycled_water_taken=p.data_center_recycled * arrived,
+            winter_rain=winter,
+            summer_rain_before=summer_before,
+            homes_added=homes_acres > 0,
+            paved=((homes_acres, p.new_home_paving), (business_acres + farm_acres_built, a["paving_business"])),
+            amounts=a,
+        )
         years.append({
+            "case": case,
             "people": people,
-            "homes_acres": p.homes_acres * by_2100,
-            "business_acres": p.business_acres * arrived,
+            "homes_acres": homes_acres,
+            "business_acres": business_acres,
             "farm_acres_retired": farm_acres,
-            "farm_acres_built": p.farm_acres_built * arrived,
+            "farm_acres_built": farm_acres_built,
             "basin_acres": p.basin_acres * by_2100,
             "rain_summer": summer,
             "rain_winter": winter,

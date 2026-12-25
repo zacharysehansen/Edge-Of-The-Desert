@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 import math
+import tomllib
 from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any
-
-import tomllib
 
 AMOUNTS_FILE = Path(__file__).with_name("amounts.toml")
 KINDS = ("measured", "assumed")
@@ -132,6 +131,7 @@ class Plan:
     price_cut: float = 0
     # From the first year
     new_home_use: float = 0
+    new_home_paving: float = 0  # percent
     downtown_release_added: float = 0
     river_share_first: float = 1
     groundwater_limit: float = 0
@@ -157,6 +157,7 @@ def plan(c: Combination, a: dict[str, float]) -> Plan:
         return {"people_added": a[people],
                 "homes_acres": thousands * a[f"acres_{kind}"],
                 "new_home_use": a[f"new_home_use_{kind}"],
+                "new_home_paving": a[f"paving_{kind}"],
                 "basin_acres": thousands * a["basins_compact"] if basins else 0}
 
     def business(use: str) -> dict[str, float]:

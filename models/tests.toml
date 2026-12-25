@@ -1,0 +1,85 @@
+# Every test of a rule against Tucson records, passed or failed. Failed tests stay here.
+
+["Wastewater from people and home use"]
+result = "river_water"
+pass_mark = "None was written before the test. Compared with a fixed amount of wastewater per person, which was up to 25 percent off"
+found = "Fitted on 2003 to 2013. Within 8 percent in every year from 2014 to 2024, 2.3 percent low on average"
+date = "2026-12-24"
+outcome = "passed"
+
+["Storm water from seasonal rain or days of heavy rain"]
+result = "river_water"
+pass_mark = "In each half of a gage's record: error at least 20 percent smaller than the average, and dry years within 15 points"
+found = "11 of 80 checks at Tucson gages passed"
+date = "2026-12-24"
+outcome = "failed"
+
+["June miles from June flow and one rate of soaking in"]
+result = "river_june_miles"
+pass_mark = "Error smaller than the plain average, 95 percent range above zero"
+found = "Built on 2013 to 2018, checked on 2019 to 2024. Error twice that of the average"
+date = "2026-12-24"
+outcome = "failed"
+
+["June flow at Trico Road from flow at Cortaro Road (retry)"]
+result = "river_june_miles"
+pass_mark = "Error smaller than the 1990 to 2007 average, 95 percent range above zero"
+found = "Built on 1990 to 2007, checked on 2008 to 2025. Error 23 percent larger (124 larger to 46 smaller)"
+date = "2026-12-24"
+outcome = "failed"
+
+["Fires from rain"]
+result = "wildfire"
+pass_mark = "Error smaller than the same number every year, 95 percent range above zero"
+found = "Built on 1992 to 2012, checked on 2013 to 2024. Error 47 percent smaller (11 to 74)"
+date = "2026-12-24"
+outcome = "passed"
+
+["Fires from homes"]
+result = "wildfire"
+pass_mark = "Error smaller than land alone in places not seen, 95 percent range above zero"
+found = "677 squares, 242 fires. Error 1.3 percent larger (0.1 to 2.5)"
+date = "2026-12-24"
+outcome = "failed"
+
+["Mountain and desert fires apart, with spring dryness"]
+result = "wildfire"
+pass_mark = "Both rain rules beat their own average and dryness beats rain, 95 percent ranges above zero"
+found = "Desert passed. Mountains failed. Dryness helped neither"
+date = "2026-12-24"
+outcome = "failed"
+
+["Desert birds from paving, over time"]
+result = "wildlife"
+pass_mark = "Error smaller than nothing changed, 95 percent range above zero"
+found = "Built on 2002 to 2016, checked on 2017 to 2023 at 96 spots. Error 1.8 percent smaller (1.6 larger to 6.4 smaller)"
+date = "2026-12-24"
+outcome = "failed"
+
+["Desert birds from paving, between places (retry)"]
+result = "wildlife"
+pass_mark = "Error smaller than every place the same, 95 percent range above zero"
+found = "3,350 spots in squares not seen. Error 8.4 percent smaller (3.2 to 13.4)"
+date = "2026-12-24"
+outcome = "passed"
+
+["Desert birds from natural desert and washes nearby"]
+result = "wildlife"
+pass_mark = "Error smaller than paving alone, 95 percent range above zero"
+found = "Error 2.3 percent smaller (1.3 larger to 5.8 smaller)"
+date = "2026-12-24"
+outcome = "failed"
+
+["River birds, over time"]
+result = "river birds"
+pass_mark = "Error smaller than nothing changed, 95 percent range above zero"
+found = "29 spots. Error 0.3 percent larger (34.9 larger to 16.1 smaller)"
+date = "2026-12-24"
+outcome = "failed"
+
+["River birds, between places (retry)"]
+result = "river birds"
+pass_mark = "Error smaller than every place the same, 95 percent range above zero"
+found = "626 spots. Error 19.6 percent smaller (11.7 larger to 42.7 smaller)"
+date = "2026-12-24"
+outcome = "failed"

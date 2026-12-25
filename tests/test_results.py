@@ -1,0 +1,150 @@
+"""The results of one combination. Expected values come from DESIGN.md section 7 or are worked out by hand."""
+
+import sqlite3
+
+import pytest
+
+from models.build import BuildError, build
+from models.choices import Combination
+from models.results import RESULTS
+from models.rules import load_tests
+from models.totals import run
+
+TODAY = Combination("P-5", "none", "none", "today")
+
+
+def last(population="P-5", economy="none", policy="none", climate="today"):
+    return run(Combination(population, economy, policy, climate))[-1].results
+
+
+def test_todays_conditions_change_nothing():
+    for year in run(TODAY):
+        for name, r in year.results.items():
+            assert r.direction == "no change", name
+            if r.status == "number":
+                assert (r.low, r.middle, r.high) == (0, 0, 0), name
+
+
+# River (ticket 06)
+
+def test_wastewater_follows_people_and_their_water():
+    # 500,000 people x 73 gallons x 365 / 325,851 = 40,885 acre feet, x 0.61 x 0.62
+    r = last("P-1")["river_water"]
+    assert r.middle == pytest.approx(15_460, rel=0.005)
+    assert r.low < r.middle < r.high
+    assert (r.status, r.direction) == ("number", "up")
+
+
+def test_data_centers_take_recycled_water_that_would_reach_the_river():
+    assert last(economy="E-1")["river_water"].middle == pytest.approx(-1_910)
+
+
+def test_downtown_releases_move_water_along_the_river_but_add_none():
+    assert last(policy="W-2")["river_water"].middle == 0
+
+
+def test_a_higher_price_sends_less_water_to_the_river():
+    r = last(policy="W-4")["river_water"]
+    assert r.high < 0
+    assert r.direction == "down"
+
+
+def test_june_miles_only_say_up_or_down():
+    r = last("P-1")["river_june_miles"]
+    assert (r.status, r.direction) == ("direction only", "up")
+    assert (r.low, r.middle, r.high) == (None, None, None)
+    assert "failed" in r.reason
+
+
+def test_storm_water_is_not_in_the_number_and_the_row_says_so():
+    dry = last(climate="dry")["river_water"]
+    assert dry.middle == 0
+    assert "storm water" in dry.reason.lower()
+
+
+# Wildfire (ticket 07)
+
+# The ends come from random resampling. Over 12 seeds of 1,000 draws they moved by up to 3 points,
+# and the top of the wetter range by 10 (119 to 140).
+@pytest.mark.parametrize(("climate", "low", "middle", "high", "high_moves"), [
+    ("dry", -68, -44, -30, 3), ("middle", -36, -23, -13, 3), ("wetter", 29, 60, 129, 10),
+])
+def test_fires_follow_rain(climate, low, middle, high, high_moves):
+    r = last(climate=climate)["wildfire"]
+    assert r.middle == pytest.approx(middle, abs=1)
+    assert r.low == pytest.approx(low, abs=3)
+    assert r.high == pytest.approx(high, abs=high_moves)
+
+
+def test_homes_alone_give_wildfire_a_direction_and_no_number():
+    r = last("P-1")["wildfire"]
+    assert (r.status, r.direction, r.middle) == ("direction only", "up", None)
+    assert "homes" in r.reason.lower()
+
+
+# Wildlife (ticket 08)
+
+def test_birds_fall_with_paving():
+    # 70,500 acres at 34.5 percent paved: 25.6 percent fewer species there, over 312,251 acres
+    spread = last("P-1")["wildlife"]
+    assert spread.middle == pytest.approx(-5.8, abs=0.1)
+    # 26,000 acres at 60.2 percent paved: 40.2 percent fewer species there
+    assert last("P-2")["wildlife"].middle == pytest.approx(-3.35, abs=0.1)
+    assert spread.low < spread.middle < spread.high < 0
+
+
+def test_open_space_on_old_farms_paves_nothing():
+    assert last(economy="E-5")["wildlife"].middle == 0
+
+
+def test_every_result_is_in_order_and_explained():
+    for c in (("P-1", "E-4", "W-4", "dry"), ("none", "E-1", "W-2", "wetter"), ("P-4", "E-3", "W-5", "middle")):
+        for year in run(Combination(*c)):
+            assert set(year.results) == set(RESULTS)
+            for r in year.results.values():
+                assert r.reason
+                if r.status == "number":
+                    assert r.low <= r.middle <= r.high
+
+
+# The recorded tests and the file
+
+def test_a_number_needs_a_passed_test():
+    passed = {t.result for t in load_tests() if t.outcome == "passed"}
+    for combination in (("P-1", "E-4", "W-4", "dry"), ("P-1", "none", "none", "today")):
+        for name, r in last(*combination).items():
+            assert r.status == "direction only" or name in passed
+
+
+def test_failed_tests_are_recorded_beside_passed_ones(tmp_path):
+    path = build(tmp_path / "eod.sqlite", [TODAY])
+    con = sqlite3.connect(path)
+    got = set(con.execute("SELECT result, outcome FROM tests"))
+    con.close()
+    for result in ("river_water", "wildfire", "wildlife"):
+        assert {(result, "passed"), (result, "failed")} <= got
+    assert ("river_june_miles", "failed") in got
+    assert ("river_june_miles", "passed") not in got
+
+
+def test_the_file_holds_what_the_entry_point_returns(tmp_path):
+    c = Combination("P-1", "none", "none", "dry")
+    path = build(tmp_path / "eod.sqlite", [c])
+    con = sqlite3.connect(path)
+    got = con.execute("SELECT year, result, low, middle, high, direction, status, reason FROM results").fetchall()
+    want = [(y.year, n, r.low, r.middle, r.high, r.direction, r.status, r.reason)
+            for y in run(c) for n, r in y.results.items()]
+    assert sorted(got, key=str) == sorted(want, key=str)
+    con.execute("PRAGMA foreign_keys = ON")
+    with pytest.raises(sqlite3.IntegrityError):
+        con.execute("UPDATE results SET middle = 1, low = 1, high = 1 WHERE status = 'direction only'")
+    con.close()
+
+
+def test_a_missing_result_stops_the_build(tmp_path):
+    def broken(c, a):
+        years = run(c, a)
+        years[5].results.pop("wildlife")
+        return years
+    with pytest.raises(BuildError, match="results"):
+        build(tmp_path / "eod.sqlite", [TODAY], run=broken)

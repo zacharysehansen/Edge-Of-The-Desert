@@ -17,6 +17,8 @@ from pathlib import Path
 
 from models import totals
 from models.choices import CLIMATE, ECONOMY, KINDS, POLICY, POPULATION, Combination, load_amounts
+from models.results import DIRECTIONS, RESULTS, STATUSES
+from models.rules import OUTCOMES, load_tests
 from models.totals import WATER, YEARS
 
 DEFAULT_PATH = Path(__file__).parent.parent / "outputs" / "edge_of_the_desert.sqlite"
@@ -51,13 +53,19 @@ def build(path: Path = DEFAULT_PATH, combinations: Iterable[Combination] | None 
             for c in combinations:
                 con.execute("INSERT INTO combinations VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                             (c.id, c.population, c.economy, c.policy, c.climate, *c.names))
+                years = run(c, amounts)
                 con.executemany(
                     f"INSERT INTO water VALUES (?, ?, {', '.join('?' * 3 * len(WATER))})",
                     [(c.id, y.year, *(v for name in WATER for v in y.water[name]))
-                     for y in run(c, amounts)])
+                     for y in years])
+                con.executemany("INSERT INTO results VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                                [(c.id, y.year, name, r.low, r.middle, r.high, r.direction, r.status, r.reason)
+                                 for y in years for name, r in y.results.items()])
             con.executemany("INSERT INTO amounts VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                             [(a.name, a.value, a.low, a.high, a.unit, a.source, a.kind, a.high_eases)
                              for a in amounts.values()])
+            con.executemany("INSERT INTO tests VALUES (?, ?, ?, ?, ?, ?)",
+                            [(t.name, t.result, t.pass_mark, t.found, t.date, t.outcome) for t in load_tests()])
             con.executemany("INSERT INTO about VALUES (?, ?)", _about().items())
             con.commit()
             _check(con, ids)
@@ -77,6 +85,11 @@ def _check(con: sqlite3.Connection, ids: list[str]) -> None:
         missing = sorted(set(YEARS) - got)
         if missing:
             raise BuildError(f"{i}: water rows are missing for {missing}")
+    want = len(YEARS) * len(RESULTS)
+    counts = dict(con.execute("SELECT combination, count(*) FROM results GROUP BY combination"))
+    for i in ids:
+        if counts.get(i, 0) != want:
+            raise BuildError(f"{i}: {counts.get(i, 0)} results, expected {want}")
 
 
 def _schema() -> str:
@@ -103,6 +116,24 @@ def _schema() -> str:
         {columns},
         {checks},
         PRIMARY KEY (combination, year)
+    ) STRICT;
+    CREATE TABLE results (
+        combination TEXT NOT NULL REFERENCES combinations,
+        year INTEGER NOT NULL CHECK (year BETWEEN {YEARS[0]} AND {YEARS[-1]}),
+        {known('result', RESULTS)},
+        low REAL, middle REAL, high REAL,
+        {known('direction', DIRECTIONS)},
+        {known('status', STATUSES)},
+        reason TEXT NOT NULL CHECK (reason <> ''),
+        CHECK (CASE status WHEN 'number' THEN low IS NOT NULL AND high IS NOT NULL
+               AND middle IS NOT NULL AND low <= middle AND middle <= high
+               ELSE low IS NULL AND middle IS NULL AND high IS NULL END),
+        PRIMARY KEY (combination, year, result)
+    ) STRICT;
+    CREATE TABLE tests (
+        name TEXT PRIMARY KEY, result TEXT NOT NULL, pass_mark TEXT NOT NULL,
+        found TEXT NOT NULL, date TEXT NOT NULL,
+        {known('outcome', OUTCOMES)}
     ) STRICT;
     CREATE TABLE amounts (
         name TEXT PRIMARY KEY, value REAL NOT NULL, low REAL NOT NULL, high REAL NOT NULL,
@@ -135,6 +166,23 @@ def _about() -> dict[str, str]:
         "water": "One row for each combination and year: where the town's water came from.",
         "water.combination": "The combination, as in the combinations table.",
         "water.year": "Calendar year.",
+        "results": "One row for each combination, year and result: the change from today's conditions held fixed.",
+        "results.combination": "The combination, as in the combinations table.",
+        "results.year": "Calendar year.",
+        "results.result": "Which result. " + " ".join(f"{n}: {m}." for n, m in RESULTS.items()),
+        "results.low": "Low end of the change. Empty when the result is direction only.",
+        "results.middle": "Middle of the change. Empty when the result is direction only.",
+        "results.high": "High end of the change. Empty when the result is direction only.",
+        "results.direction": "up, down, no change, or unclear.",
+        "results.status": "number, or direction only when no rule for it passed a test in Tucson.",
+        "results.reason": "Where the number or direction comes from and what it leaves out.",
+        "tests": "Every test of a rule against Tucson records, passed or failed.",
+        "tests.name": "What was tested.",
+        "tests.result": "The result or amount the rule is for.",
+        "tests.pass_mark": "What counted as a pass, set before the test was run.",
+        "tests.found": "What the test found.",
+        "tests.date": "Day of the test.",
+        "tests.outcome": "passed or failed.",
         "amounts": "Every amount the models use.",
         "amounts.name": "Name of the amount in the code.",
         "amounts.value": "The middle value.",

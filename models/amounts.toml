@@ -327,3 +327,50 @@ value = 2050
 unit = "year"
 source = "Our assumption, dry climate only"
 kind = "assumed"
+
+[wastewater_share]
+value = 0.61
+low = 0.56
+high = 0.66
+high_eases = true
+unit = "share of home use that reaches the two treatment plants"
+source = "ADWR home use and Pima County plant flows, fitted on 2003 to 2013. The range is the largest yearly error from 2014 to 2024, 8 percent"
+kind = "measured"
+
+[wastewater_to_river]
+value = 0.62
+unit = "share of treated wastewater"
+source = "Pima County, 2024: 39,462 of 63,253 acre feet went to the river, 31 percent to the city's recycled water and 7 percent elsewhere"
+kind = "measured"
+
+[paving_spread_out]
+value = 34.5
+unit = "percent of the land paved"
+source = "All land built in the Tucson urban area from 2001 to 2020, 26,271 acres, shops and roads included (Annual NLCD)"
+kind = "measured"
+
+[paving_compact]
+value = 60.2
+unit = "percent of the land paved"
+source = "82 Tucson blocks built from 2001 to 2020 with 6 to 10 homes an acre (2020 Census and Annual NLCD)"
+kind = "measured"
+
+[paving_business]
+value = 85.2
+unit = "percent of the land paved"
+source = "Commercial land built in the Tucson urban area from 2001 to 2020, 692 acres (Annual NLCD). Also used for data centers"
+kind = "measured"
+
+[birds_lost_to_paving]
+value = 0.082
+low = 0.058
+high = 0.098
+unit = "share of desert bird species for each 10 points more paving"
+source = "Complete eBird lists near Tucson, April to June, 2002 to 2023. Only the fitted result is kept here"
+kind = "measured"
+
+[town_acres]
+value = 228971
+unit = "acres"
+source = "Tucson urban area, 2020 Census"
+kind = "measured"
