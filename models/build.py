@@ -213,7 +213,8 @@ def _about() -> dict[str, str]:
         "results.middle": "Middle of the change, the expected value.",
         "results.high": "High end of the change.",
         "results.direction": "up, down or no change, from the middle value.",
-        "results.sure": "1 if the whole range points the same way, 0 if it runs both ways.",
+        "results.sure": "1 if the whole range points the same way. "
+                        "0 if it runs both ways, or is a zero that was not tested.",
         "results.status": "tested if every rule behind it passed a test on Tucson records, otherwise estimate.",
         "results.reason": "Where the number or direction comes from and what it leaves out.",
         "tests": "Every test of a rule against Tucson records, passed or failed.",

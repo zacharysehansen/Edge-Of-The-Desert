@@ -87,8 +87,10 @@ class Result:
 
     @property
     def sure(self) -> bool:
-        """Whether the whole range points the same way."""
-        return self.low == self.high == 0 or self.low > 0 or self.high < 0
+        """Whether the whole range points the same way. A zero is sure only when it was tested."""
+        if self.low == self.high == 0:
+            return self.status == "tested"
+        return self.low > 0 or self.high < 0
 
 
 class NearWells(NamedTuple):

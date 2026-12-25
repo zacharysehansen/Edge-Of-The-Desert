@@ -215,3 +215,75 @@ pass_mark = "More heat goes with less cover, and adding heat makes the error at 
 found = "Error 31 percent smaller with heat, from 8 periods. Not used, because the other two heat tests failed"
 date = "2026-12-24"
 outcome = "passed"
+
+["Groundwater, one rule for all city wells"]
+rule = "groundwater_wells"
+result = "groundwater"
+pass_mark = "Direction right in later years with the rule picked from earlier years only. No size was set"
+found = "Pumping, recharge and inflow, 1941 to 2023, six cut years. Direction over the full later period right in 3 of 6"
+date = "2026-12-24"
+outcome = "failed"
+
+["Groundwater, one rule for each well"]
+rule = "groundwater_each_well"
+result = "groundwater"
+pass_mark = "Built to 2000, on parts of town left out: total rise within 20 percent, and error smaller than no change and than the last five years, 95 percent ranges above zero"
+found = "A fall of 20 feet where wells rose 21.7"
+date = "2026-12-24"
+outcome = "failed"
+
+["Groundwater, Theis equation"]
+rule = "groundwater_theis"
+result = "groundwater"
+pass_mark = "As for each well"
+found = "A fall of 8 feet where wells rose 21.7. Error 8 percent smaller than no change (1 to 19)"
+date = "2026-12-24"
+outcome = "failed"
+
+["Groundwater, Theis equation with the state model's ground (retry)"]
+rule = "groundwater_theis"
+result = "groundwater"
+pass_mark = "As for each well"
+found = "A fall of 7.5 feet where wells rose 21.7"
+date = "2026-12-24"
+outcome = "failed"
+
+["Groundwater, river strip as its own basin"]
+rule = "groundwater_strip"
+result = "groundwater"
+pass_mark = "Built to 2005: total rise to 2024 within 20 percent, and error smaller than no change and than the last five years"
+found = "37 feet against 92. Direction right, and error 33 percent smaller than no change (30 to 40)"
+date = "2026-12-24"
+outcome = "failed"
+
+["Groundwater, river strip with river flow"]
+rule = "groundwater_strip"
+result = "groundwater"
+pass_mark = "As for the strip"
+found = "13 feet against 92"
+date = "2026-12-24"
+outcome = "failed"
+
+["City wells follow demand"]
+rule = "city_wells"
+result = "groundwater"
+pass_mark = "The smallest error of three rules on 2016 to 2024. Not a pass against a mark"
+found = "Same share of supply missed by 2,588 acre feet, the five year average by 2,718, last year by 3,032. Used because it was smallest, but too close to call a pass"
+date = "2026-12-24"
+outcome = "failed"
+
+["Recharge from rain"]
+rule = "recharge_rain"
+result = "groundwater"
+pass_mark = "Built to 1970, checked on 1971 to 1992: error smaller than the average, 95 percent range above zero"
+found = "Error 54 percent smaller (45 larger to 67 smaller)"
+date = "2026-12-24"
+outcome = "failed"
+
+["Desert birds from rain"]
+rule = "birds_rain"
+result = "wildlife"
+pass_mark = "Each year predicted from the others: error smaller than a steady trend, 95 percent range above zero"
+found = "From 2008: error 4 percent smaller (22 larger to 22 smaller)"
+date = "2026-12-24"
+outcome = "failed"

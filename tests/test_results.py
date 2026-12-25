@@ -157,7 +157,7 @@ def test_tested_needs_a_passed_test():
 @pytest.mark.parametrize("choices", [("P-5", "none", "W-2", "today"), ("P-5", "none", "W-5", "today")])
 def test_a_zero_the_rule_cannot_see_is_an_estimate_and_says_so(choices):
     r = last(*choices)["wildfire"]
-    assert (r.middle, r.direction, r.status) == (0, "no change", "estimate")
+    assert (r.middle, r.direction, r.status, r.sure) == (0, "no change", "estimate", False)
     assert "nothing in these choices is in the rule" in r.reason
 
 
