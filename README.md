@@ -42,7 +42,7 @@ The same helper that feeds the page also works on its own. Anything left out sta
 The tests of the current model run with this command. The build test makes the whole database, so it takes a few minutes.
 
 ```bash
-.venv/bin/python -m pytest tests/test_{results,local,extra,totals,summary,lookup,build}.py
+.venv/bin/python -m pytest tests
 ```
 
 ## The choices
@@ -80,4 +80,4 @@ The records come from the Arizona Department of Water Resources, Tucson Water, P
 
 ## Earlier versions
 
-Earlier versions of this project used monthly machine learning models and then a yearly water budget. The folders `engine/`, `pipeline/`, `terrain/`, `config/` and `publication/`, the page `frontend/scenarios.html` and all other test files belong to them. The current model uses none of them. Versions 2 to 4 are on the branches `v2`, `v3` and `v4`.
+Earlier versions of this project used monthly machine learning models and then a yearly water budget. Their code, write up and printed terrain files were removed from this branch on December 25, 2026. They are still in the git history, last at commit `6d8911f`. The page `frontend/scenarios.html` is also from an earlier version and no longer runs. Versions 2 to 4 are on the branches `v2`, `v3` and `v4`.

@@ -1,3 +1,0 @@
-variant,k_recharge_rest,cal_cost,grav_recharge,grav_all9,c2,c4,rmse_recharge,persist_recharge,sim_recharge,obs_recharge,rmse_urban,persist_urban,sim_urban,obs_urban,rmse_river,persist_river,sim_river,obs_river,c1_two_zones,c1_three_zones,n_on_bound,candidate
-tenth,0.000,26.860,8.349,86.440,True,True,1.342,0.669,27.865,9.980,0.846,0.654,10.188,5.014,1.885,2.677,9.172,15.651,False,False,False,False
-outflow_1984,1387.071,27.897,12.945,91.036,True,True,0.372,0.669,9.971,9.980,0.846,0.654,10.188,5.014,1.885,2.677,9.172,15.651,False,False,False,True

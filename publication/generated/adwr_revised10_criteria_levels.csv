@@ -1,7 +1,0 @@
-zone,years,rmse_model,rmse_persistence,r,observed_total_ft,model_total_ft,beats,same_sign,run
-recharge,14,1.335,0.662,0.373,16.683,32.818,False,True,sector
-urban,14,1.105,1.137,0.210,18.858,18.473,True,True,sector
-river,14,3.098,3.507,-0.279,15.815,25.305,True,True,sector
-recharge,14,1.262,0.662,0.404,16.683,32.304,False,True,zone
-urban,14,1.166,1.137,0.130,18.858,17.602,False,True,zone
-river,14,3.058,3.507,-0.282,15.815,21.926,True,True,zone

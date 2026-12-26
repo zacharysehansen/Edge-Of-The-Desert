@@ -1,5 +1,0 @@
-inputs,zone,rmse,persistence,beats,obs_total,sim_total,same_sign,c1,c2,c4
-tenth,recharge,1.356,0.669,False,9.980,28.080,True,False,True,True
-tenth,city,0.758,0.705,False,7.256,10.709,True,False,True,True
-eleventh,recharge,1.290,0.669,False,9.980,27.135,True,False,True,True
-eleventh,city,0.790,0.705,False,7.256,11.407,True,False,True,True

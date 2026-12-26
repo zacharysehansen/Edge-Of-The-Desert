@@ -1,4 +1,0 @@
-zone,years,rmse_budget,rmse_adwr,observed_total_ft,budget_total_ft,adwr_total_ft,ratio,within
-recharge,14,1.434,1.674,16.683,35.212,38.853,0.856,True
-urban,14,0.668,0.688,5.014,4.957,-1.291,0.971,True
-river,14,2.486,2.975,15.815,3.969,15.470,0.836,True
